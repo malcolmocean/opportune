@@ -23,6 +23,7 @@ export function makePeople(db, env, events) {
   const nodeUrl = env.NODE_URL || 'http://localhost:3400'
   // Local people freeze node_url at creation; when NODE_URL changes (new domain) their rows follow it. Remote people keep theirs.
   db.run('update people set node_url = ? where remote = 0 and node_url != ?', nodeUrl, nodeUrl)
+  const inviteUrl = code => `${nodeUrl}/i/${code}`
   const P = {
     nodeUrl,
     get(id) { return parseRow(db.get('select * from people where id = ?', id), ['policy', 'onboarding']) },
@@ -128,26 +129,38 @@ export function makePeople(db, env, events) {
     },
     mutual(aId, bId) { return !!(P.rel(aId, bId) && P.rel(bId, aId)) },
 
-    // invites: one-time codes
-    invite(inviterId, { inviteeName, wantMore = true, tier = 'friend', days = 14 } = {}) {
+    // invites: one-time codes, or party links (maxUses > 1: one printed QR, many people, each becomes a friend)
+    invite(inviterId, { inviteeName, wantMore = true, tier = 'friend', days = 14, maxUses = 1, label, kind } = {}) {
       const code = randomBytes(6).toString('base64url')
-      db.insert('invites', { code, inviter_id: inviterId, invitee_name: inviteeName || null, want_more: wantMore ? 1 : 0, tier, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_at: now() })
-      return { code, url: `${nodeUrl}/i/${code}` }
+      db.insert('invites', { code, inviter_id: inviterId, invitee_name: inviteeName || null, want_more: wantMore ? 1 : 0, tier, max_uses: maxUses, uses: 0, label: label || null, kind: maxUses > 1 ? kind || 'print' : null, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_at: now() })
+      return { code, url: inviteUrl(code) }
     },
     peekInvite(code) {
       const r = db.get('select * from invites where code = ?', code)
-      if (!r || r.used_by || r.expires_at < now()) return null
+      if (!r || usesOf(r) >= r.max_uses || r.expires_at < now()) return null
       return r
     },
     acceptInvite(code, joinerId) {
       const inv = P.peekInvite(code)
-      if (!inv) return null
-      db.run('update invites set used_by = ? where code = ?', joinerId, code)
-      P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, wantMore: !!inv.want_more })
-      P.setRel(joinerId, inv.inviter_id, { tier: inv.tier, wantMore: false })
+      if (!inv || inv.inviter_id === joinerId) return null
+      const already = !!P.rel(inv.inviter_id, joinerId)
+      // a second scan of the same party QR by someone already connected doesn't spend a use
+      if (!(already && inv.max_uses > 1)) db.run('update invites set used_by = ?, uses = ? where code = ?', joinerId, usesOf(inv) + 1, code)
+      // the inviter's edge remembers how they met: which link (party QR, a card) and when
+      if (!already) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, wantMore: !!inv.want_more, via: { joined: { invite: code, label: inv.label || inv.invitee_name || null, at: now() } } })
+      if (!P.rel(joinerId, inv.inviter_id)) P.setRel(joinerId, inv.inviter_id, { tier: inv.tier, wantMore: false })
+      events?.emit('invite:accepted', { code, inviterId: inv.inviter_id, joinerId, party: inv.max_uses > 1 })
       return P.get(inv.inviter_id)
     },
-
+    // my party links that still work, newest first; kind narrows to 'print' or 'phone' (the app's QR sheet never lists print links and vice versa)
+    partyLinks(inviterId, { kind } = {}) {
+      return db.all(`select * from invites where inviter_id = ? and max_uses > 1 and expires_at > ? ${kind ? 'and kind = ?' : ''} order by created_at desc`, ...[inviterId, now(), ...(kind ? [kind] : [])])
+        .map(r => ({ code: r.code, url: inviteUrl(r.code), label: r.label, kind: r.kind, tier: r.tier, wantMore: !!r.want_more, uses: usesOf(r), maxUses: r.max_uses, expiresAt: r.expires_at, createdAt: r.created_at,
+          joiners: db.all(`select p.id, p.display_name name from relationships r join people p on p.id = r.to_id where r.from_id = ? and json_extract(r.via, '$.joined.invite') = ? order by r.created_at`, inviterId, r.code) }))
+    },
+    revokeInvite(inviterId, code) {
+      return db.run('update invites set expires_at = ? where code = ? and inviter_id = ?', new Date(Date.now() - 1000).toISOString(), code, inviterId).changes > 0
+    },
     // places
     places(ownerId) { return db.all('select * from places where owner_id = ? or shared = 1', ownerId) },
     // the declared home: people.home_place_id first (set by addPlace), else the newest place named 'home'
@@ -170,6 +183,8 @@ export function makePeople(db, env, events) {
   }
   return P
 }
+
+const usesOf = inv => Math.max(inv.uses || 0, inv.used_by ? 1 : 0)
 
 // relationship columns a caller may update through setRel (key → column)
 const REL_COLUMNS = { tier: 'tier', wantMore: 'want_more', want_more: 'want_more', travel: 'travel', note: 'note', grants: 'grants', via: 'via', vouch: 'vouch' }

@@ -65,7 +65,7 @@ app.post('/app/register', async (req, res) => {
   const sc = ctx.sources.connect(p.id, 'opportuneApp', { device: device || {} })
   const { appUrl } = await import('./web/routes.js')
   const tg = ctx.plugins.channels.telegram?.deepLink?.(ctx, `link-${sc.token}`)
-  res.json({ personId: p.id, ingestUrl: ctx.sources.ingestUrl(sc), manageUrl: appUrl(ctx, p.id), telegramLink: tg, inviter: inv ? ctx.people.get(inv.inviter_id)?.display_name : null })
+  res.json({ personId: p.id, ingestUrl: ctx.sources.ingestUrl(sc), manageUrl: appUrl(ctx, p.id), telegramLink: tg, inviter: inv ? ctx.people.get(inv.inviter_id)?.display_name : null, wantMore: inv ? !!inv.want_more : null })
 })
 
 // ---- app state for the web app: my porchlight (with remaining time) and my friends' porchlights, strong vs fading.
@@ -134,10 +134,14 @@ app.get('/i/:code', (req, res) => {
   if (!inv) return res.status(404).send('This invite has been used or expired.')
   const inviter = ctx.people.get(inv.inviter_id)
   const tg = ctx.plugins.channels.telegram?.deepLink?.(ctx, req.params.code)
+  const who = esc(inviter.display_name || 'A friend')
+  const headline = inv.want_more ? `${who} wants to see more of you.` : `${who} would like to stay in touch.`
   res.type('html').send(readFileSync('web/invite.html', 'utf8')
-    .replaceAll('{{inviter}}', inviter.display_name || 'A friend').replaceAll('{{name}}', inv.invitee_name || 'you')
-    .replaceAll('{{tg}}', tg || '#').replaceAll('{{code}}', req.params.code).replaceAll('{{node}}', ctx.people.nodeUrl))
+    .replaceAll('{{headline}}', headline).replaceAll('{{inviter}}', who)
+    .replaceAll('{{app}}', `/app?invite=${encodeURIComponent(req.params.code)}`).replaceAll('{{tgDisplay}}', tg ? '' : 'display:none')
+    .replaceAll('{{tg}}', tg || '#').replaceAll('{{code}}', esc(req.params.code)).replaceAll('{{node}}', esc(ctx.people.nodeUrl)))
 })
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 // ---- admin overview (people, connectors, token spend): core/admin.js. ADMIN_TOKEN in .env. ----
 mountAdmin(app, ctx)

@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TIER_DEFAULTS } from '../core/people.js'
 import { isValidTz } from '../core/geo.js'
+import QRCode from 'qrcode'
 
 // Web surface: /app (web/app.js) is the whole UI: porchlight, nudges, people, sources, review, map, settings.
 // /api/manage/* and /api/app/* are its JSON, authenticated by one token (a manage token or the app's own ingest token).
@@ -14,6 +15,8 @@ const TIERS = ['acquaintance', 'friend', 'trusted']
 const GRANT_KEYS = Object.keys(TIER_DEFAULTS.trusted)
 const POLICY_KEYS = ['quietHours', 'maxNudgesPerDay', 'dropinDefault', 'dropinWindows', 'digestHour']
 const LOCATION_WINDOW_MS = 3 * 3600e3
+const PARTY_MAX_USES = 200   // a leaked flyer can't make more friends than this
+const LINK_KINDS = ['print', 'phone']
 const isShadow = p => p?.onboarding?.step === 'shadow'
 
 // Generate (or reuse) a manage token for a person.
@@ -51,6 +54,7 @@ export async function mountWeb(app, ctx) {
   const page = name => (_req, res) => res.type('html').send(readFileSync(join(here, name), 'utf8'))
   app.get('/web/map', page('map.html'))
   app.get('/app', page('app.html'))   // the user-facing app (web/app.js); see docs/APP-BRIDGE.md
+  app.get('/app/print', page('print.html'))   // party flyer + business cards for my party link (web/print.js); signed in with the app's token
   // the old management page is folded into the app; old links (and #people/#review/#sources hashes, which browsers keep across a redirect) still land
   app.get('/web/manage', (req, res) => res.redirect(302, `/app${req.query.token ? `?token=${encodeURIComponent(String(req.query.token))}` : ''}`))
 
@@ -75,6 +79,7 @@ export async function mountWeb(app, ctx) {
         tier: mine.tier, wantMore: !!mine.want_more, travel: mine.travel, note: mine.note || '',
         grants: mine.grants, effectiveGrants: { ...TIER_DEFAULTS[mine.tier], ...mine.grants },
         via: { tier: mine.via.tier || null, openToIntro: !!mine.via.openToIntro }, vouch: !!mine.vouch,
+        joined: mine.via.joined ? { label: mine.via.joined.label || null, at: mine.via.joined.at || null } : null,   // how we met, when it was through one of my links
       },
       // their edge toward me: never includes their travel or note
       theirs: theirs ? { tier: theirs.tier, wantMore: !!theirs.want_more, effectiveGrants: theirs.effectiveGrants, vouch: !!theirs.vouch } : null,
@@ -245,6 +250,10 @@ export async function mountWeb(app, ctx) {
     const mine = () => ctx.sources.forPerson(me.id)
     let sc = mine().find(s => s.source_id === 'opportuneApp' && s.enabled)
     if (!sc) { sc = ctx.sources.connect(me.id, 'opportuneApp', { device: req.body?.device || {} }); L.info(`${me.display_name} connected the app via /app`) }
+    // the phone shell announcing itself sticks: a browser session later doesn't erase that the app is on a phone
+    const dev = req.body?.device
+    if (dev?.platform && dev.platform !== 'web' && sc.config?.device?.platform !== dev.platform) { ctx.db.run('update source_configs set config = ? where id = ?', JSON.stringify({ ...sc.config, device: dev }), sc.id); sc = ctx.sources.get(sc.id) }
+    const appInstalled = !!sc.config?.device?.platform && sc.config.device.platform !== 'web'
     const identities = ctx.people.identities(me.id)
     const telegramLinked = identities.some(i => i.channel === 'telegram')
     const loc = mine().find(s => s.source_id === 'locationPost' && s.enabled)
@@ -257,6 +266,7 @@ export async function mountWeb(app, ctx) {
       telegramLinked,
       telegramLink: telegramLinked ? null : ctx.plugins.channels.telegram?.deepLink?.(ctx, `link-${sc.token}`) || null,
       pushBound: identities.some(i => i.channel === 'fcm'),
+      appInstalled,   // the shell has registered from a phone, so location and push are covered from there even when this session is a browser
       locationPostUrl: loc ? ctx.sources.ingestUrl(loc) : null,
       contactsSynced: ctx.db.get('select count(*) c from contacts where owner_id = ?', me.id)?.c ?? 0,
     })
@@ -291,6 +301,46 @@ export async function mountWeb(app, ctx) {
     const inv = ctx.people.invite(req.me.id, { inviteeName: name, wantMore })
     L.info(`${req.me.display_name} made an invite link for ${name} via /app`)
     res.json({ name, wantMore, ...inv })
+  })
+
+  // Already signed in and opened someone's invite (/app?invite=CODE, e.g. scanning a party QR): connect us, no new account.
+  appApi.post('/invites/accept', (req, res) => {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : ''
+    const inv = code && ctx.people.peekInvite(code)
+    if (!inv) return res.status(404).json({ error: 'that invite has been used up or expired' })
+    if (inv.inviter_id === req.me.id) return res.status(400).json({ error: 'that\'s your own invite' })
+    const inviter = ctx.people.acceptInvite(code, req.me.id)
+    L.info(`${req.me.display_name} accepted ${inviter.display_name}'s ${inv.max_uses > 1 ? 'party link' : 'invite'} via /app`)
+    res.json({ inviter: { id: inviter.id, name: inviter.display_name }, wantMore: !!inv.want_more })
+  })
+
+  // Party links: one QR for a flyer or a business card; everyone who joins through it becomes my friend at its tier.
+  // The print page (/app/print) makes and lists them; qrSvg is the link as a QR code, ready to drop into the page.
+  const partyView = async l => ({ ...l, qrSvg: await QRCode.toString(l.url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }) })
+  appApi.get('/party-links', async (req, res) => {
+    const kind = req.query.kind
+    if (kind != null && !LINK_KINDS.includes(kind)) return res.status(400).json({ error: 'kind is print|phone' })
+    res.json({ links: await Promise.all(ctx.people.partyLinks(req.me.id, { kind }).map(partyView)) })
+  })
+  appApi.post('/party-links', async (req, res) => {
+    const b = req.body || {}
+    const label = typeof b.label === 'string' ? b.label.trim().slice(0, 60) : ''
+    if (!label) return res.status(400).json({ error: 'a label, so you can tell your links apart' })
+    const days = b.days == null ? 14 : Number(b.days)
+    if (!Number.isInteger(days) || days < 1 || days > 730) return res.status(400).json({ error: 'days is 1..730' })
+    const tier = b.tier ?? 'friend'
+    if (!TIERS.includes(tier)) return res.status(400).json({ error: 'bad tier' })
+    const maxUses = b.maxUses == null ? PARTY_MAX_USES : Number(b.maxUses)
+    if (!Number.isInteger(maxUses) || maxUses < 2 || maxUses > 1000) return res.status(400).json({ error: 'maxUses is 2..1000' })
+    const kind = b.kind ?? 'print'
+    if (!LINK_KINDS.includes(kind)) return res.status(400).json({ error: 'kind is print|phone' })
+    const { code } = ctx.people.invite(req.me.id, { label, days, tier, wantMore: !!b.wantMore, maxUses, kind })
+    L.info(`${req.me.display_name} made a ${kind} link "${label}" (${tier}, ${days}d)`)
+    res.json(await partyView(ctx.people.partyLinks(req.me.id).find(l => l.code === code)))
+  })
+  appApi.delete('/party-links/:code', (req, res) => {
+    if (!ctx.people.revokeInvite(req.me.id, req.params.code)) return res.status(404).json({ error: 'not one of your links' })
+    res.json({ ok: true })
   })
 
   // "That's wrong": the person disputes one fact of the belief card. Stored as a 'correction' observation.

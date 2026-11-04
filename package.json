@@ -17,6 +17,7 @@
     "grammy": "^1.36.1",
     "imapflow": "^2.2.10",
     "mailparser": "^3.9.36",
-    "node-ical": "^0.20.1"
+    "node-ical": "^0.20.1",
+    "qrcode": "^1.5.4"
   }
 }

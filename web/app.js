@@ -552,7 +552,8 @@ function renderPeople() {
   const fs = manage.friends
   const on = fs.filter(f => !f.shadow), shadow = fs.filter(f => f.shadow)
   const stars = on.filter(f => f.rel.wantMore).length
-  root.append(h('div', { class: 'screen-head' }, h('h2', {}, `People${on.length ? ` · ${on.length}${stars ? ` · ★ ${stars}` : ''}` : ''}`), h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite')))
+  root.append(h('div', { class: 'screen-head' }, h('h2', {}, `People${on.length ? ` · ${on.length}${stars ? ` · ★ ${stars}` : ''}` : ''}`),
+    h('span', { style: 'display:flex;gap:8px' }, qrPicker(), h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite'))))
   if (!fs.length) root.append(h('div', { class: 'card empty' }, 'No one yet. An invite is a one-time link that says you want to see more of them.', h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: openInviteSheet }, 'Invite a friend'))))
   for (const f of on) root.append(personCard(f))
   if (shadow.length) {
@@ -577,6 +578,7 @@ function personCard(f, openState = []) {
   if (f.remote) tags.append(h('span', { class: 'tag' }, 'other node'))
   if (f.lastLocationAgeMin != null) tags.append(h('span', { class: 'tag on' }, `● seen ${ago(f.lastLocationAgeMin)}`))
   if (f.theirs?.wantMore) tags.append(h('span', { class: 'tag' }, 'wants more of you'))
+  if (f.rel.joined?.label) tags.append(h('span', { class: 'tag', title: f.rel.joined.at ? `joined ${when(f.rel.joined.at)}` : '' }, `via "${f.rel.joined.label}"`))
   card.append(h('div', { class: 'head' }, h('div', { class: 'name' }, f.displayName || '(unnamed)', tags.childElementCount ? tags : null), star))
 
   if (f.shadow) {
@@ -657,6 +659,30 @@ function openInviteSheet() {
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
   setTimeout(() => name.focus(), 50)
 }
+// "My QR": a QR to hold up in person. The button is a <select>, so the tier menu (what a scan makes them:
+// acquaintance, friend, trusted) opens right where you tapped; picking one opens a sheet with only the QR,
+// so the person scanning can't read the tier off your screen. One long-lived link per tier, kind 'phone',
+// made on first use; never listed on the print page.
+const TIER_WORD = { acquaintance: 'acquaintances', friend: 'friends', trusted: 'close friends' }
+function qrPicker() {
+  const sel = h('select', { class: 'btn small ghost select-btn', 'aria-label': 'My QR: what a scan makes them', onchange: () => { const t = sel.value; sel.value = ''; if (t) openQrSheet(t) } },
+    h('option', { value: '', selected: true }, 'My QR'), h('option', { value: '', disabled: true }, 'scanning makes us…'), TIERS.map(t => h('option', { value: t }, TIER_WORD[t])))
+  return sel
+}
+async function openQrSheet(tier) {
+  const box = h('div', { class: 'qr-big' }, h('div', { class: 'muted small', style: 'padding:40px 0;text-align:center' }, '…'))
+  const line = h('p', { class: 'small muted', style: 'margin:8px 0 0;text-align:center' })
+  openSheet(h('h3', {}, 'My QR'), h('p', { class: 'small muted', style: 'margin:0' }, 'Let them scan it. They join opportune (or connect, if they\'re on it already) and the two of you are linked.'),
+    box, line,
+    h('div', { class: 'foot' }, h('a', { class: 'btn ghost small', href: '/app/print', style: 'text-decoration:none' }, 'Print a flyer or cards'), h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
+  try {
+    const { links } = await req('/api/app/party-links?kind=phone')
+    let l = links.find(x => x.tier === tier && x.uses < x.maxUses)
+    if (!l) l = await req('/api/app/party-links', { method: 'POST', body: { label: 'phone', kind: 'phone', days: 365, tier, wantMore: false } })
+    box.replaceChildren(h('div', { html: l.qrSvg }))
+    line.replaceChildren(h('code', {}, l.url.replace(/^https?:\/\//, '')))   // the url and nothing else: no tier on screen
+  } catch (e) { box.replaceChildren(h('div', { class: 'err small', style: 'color:var(--ember)' }, e.message)) }
+}
 // A link with Share (where the OS has a share sheet) and Copy.
 function shareRow(url, forName) {
   const text = `${session?.me?.displayName || 'A friend'} wants to see more of you on opportune: ${url}`
@@ -678,8 +704,8 @@ function sourceModel() {
   const items = available.map(m => {
     const sc = connected.find(c => c.sourceId === m.id && c.enabled)
     let kind = sc ? 'connected' : 'available'
-    if (m.id === 'opportuneApp') kind = isNative || session.pushBound ? 'connected' : 'available'
-    else if (m.id === 'locationPost' && isNative) kind = 'covered'
+    if (m.id === 'opportuneApp') kind = isNative || session.pushBound || session.appInstalled ? 'connected' : 'available'
+    else if (m.id === 'locationPost' && (isNative || session.appInstalled)) kind = 'covered'
     return { m, sc, kind, declined: kind === 'available' && declined.has(m.id) }
   })
   const counted = items.filter(i => !i.declined)
@@ -718,7 +744,7 @@ const cfgSummary = sc => Object.entries(sc?.config || {}).filter(([k, v]) => k !
 function sourceCard({ m, sc, kind }) {
   const card = h('div', { class: 'card src', 'data-source': m.id })
   const tag = kind === 'covered' ? h('span', { class: 'tag on' }, 'covered by this app')
-    : kind === 'connected' ? (sc?.lastError ? h('span', { class: 'tag err' }, 'error') : h('span', { class: 'tag on' }, m.id === 'opportuneApp' && isNative ? 'this phone' : 'on')) : null
+    : kind === 'connected' ? (sc?.lastError ? h('span', { class: 'tag err' }, 'error') : h('span', { class: 'tag on' }, m.id === 'opportuneApp' ? (isNative ? 'this phone' : session.appInstalled ? 'your phone' : 'on') : 'on')) : null
   card.append(h('div', { class: 'head' }, h('div', { class: 'name' }, m.name), tag))
 
   if (m.id === 'opportuneApp') {
@@ -884,7 +910,8 @@ async function renderSettings() {
   const fs = manage?.friends || [], onF = fs.filter(f => !f.shadow)
   root.append(h('h2', {}, 'People'), h('div', { class: 'card' },
     row(onF.length ? `${onF.length} ${onF.length === 1 ? 'person' : 'people'}` : 'No one yet', onF.length ? `★ ${onF.filter(f => f.rel.wantMore).length} you want more of · tiers, grants and notes` : 'invite someone to get started', goBtn('People', 'people')),
-    row('Invite a friend', 'a one-time link that says you want to see more of them', h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite'))))
+    row('Invite a friend', 'a one-time link that says you want to see more of them', h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite')),
+    row('Party flyer & cards', 'one QR for a room full of people; everyone who scans it becomes your friend', h('a', { class: 'btn small ghost', href: '/app/print', style: 'text-decoration:none' }, 'Print'))))
 
   // nudges
   root.append(h('h2', {}, 'Nudges'), h('div', { class: 'card' },
@@ -990,6 +1017,19 @@ async function start() {
   clearInterval(refreshT); refreshT = setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}) }, 60e3)
 }
 
+// Signed in and opened someone's invite (a party QR, a link a friend sent): connect us instead of showing onboarding.
+async function acceptInviteParam() {
+  const u = new URL(location.href), code = (u.searchParams.get('invite') || '').trim()
+  if (!code) return
+  u.searchParams.delete('invite'); history.replaceState(null, '', u.pathname + u.search + u.hash)
+  try {
+    const r = await req('/api/app/invites/accept', { method: 'POST', body: { code } })
+    toast(`You and ${r.inviter.name} are connected.`)
+    if (manage) loadManage().catch(() => {})
+    refresh().catch(() => {})
+  } catch (e) { toast(e.message) }
+}
+
 function readToken() {
   const u = new URL(location.href)
   let t = u.searchParams.get('token')
@@ -1009,7 +1049,7 @@ if (claimCode) {
   token = readToken()
   if (!token) renderOnboard()
   else {
-    try { await start() } catch (e) {
+    try { await start(); await acceptInviteParam() } catch (e) {
       if (e.status === 401) signOut('That link isn\'t valid any more. Sign in again.')
       else { $('#s-onboard').hidden = false; $('#s-onboard').replaceChildren(h('div', { class: 'gate' }, h('h1', {}, 'Couldn\'t reach your node'), h('p', { class: 'muted' }, e.message), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again'))) }
     }

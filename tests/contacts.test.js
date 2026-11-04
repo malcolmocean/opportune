@@ -5,7 +5,7 @@ import { buildContext } from '../core/context.js'
 test('contact joins → opportunity for the owner', async () => {
   const ctx = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '' }, { dbPath: ':memory:' })
   const mal = ctx.people.create({ displayName: 'Malcolm' })
-  ctx.people.update(mal.id, { onboarding: { step: 'done' } })
+  ctx.people.update(mal.id, { onboarding: { step: 'done' }, policy: { ...ctx.people.policy(mal.id), quietHours: null } })   // tests run at any hour
   assert.equal(ctx.people.addContacts(mal.id, [{ name: 'Eileen K', emails: ['Eileen@Example.com'], phones: ['(415) 555-0100'] }]), 2)
   assert.equal(ctx.people.contactName(mal.id, { email: 'eileen@example.com' }), 'Eileen K')
   const eileen = ctx.people.create({ displayName: 'Eileen' })

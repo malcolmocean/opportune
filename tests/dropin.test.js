@@ -14,6 +14,7 @@ async function setup({ tier = 'friend', grants = {} } = {}) {
   const ctx = await buildContext(env, { dbPath: ':memory:' })
   const jess = ctx.people.create({ displayName: 'Jess' })
   const eileen = ctx.people.create({ displayName: 'Eileen' })
+  for (const p of [jess, eileen]) ctx.people.update(p.id, { policy: { ...ctx.people.policy(p.id), quietHours: null } })   // tests run at any hour
   ctx.people.setRel(jess.id, eileen.id, { tier, wantMore: true })
   ctx.people.setRel(eileen.id, jess.id, { tier, wantMore: true, grants })
   ctx.people.addPlace(eileen.id, { name: 'home', ...HOME, radiusM: 120 })

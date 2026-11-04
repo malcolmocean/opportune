@@ -1,0 +1,6 @@
+// Shared settings. Per-machine signing goes in Local.xcconfig (gitignored), e.g.
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   OPPORTUNE_BUNDLE_ID = club.opportune.app2
+// A free Apple ID's personal team needs a bundle id nobody else has registered; change it there if Xcode complains.
+OPPORTUNE_BUNDLE_ID = club.opportune.app
+#include? "Local.xcconfig"

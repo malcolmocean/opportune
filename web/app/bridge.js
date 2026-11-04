@@ -1,9 +1,10 @@
-// The Android shell injects window.opportuneNative (docs/APP-BRIDGE.md). Everything here is
+// The Android and iOS shells inject window.opportuneNative (docs/APP-BRIDGE.md). Everything here is
 // feature-detected: in a plain browser `isNative` is false and each call degrades sensibly.
 
 const native = typeof window !== 'undefined' && window.opportuneNative ? window.opportuneNative : null
-// The shell announces itself by the injected object and by a UA suffix (" opportune-android/<version>").
-export const isNative = !!native || / opportune-android\//.test(navigator.userAgent || '')
+// The shell announces itself by the injected object and by a UA suffix (" opportune-android/<v>" or " opportune-ios/<v>").
+export const isNative = !!native || / opportune-(android|ios)\//.test(navigator.userAgent || '')
+export const platform = native?.platform || (/ opportune-ios\//.test(navigator.userAgent || '') ? 'ios' : isNative ? 'android' : 'web')
 
 const call = (name, ...args) => { try { return native?.[name]?.(...args) } catch { return undefined } }
 const json = (name) => { try { const s = native?.[name]?.(); return s ? JSON.parse(s) : null } catch { return null } }
@@ -20,7 +21,7 @@ export const bridge = {
   // grants + switches on + syncs; stopContacts() switches off.
   requestContacts: () => call('requestContacts'),
   stopContacts: () => call('stopContacts'),
-  // { model, manufacturer, androidVersion, sdk, appVersion, versionCode } in the shell
+  // Android: { model, manufacturer, androidVersion, sdk, appVersion, versionCode }; iOS: { platform: 'ios', model, manufacturer, iosVersion, appVersion, versionCode }
   deviceInfo: () => (native ? json('getDeviceInfo') || {} : { platform: 'web', model: (navigator.userAgent || '').slice(0, 120) }),
   openExternal(url) {
     if (native?.openExternal) { try { native.openExternal(url); return } catch {} }

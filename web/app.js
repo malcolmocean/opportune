@@ -4,7 +4,7 @@
 // it uses window.opportuneNative (web/app/bridge.js).
 import { fetchMap, mountMap } from '/web/map.js'
 import { lanternEl } from '/web/app/lantern.js'
-import { isNative, bridge, currentLocation, browserPermissions, onPermissions, onResume, onNudge } from '/web/app/bridge.js'
+import { isNative, platform, bridge, currentLocation, browserPermissions, onPermissions, onResume, onNudge } from '/web/app/bridge.js'
 
 // ---------- tiny helpers ----------
 const $ = (sel, root = document) => root.querySelector(sel)
@@ -863,14 +863,15 @@ async function renderSettings() {
     permCard.append(
       row('Notifications', 'nudges as heads-up notifications with yes/veto', notif, 'bell'),
       row('Location', 'so it notices you\'re near a friend', p.location ? status(true) : ask('Allow', bridge.requestLocation), 'pin'),
-      row('Background location', '"all the time": the whole point, while the phone\'s in your pocket', p.backgroundLocation ? status(true) : ask('Allow', bridge.requestLocation), 'pocket'),
+      row('Background location', `"${platform === 'ios' ? 'Always' : 'all the time'}": the whole point, while the phone\'s in your pocket`, p.backgroundLocation ? status(true) : ask('Allow', bridge.requestLocation), 'pocket'),
       row('Physical activity', 'walking vs driving, so a drive-by isn\'t a drop-in', p.activity ? status(true) : ask('Allow', bridge.requestLocation), 'walk'),
       row('Share contacts', `names on guest lists get recognised. ${session.contactsSynced ? `${session.contactsSynced} synced.` : 'Synced daily, stays on your node.'}`,
         h('button', { class: 'toggle', role: 'switch', 'aria-checked': String(!!p.contacts), 'aria-label': 'share contacts', onclick: () => {
           if (p.contacts) { bridge.stopContacts(); toast('contacts sharing off'); perms = { ...p, contacts: false }; renderSettings() }
           else { bridge.requestContacts(); toast('answer the system prompt') }
         } }), 'people'),
-      row('Push', null, status(session.pushBound, 'registered', 'waiting for the app to register'), 'push'))
+      row('Push', platform === 'ios' ? 'no push on iPhone yet: nudges show up when the app checks in, and in Telegram' : null,
+        platform === 'ios' ? status(session.telegramLinked, 'via Telegram', 'app only') : status(session.pushBound, 'registered', 'waiting for the app to register'), 'push'))
   } else {
     permCard.append(
       row('Location (this browser)', 'one-off fixes for "set home" and "heading over"', perms?.location ? status(true) : h('button', { class: 'btn small ghost', onclick: async () => { try { await currentLocation(); renderSettings() } catch (e) { fail(e) } } }, 'Allow'), 'pin'),

@@ -1,0 +1,7 @@
+Opportune.xcodeproj/
+Config/Local.xcconfig
+build/
+DerivedData/
+*.ipa
+xcuserdata/
+.DS_Store

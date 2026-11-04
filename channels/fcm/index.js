@@ -5,6 +5,7 @@ import { nextLocalHour } from '../../queries/dropin/porchlight.js'
 // POSTing { fcmToken } to its opportuneApp ingest URL; nudges go out as data messages and the app renders
 // them as heads-up notifications with action buttons. Action taps come back as { nudgeResponse }.
 let messaging = null
+let startError = null   // set when creds are present but Firebase wouldn't start; warnIfBroken reports it at boot
 const PORCHLIGHT = new Set(['open', 'closed', 'ask'])
 const PORCHLIGHT_HOURS = 6
 
@@ -15,15 +16,18 @@ export default {
 
   async start(ctx) {
     const L = ctx.log('fcm')
+    startError = null
     const raw = ctx.env.FIREBASE_SERVICE_ACCOUNT_JSON
     if (!raw) { L.warn('FIREBASE_SERVICE_ACCOUNT_JSON missing; fcm channel disabled (nudges fall through to telegram)'); return }
     let creds
-    try { creds = JSON.parse(raw) } catch (e) { L.error('FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON:', e.message); return }
-    const { initializeApp, cert, getApps } = await import('firebase-admin/app')
-    const { getMessaging } = await import('firebase-admin/messaging')
-    const app = getApps().find(a => a.name === 'opportune') || initializeApp({ credential: cert(creds) }, 'opportune')
-    messaging = getMessaging(app)
-    L.info(`firebase project ${creds.project_id} ready`)
+    try { creds = JSON.parse(raw) } catch (e) { startError = `FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON: ${e.message}`; L.error(startError); return }
+    try {
+      const { initializeApp, cert, getApps } = await import('firebase-admin/app')
+      const { getMessaging } = await import('firebase-admin/messaging')
+      const app = getApps().find(a => a.name === 'opportune') || initializeApp({ credential: cert(creds) }, 'opportune')
+      messaging = getMessaging(app)
+      L.info(`firebase project ${creds.project_id} ready`)
+    } catch (e) { startError = e.message; throw e }
   },
 
   // nudge: { id, text, actions: [{key,label}], ... }. identity.external_id is the device's FCM token.
@@ -49,6 +53,30 @@ export default {
 
   // test hook
   __setMessaging(m) { messaging = m },
+  __setStartError(e) { startError = e },
+}
+
+// Call after every channel has started. Push creds are configured but Firebase wouldn't start (e.g. systemd mangling
+// the private key's \n): every nudge will silently fall back to telegram, so tell each person with the app, once a day.
+export async function warnIfBroken(ctx) {
+  if (!startError) return 0
+  let n = 0
+  for (const p of ctx.people.all()) {
+    const ids = ctx.people.identities(p.id)
+    if (!ids.some(i => i.channel === 'fcm')) continue
+    const key = `pushBrokenWarned:${p.id}`
+    if (ctx.db.kvGet(key) > Date.now() - 864e5) continue   // a crash-looping service shouldn't spam
+    for (const ch of ['telegram', 'email']) {
+      const plugin = ctx.plugins.channels[ch], ident = ids.find(i => i.channel === ch)
+      if (!plugin?.send || !ident) continue
+      try {
+        await plugin.send(ctx, p, ident, { id: `push-broken-${Date.now()}`, text: `Heads up: opportune's Android notifications are broken on this node, so nudges will come here instead. Firebase wouldn't start: ${startError}`, actions: [] })
+        ctx.db.kvSet(key, Date.now()); n++
+        break
+      } catch (e) { ctx.log('fcm').warn(`push-broken warning via ${ch} failed:`, e.message) }
+    }
+  }
+  return n
 }
 
 // Everything the Android app POSTs to its ingest URL lands here (via sources/opportuneApp). Returns Observation[].

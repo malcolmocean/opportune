@@ -158,6 +158,7 @@ try { const { mountWeb } = await import('./web/routes.js'); await mountWeb(app, 
 for (const ch of Object.values(ctx.plugins.channels)) {
   try { await ch.start?.(ctx) } catch (e) { L.error(`channel ${ch.id} failed to start:`, e.message) }
 }
+try { const { warnIfBroken } = await import('./channels/fcm/index.js'); await warnIfBroken(ctx) } catch (e) { L.warn('push-broken check failed:', e.message) }
 startCron(ctx)
 
 const port = Number(process.env.PORT || 3400)

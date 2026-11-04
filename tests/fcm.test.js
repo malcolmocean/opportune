@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildContext } from '../core/context.js'
-import fcm, { handleAppPayload } from '../channels/fcm/index.js'
+import fcm, { handleAppPayload, warnIfBroken } from '../channels/fcm/index.js'
 
 const setup = async () => {
   const ctx = await buildContext({ ...process.env, FIREBASE_SERVICE_ACCOUNT_JSON: '' }, { dbPath: ':memory:' })
@@ -137,4 +137,36 @@ test('a dead token is unbound so later nudges skip fcm', async () => {
     assert.equal(ctx.nudges.get(n.id).channel, null)
     assert.equal(ctx.people.identities(p.id).length, 0)
   } finally { fcm.__setMessaging(null) }
+})
+
+// a stand-in telegram that records what it was asked to send
+const fakeTelegram = ctx => {
+  const got = []
+  ctx.plugins.channels.telegram = { ...ctx.plugins.channels.telegram, async send(_c, _p, _i, n) { got.push(n); return { externalId: String(got.length) } } }
+  return got
+}
+
+test('boot with push creds that won\'t start: each app user hears about it once a day, via telegram', async () => {
+  const { ctx, p, sc } = await setup()
+  await ctx.sources.ingest('opportuneApp', sc.token, { fcmToken: 'tok-live' })
+  ctx.people.bind(p.id, 'telegram', '42', {})
+  const other = ctx.people.create({ displayName: 'NoApp' }); ctx.people.bind(other.id, 'telegram', '43', {})
+  const got = fakeTelegram(ctx)
+  fcm.__setStartError('Failed to parse private key.')
+  try {
+    assert.equal(await warnIfBroken(ctx), 1)   // only the person with the app
+    assert.match(got[0].text, /notifications are broken.*Failed to parse private key/)
+    assert.deepEqual(got[0].actions, [])
+    assert.equal(await warnIfBroken(ctx), 0)   // a restart the same day stays quiet
+  } finally { fcm.__setStartError(null) }
+})
+
+test('boot with push healthy or simply unconfigured: no warning', async () => {
+  const { ctx, p, sc } = await setup()
+  await ctx.sources.ingest('opportuneApp', sc.token, { fcmToken: 'tok-live' })
+  ctx.people.bind(p.id, 'telegram', '42', {})
+  const got = fakeTelegram(ctx)
+  await fcm.start(ctx)   // FIREBASE_SERVICE_ACCOUNT_JSON is '' in setup
+  assert.equal(await warnIfBroken(ctx), 0)
+  assert.equal(got.length, 0)
 })

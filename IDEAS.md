@@ -1,7 +1,48 @@
+# Fixes/confusions
+
+- "I want to see more of them / the whole filter: it only nudges about people you've said this about"
+  - .......this overindexed on Jess's original comment, for sure.
+  - not sure how this should actually work but atm it's super confusing
+
+- the "what I think is going on" is lame - it should be an AI-powered gestalt, not just 4 sensor readouts
+  - and should say "...going on for you"
+
+- the app seems to treat "porchlight" as like, an ultra central feature? which it isn't
+  - like instead of "Friends' porchlights" on the main page it should just be "what's going on with others?"
+    - open porchlights are one potential answer to that, but there are many others
+  - I do kinda like the prominence of the porchlight icon in the app, tho it's probably a touch big
+    - maybe let's do 2-3 icons side-by-side:
+      - porchlight
+      - call me
+      - ??
+
+- porchlight & call me should support "starting in N minutes, I'll be available for M minutes"
+  - often that's much easier to coordinate than LETS GO FOR A WALK RN - gives people chance to notice and shift gears
+
+- make sure that the system is ready to allow someone to migrate between nodes
+
+# Design
+
+- homepage is too gamey/softwarey, not enough human-connection-y, visually
+  - maybe want to redesign the icon as well for that
+- make map prettier - Felt? Calvin recommends MapBox - research both
+- porchlight is huge win - maybe allow users to customize the art style of their porchlight
+  - add schedule for porchlight - maybe also source from ICS etc
+
 # Data Sources
+
+- MCP servers as data sources
 
 - community archive - this should support not just "put in your own handle" but "track others" somehow. like you can name a bunch of handles,
     or you can name your city and have it notice when anybody in the archive says they're coming to your city
+
+- for the google maps cookie, we should have a native macos app that can just grab it
+
+# Linking of stuff
+
+- at some point we're going to want to be able to link accounts to do various things
+  - like Jess (wife) and I are beyond trusted, we're one unit in many ways
+  - this is relevant for everything from porchlight to noticing we're on a date (thus may not want to bump into people) etc
 
 # Marketing
 

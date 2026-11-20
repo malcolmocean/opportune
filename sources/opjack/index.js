@@ -9,7 +9,7 @@
 // thing this source emits beyond observations is an opportunity addressed to the owner alone.
 const DEFAULT_URL = 'https://client.opjack.com'
 const MAX_TEXT = 500
-const DM_MAX_PARTICIPANTS = 3        // you + them, plus the bridge puppet/bot opjack counts in
+const SMALL_GROUP_MAX_PEOPLE = 4     // you + up to three others ("April+Oceans": April, Jess, you); network bots don't count
 const FIRST_POLL_WINDOW_MS = 60 * 60e3   // no stored cursor yet: only look at the last hour
 const PAGE = 200
 const MAX_PAGES = 10                 // 2000 messages per poll, then pick up next time
@@ -103,12 +103,12 @@ export default {
 }
 
 // One call for the whole batch: whereabouts/plan mentions, and right-now coordination asks.
-async function extract(ctx, person, msgs) {
+export async function extract(ctx, person, msgs) {
   const out = await ctx.llm.json({
     system: `You read a batch of the owner's recent chat messages (opjack: WhatsApp, Signal, Telegram and other bridged networks). The owner is ${person.display_name || 'the owner'}; messages with isFromMe are theirs.
 For each message decide:
 (a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against nowIso in the owner's timezone.
-(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or within the next few hours: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away". Only messages NOT from the owner can be urgent, and only when acting within the hour matters. Ordinary chat, questions that can wait, and plans for other days are not urgent.
+(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "curious if y'all are around tonight rather than Thursday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Asks in a small group chat count when they are addressed to the owner (or to "y'all"/"you guys" including the owner). Only messages NOT from the owner can be urgent. Ordinary chat, questions that can wait until tomorrow, and plans for other days are not urgent.
 Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "summary": "one line, only when urgent: who wants what by when" }] }. Include only messages where you extracted something.`,
     messages: [{ role: 'user', content: JSON.stringify({ nowIso: new Date().toISOString(), tz: person.tz, messages: msgs.map((m, i) => ({ i, chat: m.chat, network: m.network, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }) }],
     maxTokens: 2048,
@@ -127,14 +127,23 @@ function textOf(m) {
   return text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 1) + '…' : text
 }
 
-// DM-ish: opjack's 'single' (or a plain 'dm'), or any chat with ≤3 participants (you, them,
-// and the bridge puppet). Never the owner's self chat or a bridge management room.
+// DM-ish: opjack's 'single' (or a plain 'dm'), or a small group: at most SMALL_GROUP_MAX_PEOPLE
+// people, not counting the network's bridge bot (isNetworkBot) that opjack lists as a participant.
+// Bridge puppets (isBridgePuppet) are real people on the other network and do count. Never the
+// owner's self chat or a bridge management room.
 function isDm(chat, networks) {
   if (!chat?.id || NEVER_TYPES.has(chat.type)) return false
   if (networks && !networks.includes(String(chat.network || '').toLowerCase())) return false
   if (DM_TYPES.has(chat.type)) return true
-  const n = chat.participants?.total ?? chat.participants?.items?.length
-  return n != null && n > 0 && n <= DM_MAX_PARTICIPANTS
+  const n = peopleIn(chat)
+  return n != null && n > 0 && n <= SMALL_GROUP_MAX_PEOPLE
+}
+
+function peopleIn(chat) {
+  const items = chat.participants?.items || []
+  const bots = items.filter(p => p?.isNetworkBot || /\bbridge bot$/i.test(p?.fullName || '')).length
+  const total = chat.participants?.total ?? (items.length || null)
+  return total == null ? null : total - bots
 }
 
 function parseList(v) {

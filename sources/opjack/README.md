@@ -58,9 +58,12 @@ curl -X POST https://client.opjack.com/v1/tokens \
 `id`, `senderID`, `senderName`, `isSender`, `type`, `text`, `timestamp`, `sortKey`, `isDeleted`.
 Kept:
 
-- chats that are DM-ish: `type` `single` (opjack's name for a DM; `dm` also accepted), or any
-  chat with ≤3 participants (you, them, and the bridge puppet opjack counts in). Never your
-  `self` chat or a `bridge-mgmt` room. Then the `networks` filter.
+- chats that are DM-ish: `type` `single` (opjack's name for a DM; `dm` also accepted), or a
+  small group of at most 4 people (you + three others). The network's bridge bot, which opjack
+  lists as a participant with `isNetworkBot`, is not counted; bridge puppets (`isBridgePuppet`)
+  are the real people on the other network and are. Never your `self` chat or a `bridge-mgmt`
+  room. Then the `networks` filter. (Until 2026-11-18 the rule was ≤3 participants *including*
+  the bot, which dropped a Signal group of you, Jess and a friend asking "around tonight?".)
 - messages with `type: 'text'` that are not deleted. Images, voice notes, stickers, files,
   locations and bridge `notice`s are skipped. Your own messages are kept (with `isFromMe`) so
   your own plans can be inferred, but are never judged urgent.
@@ -101,7 +104,7 @@ messages (all pages). Without it, messages are stored as plain mentions and noth
   contact's plans are stored under `contactPlan`, which it does not read. `core/judge.js`
   only judges, and only nudges, people on this node, so even that stays local.
 - The other people in your chats did not opt in to anything. That is why text is clipped, raw
-  payloads are dropped, group chats are excluded by default, and the sender is recorded by
+  payloads are dropped, group chats bigger than four people are excluded, and the sender is recorded by
   display name only. The Judge prompt sees the elevation summary, which includes the clipped
   message; if that is still too much for you, restrict `networks`.
 - The token sits in `source_configs.config` in your node's sqlite file, like every other
@@ -127,10 +130,11 @@ messages (all pages). Without it, messages are stored as plain mentions and noth
 - Encrypted chats (`isEncrypted`) are unreadable: opjack does no E2EE in v1, and the server only
   sees "(encrypted message)". They are counted and warned about, never stored. Bridged chats
   are normally unencrypted on opjack, so in practice this bites only for native Matrix rooms.
-- DM detection trusts opjack's `type` plus participant count. A 3-person human group with no
-  bridge puppet is indistinguishable from a bridged DM by count alone, but opjack types it
-  `group` and it would only be included if `participants.total ≤ 3`, which for bridged chats
-  means you + one person + the puppet.
+- DM detection trusts opjack's `type` plus a head count (`participants.total` minus the network
+  bots listed in `items`, also matched by a fullName ending in "bridge bot"). If opjack ever
+  stops listing the bot, a 4-person group plus its bot would count as 5 and be skipped.
+- To see how the urgency call and the Judge treat a message at different times of day, run
+  `node scripts/evalElevation.js [rolls] [case]` (live LLM, in-memory db, fake clock).
 - Urgency and plan extraction depend on the LLM. Without a key you still get the searchable
   `mention` log, just no elevation.
 - Only `GET /v1/activity` is used. The WebSocket (`/v1/ws`) and saved subscriptions would give

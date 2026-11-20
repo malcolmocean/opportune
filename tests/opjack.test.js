@@ -333,3 +333,24 @@ test('bad token → error with code bad_token (lands in source_configs.last_erro
     await assert.rejects(opjack.poll(ctx, p5, config, null), e => e.code === undefined && e.status === 500 && /500 internal/.test(e.message))
   } finally { globalThis.fetch = fakeFetch }
 })
+
+// 2026-11-17: April asked "around tonight rather than Thursday?" in the Signal group "April+Oceans"
+// (Jess, Malcolm, April, plus the signal bridge bot: total 4) and the old ≤3-participant rule dropped it.
+test('small groups: the bridge bot does not count; up to 4 people are read, 5 are not', async () => {
+  const p6 = ctx.people.create({ displayName: 'Malcolm6' })
+  const APRIL = '@signal_51ce:opjack.example', JESSO = '@jessicaocean:opjack.example', SIGBOT = '@signalbot:opjack.example'
+  const aprilOceans = chat('!april', 'signal', 'group', 'April+Oceans', [part(JESSO, 'jessicaocean'), part(APRIL, 'April Lawson', { isBridgePuppet: true }), part(SIGBOT, 'signal bridge bot', { isNetworkBot: true })])
+  const five = chat('!five', 'signal', 'group', 'Five of us', [part('@p1', 'P1'), part('@p2', 'P2'), part('@p3', 'P3'), part('@p4', 'P4'), part(SIGBOT, 'signal bridge bot', { isNetworkBot: true })])
+  queue = [{
+    chats: [
+      { chat: aprilOceans, messages: [msg('a1', '!april', APRIL, 'April Lawson', 'Curious if yall are around tonight rather than Thursday?', min(2))] },
+      { chat: five, messages: [msg('f1', '!five', '@p1', 'P1', 'dinner tonight?', min(2))] },
+    ],
+    hasMore: false, newestTimestamp: iso(min(2)),
+  }]
+  assert.equal(aprilOceans.participants.total, 4)
+  const obs = await opjack.poll(ctx, p6, config, null)
+  assert.deepEqual(obs.map(o => o.dedupeKey), ['a1'])
+  assert.equal(obs[0].data.chat, 'April+Oceans')
+  assert.equal(obs[0].data.sender, 'April Lawson')
+})

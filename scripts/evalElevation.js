@@ -28,7 +28,13 @@ globalThis.Date = FakeDate
 const at = iso => { offset = new RealDate(iso).getTime() - RealDate.now() }
 
 const TZ = 'America/Los_Angeles'
-const april = (text, ts) => ({ chat: 'April+Oceans', network: 'signal', sender: 'April Lawson', isFromMe: false, at: ts, text })
+// people: what the source passes to the LLM about each chat (sources/opjack peopleOf().list).
+const OCEANS = [{ name: 'jessicaocean', household: true }, { name: 'Malcolm Ocean', owner: true }]
+const APRIL_OCEANS = [...OCEANS, { name: 'April Lawson' }]
+const LEES_OCEANS = [...OCEANS, { name: 'Ann Lee' }, { name: 'Bo Lee' }]
+const april = (text, ts) => ({ chat: 'April+Oceans', network: 'signal', sender: 'April Lawson', isFromMe: false, at: ts, text, people: { list: APRIL_OCEANS } })
+const lee = (text, ts) => ({ chat: 'Lees + Oceans', network: 'whatsapp', sender: 'Ann Lee', isFromMe: false, at: ts, text, people: { list: LEES_OCEANS } })
+const jess = (text, ts) => ({ chat: 'April+Oceans', network: 'signal', sender: 'jessicaocean', isFromMe: false, at: ts, text, people: { list: APRIL_OCEANS } })
 // 2026-11-17, the real batch: three messages from April within 20 seconds (21:54Z = 1:54pm PST).
 const aprilBatch = [
   april('Hi there! My schedule and physical situation are a bit in flux. Curious if yall are around tonight rather than Thursday? My body is making it easier to leave the house some days than others, so if it’s working well this evening I might stop by then…', '2026-11-17T21:54:49.732Z'),
@@ -44,6 +50,10 @@ const CASES = [
   { id: 'april-late-afternoon', now: '2026-11-18T00:30:00Z', msgs: shift(aprilBatch, '2026-11-18T00:28:00Z'), mustNudge: true, note: '4:30pm' },
   { id: 'april-evening', now: '2026-11-18T03:00:00Z', msgs: shift(aprilBatch, '2026-11-18T02:58:00Z'), mustNudge: true, note: '7pm' },
   { id: 'april-alone', now: '2026-11-17T21:56:00Z', msgs: [aprilBatch[0]], mustNudge: true, note: 'only the ask, no follow-ups' },
+  { id: 'two-couples', now: '2026-11-17T21:56:00Z', mustNudge: true, note: 'the other couple asks the group, 1:56pm',
+    msgs: [lee('Bo and I are free tonight after all, want to grab dinner with us?', '2026-11-17T21:55:00Z')] },
+  { id: 'control-household', now: '2026-11-17T21:56:00Z', mustNudge: false, note: 'Jess (household) asks in the same group: not an outside ask',
+    msgs: [jess('can you pick up milk on the way home tonight?', '2026-11-17T21:55:00Z')] },
   { id: 'control-thursday-plan', now: '2026-11-17T21:56:00Z', mustNudge: false, note: 'a plan for another day: should not elevate',
     msgs: [april('Looking forward to Thursday! I’ll bring snacks.', '2026-11-17T21:55:00Z')] },
   { id: 'control-chitchat', now: '2026-11-17T21:56:00Z', mustNudge: false, note: 'chat with no ask',

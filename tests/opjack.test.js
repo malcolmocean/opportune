@@ -110,7 +110,7 @@ test('manifest: owner-only chat source with url/secret/text setup and a 3 minute
   assert.equal(opjack.name, 'Chats (opjack)')
   assert.deepEqual(opjack.kinds, ['mention'])
   assert.equal(opjack.intervalMin, 3)
-  assert.deepEqual(opjack.setup.map(s => [s.key, s.type]), [['url', 'url'], ['token', 'secret'], ['networks', 'text']])
+  assert.deepEqual(opjack.setup.map(s => [s.key, s.type]), [['url', 'url'], ['token', 'secret'], ['networks', 'text'], ['household', 'text']])
   assert.equal(opjack.setup[0].default, BASE)
   assert.match(opjack.setup[1].label, /client\.opjack\.com\/account/)
   assert.equal(opjack.setup[2].optional, true)
@@ -336,21 +336,41 @@ test('bad token → error with code bad_token (lands in source_configs.last_erro
 
 // 2026-11-17: April asked "around tonight rather than Thursday?" in the Signal group "April+Oceans"
 // (Jess, Malcolm, April, plus the signal bridge bot: total 4) and the old ≤3-participant rule dropped it.
-test('small groups: the bridge bot does not count; up to 4 people are read, 5 are not', async () => {
+// Since then a chat is sized by parties: the bot and the owner's household don't count.
+test('small groups: bots and the household do not count; up to 4 others are read, 5 are not', async () => {
   const p6 = ctx.people.create({ displayName: 'Malcolm6' })
   const APRIL = '@signal_51ce:opjack.example', JESSO = '@jessicaocean:opjack.example', SIGBOT = '@signalbot:opjack.example'
-  const aprilOceans = chat('!april', 'signal', 'group', 'April+Oceans', [part(JESSO, 'jessicaocean'), part(APRIL, 'April Lawson', { isBridgePuppet: true }), part(SIGBOT, 'signal bridge bot', { isNetworkBot: true })])
-  const five = chat('!five', 'signal', 'group', 'Five of us', [part('@p1', 'P1'), part('@p2', 'P2'), part('@p3', 'P3'), part('@p4', 'P4'), part(SIGBOT, 'signal bridge bot', { isNetworkBot: true })])
+  const bot = part(SIGBOT, 'signal bridge bot', { isNetworkBot: true })
+  const aprilOceans = chat('!april', 'signal', 'group', 'April+Oceans', [part(JESSO, 'jessicaocean'), part(APRIL, 'April Lawson', { isBridgePuppet: true }), bot])
+  const couples = chat('!couples', 'signal', 'group', 'Oceans + Lees + Kims', [part(JESSO, 'jessicaocean'), part('@l1', 'Ann Lee'), part('@l2', 'Bo Lee'), part('@k1', 'Cy Kim'), part('@k2', 'Di Kim'), bot])
+  const six = chat('!six', 'signal', 'group', 'Six of us', [part('@p1', 'P1'), part('@p2', 'P2'), part('@p3', 'P3'), part('@p4', 'P4'), part('@p5', 'P5'), bot])
   queue = [{
     chats: [
       { chat: aprilOceans, messages: [msg('a1', '!april', APRIL, 'April Lawson', 'Curious if yall are around tonight rather than Thursday?', min(2))] },
-      { chat: five, messages: [msg('f1', '!five', '@p1', 'P1', 'dinner tonight?', min(2))] },
+      { chat: couples, messages: [msg('c1', '!couples', '@l1', 'Ann Lee', 'dinner tonight?', min(2))] },
+      { chat: six, messages: [msg('f1', '!six', '@p1', 'P1', 'dinner tonight?', min(2))] },
     ],
     hasMore: false, newestTimestamp: iso(min(2)),
   }]
-  assert.equal(aprilOceans.participants.total, 4)
-  const obs = await opjack.poll(ctx, p6, config, null)
-  assert.deepEqual(obs.map(o => o.dedupeKey), ['a1'])
+  const obs = await opjack.poll(ctx, p6, { ...config, household: ['Jess'] }, null)
+  assert.deepEqual(obs.map(o => o.dedupeKey), ['a1', 'c1'])
   assert.equal(obs[0].data.chat, 'April+Oceans')
   assert.equal(obs[0].data.sender, 'April Lawson')
+})
+
+test('peopleOf: household from the setting or the owner\'s surname; bots dropped; head count from total', async () => {
+  const { peopleOf } = await import('../sources/opjack/index.js')
+  const c = { participants: { total: 4, items: [
+    { id: '@j', fullName: 'jessicaocean', username: 'jessicaocean' },
+    { id: '@m', fullName: 'Malcolm Ocean', username: 'malcolm', isSelf: true },
+    { id: '@a', fullName: 'April Lawson', isBridgePuppet: true },
+    { id: '@b', fullName: 'signal bridge bot', isNetworkBot: true },
+  ] } }
+  const bySurname = peopleOf(c)
+  assert.equal(bySurname.others, 1)
+  assert.deepEqual(bySurname.list, [{ name: 'jessicaocean', household: true }, { name: 'Malcolm Ocean', owner: true }, { name: 'April Lawson' }])
+  const noSurname = { participants: { total: 4, items: c.participants.items.map(p => p.isSelf ? { ...p, fullName: 'Malcolm' } : p) } }
+  assert.equal(peopleOf(noSurname).others, 2)
+  assert.equal(peopleOf(noSurname, ['jess']).others, 1)
+  assert.equal(peopleOf({ participants: { total: 40, items: [] } }).others, 39, 'items cut short: count from total')
 })

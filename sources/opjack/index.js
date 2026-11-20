@@ -9,7 +9,7 @@
 // thing this source emits beyond observations is an opportunity addressed to the owner alone.
 const DEFAULT_URL = 'https://client.opjack.com'
 const MAX_TEXT = 500
-const SMALL_GROUP_MAX_PEOPLE = 4     // you + up to three others ("April+Oceans": April, Jess, you); network bots don't count
+const SMALL_GROUP_MAX_OTHERS = 4     // people outside your household: two other couples, or a couple and two friends. Network bots and your household don't count
 const FIRST_POLL_WINDOW_MS = 60 * 60e3   // no stored cursor yet: only look at the last hour
 const PAGE = 200
 const MAX_PAGES = 10                 // 2000 messages per poll, then pick up next time
@@ -28,6 +28,7 @@ export default {
     { key: 'url', type: 'url', label: `opjack server URL (default ${DEFAULT_URL}; blank = OPJACK_URL from the node's env, or the default)`, default: DEFAULT_URL, optional: true },
     { key: 'token', type: 'secret', label: 'Read-only opjack token: mint one at https://client.opjack.com/account with just the "read" scope (blank = OPJACK_TOKEN from the node\'s env, which is the node owner\'s own token)', optional: true },
     { key: 'networks', type: 'text', label: 'Networks to watch, comma-separated (whatsapp,signal,telegram…; optional, default all)', optional: true, parse: parseList },
+    { key: 'household', type: 'text', label: 'Your household, comma-separated names as they appear in chats (e.g. your partner: "Jess"). They count as one party with you, so a group of you, your partner and another couple reads like a DM. People who share your surname are counted in automatically.', optional: true, parse: parseList },
   ],
 
   async poll(ctx, person, config, lastPollIso) {
@@ -35,6 +36,7 @@ export default {
     const api = client(config, ctx.env)
     const K = { since: `opjack:${person.id}:since` }
     const networks = parseList(config.networks)?.map(s => s.toLowerCase()) || null
+    const household = parseList(config.household)?.map(s => s.toLowerCase()) || []
 
     const stored = ctx.db.kvGet(K.since)
     let since = stored || lastPollIso || new Date(Date.now() - FIRST_POLL_WINDOW_MS).toISOString()
@@ -46,7 +48,8 @@ export default {
       const r = await api.get('/v1/activity', { since, limit: PAGE })
       for (const group of r.chats || []) {
         const chat = group.chat || {}
-        if (!isDm(chat, networks)) continue
+        const people = peopleOf(chat, household)
+        if (!isDm(chat, networks, people)) continue
         if (chat.isEncrypted) { encrypted += (group.messages || []).length; continue }
         const names = {}
         for (const p of chat.participants?.items || []) if (p?.id) names[p.id] = p.fullName || p.username || null
@@ -57,7 +60,7 @@ export default {
           msgs.push({
             id: m.id, chatId: chat.id, chat: chat.title || chat.id, network: chat.network || null,
             sender: m.senderName || names[m.senderID] || m.senderID, senderId: m.senderID,
-            isFromMe: !!m.isSender, at: m.timestamp, text,
+            isFromMe: !!m.isSender, at: m.timestamp, text, people,
           })
         }
       }
@@ -108,9 +111,10 @@ export async function extract(ctx, person, msgs) {
     system: `You read a batch of the owner's recent chat messages (opjack: WhatsApp, Signal, Telegram and other bridged networks). The owner is ${person.display_name || 'the owner'}; messages with isFromMe are theirs.
 For each message decide:
 (a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against nowIso in the owner's timezone.
-(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "curious if y'all are around tonight rather than Thursday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Asks in a small group chat count when they are addressed to the owner (or to "y'all"/"you guys" including the owner). Only messages NOT from the owner can be urgent. Ordinary chat, questions that can wait until tomorrow, and plans for other days are not urgent.
+(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "could we do tonight instead of Friday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Only messages NOT from the owner or their household can be urgent. Ordinary chat, questions that can wait until tomorrow, and plans for other days are not urgent.
+Think in households, not individuals. "chats" lists who is in each chat; household: true marks the owner's own household (partner, family), and you may also infer couples and families from names and context. The owner and their household are one party; another couple or family is one party too. So a chat of the owner, their partner and one friend is a DM with that friend, and a chat of two couples is a DM between two households: an ask to the group, or to the owner's household, is an ask to the owner. Only in a group of several separate parties should you ask whether the message is really addressed to the owner.
 Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "summary": "one line, only when urgent: who wants what by when" }] }. Include only messages where you extracted something.`,
-    messages: [{ role: 'user', content: JSON.stringify({ nowIso: new Date().toISOString(), tz: person.tz, messages: msgs.map((m, i) => ({ i, chat: m.chat, network: m.network, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }) }],
+    messages: [{ role: 'user', content: JSON.stringify({ nowIso: new Date().toISOString(), tz: person.tz, chats: chatsOf(msgs), messages: msgs.map((m, i) => ({ i, chat: m.chat, network: m.network, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }) }],
     maxTokens: 2048,
   }, { personId: person.id, process: 'source:opjack' })
   const by = {}
@@ -127,23 +131,50 @@ function textOf(m) {
   return text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 1) + '…' : text
 }
 
-// DM-ish: opjack's 'single' (or a plain 'dm'), or a small group: at most SMALL_GROUP_MAX_PEOPLE
-// people, not counting the network's bridge bot (isNetworkBot) that opjack lists as a participant.
-// Bridge puppets (isBridgePuppet) are real people on the other network and do count. Never the
-// owner's self chat or a bridge management room.
-function isDm(chat, networks) {
+// DM-ish: opjack's 'single' (or a plain 'dm'), or a small group: at most SMALL_GROUP_MAX_OTHERS
+// people besides the owner and the owner's household. The network's bridge bot (isNetworkBot),
+// which opjack lists as a participant, does not count; bridge puppets (isBridgePuppet) are real
+// people on the other network and do. Never the owner's self chat or a bridge management room.
+function isDm(chat, networks, people = peopleOf(chat)) {
   if (!chat?.id || NEVER_TYPES.has(chat.type)) return false
   if (networks && !networks.includes(String(chat.network || '').toLowerCase())) return false
   if (DM_TYPES.has(chat.type)) return true
-  const n = peopleIn(chat)
-  return n != null && n > 0 && n <= SMALL_GROUP_MAX_PEOPLE
+  return people.others != null && people.others > 0 && people.others <= SMALL_GROUP_MAX_OTHERS
 }
 
-function peopleIn(chat) {
-  const items = chat.participants?.items || []
-  const bots = items.filter(p => p?.isNetworkBot || /\bbridge bot$/i.test(p?.fullName || '')).length
-  const total = chat.participants?.total ?? (items.length || null)
-  return total == null ? null : total - bots
+// Who is in a chat, by party: the owner (isSelf), the owner's household (named in the household
+// setting, or sharing the owner's surname: "Malcolm Ocean" / "jessicaocean"), and everyone else.
+// others is a head count from participants.total, so it still works when items is cut short.
+export function peopleOf(chat, household = []) {
+  const items = (chat?.participants?.items || []).filter(p => p && !isBot(p))
+  const bots = (chat?.participants?.items || []).filter(p => p && isBot(p)).length
+  const total = chat?.participants?.total ?? ((chat?.participants?.items || []).length || null)
+  const self = items.find(p => p.isSelf)
+  const surname = lastWord(self?.fullName)
+  const label = p => p.fullName || p.username || p.id
+  const inHousehold = p => {
+    if (p.isSelf) return false
+    const names = [p.fullName, p.username].filter(Boolean).map(s => s.toLowerCase())
+    if (household.some(h => h.length >= 3 && names.some(n => n.includes(h) || h.includes(n)))) return true
+    return !!surname && names.some(n => lastWord(n) === surname || n.replace(/[^a-z]/g, '').endsWith(surname))
+  }
+  const home = items.filter(inHousehold)
+  const list = items.map(p => ({ name: label(p), ...(p.isSelf ? { owner: true } : inHousehold(p) ? { household: true } : {}) }))
+  const others = total == null ? null : total - bots - 1 - home.length
+  return { list, others }
+}
+
+const isBot = p => !!p.isNetworkBot || /\bbridge bot$/i.test(p.fullName || '')
+function lastWord(s) {
+  const w = String(s || '').trim().toLowerCase().split(/\s+/)
+  return w.length > 1 && w.at(-1).length >= 3 ? w.at(-1).replace(/[^a-z]/g, '') : null
+}
+
+// For the LLM: who is in each chat in the batch, with the owner and household marked.
+function chatsOf(msgs) {
+  const out = {}
+  for (const m of msgs) if (m.people && !out[m.chat]) out[m.chat] = m.people.list
+  return out
 }
 
 function parseList(v) {

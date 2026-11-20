@@ -25,6 +25,7 @@ so it polls more often (every 3 minutes). Plain `fetch`, no SDK.
 |---|---|---|
 | `url` | url, optional | opjack server. Blank → `OPJACK_URL` from the node's env → `https://client.opjack.com`. A bare host is fine. |
 | `token` | secret, optional | A **read-only** opjack token (see below). Blank → `OPJACK_TOKEN` from the node's env. That env token is the node owner's own; leave it blank only if you *are* the node owner. |
+| `household` | text, optional | Comma-separated names of the people who count as one party with you (e.g. your partner), as their names appear in chats. People who share your surname are counted in without this. |
 | `networks` | text, optional | Comma-separated networks to watch (`whatsapp,signal,telegram`). Default: all. Compared case-insensitively against each chat's `network`. |
 
 Polls every 3 minutes. The first poll only looks at the last hour (or, if core already has a
@@ -59,11 +60,18 @@ curl -X POST https://client.opjack.com/v1/tokens \
 Kept:
 
 - chats that are DM-ish: `type` `single` (opjack's name for a DM; `dm` also accepted), or a
-  small group of at most 4 people (you + three others). The network's bridge bot, which opjack
-  lists as a participant with `isNetworkBot`, is not counted; bridge puppets (`isBridgePuppet`)
-  are the real people on the other network and are. Never your `self` chat or a `bridge-mgmt`
-  room. Then the `networks` filter. (Until 2026-11-18 the rule was ≤3 participants *including*
-  the bot, which dropped a Signal group of you, Jess and a friend asking "around tonight?".)
+  small group with at most 4 people outside your household. Groups are counted by party, not
+  by person: you and your household (partner, family) are one party, so a chat of you, your
+  partner and a friend is a DM, and so is one with another couple. Your household is whoever
+  the `household` setting names, plus anyone whose name ends in your surname ("Malcolm Ocean" →
+  "jessicaocean"). The network's bridge bot (`isNetworkBot`) is not counted; bridge puppets
+  (`isBridgePuppet`) are real people on the other network and are. Never your `self` chat or a
+  `bridge-mgmt` room. Then the `networks` filter. (Until 2026-11-18 the rule was ≤3
+  participants *including* the bot, which dropped a Signal group of Malcolm, Jess and a friend
+  asking "around tonight?".)
+- the LLM sees who is in each chat, with you and your household marked, and is told to think
+  in households: an ask to a group of two couples is an ask to you, and a message from your
+  own household is never an outside coordination ask.
 - messages with `type: 'text'` that are not deleted. Images, voice notes, stickers, files,
   locations and bridge `notice`s are skipped. Your own messages are kept (with `isFromMe`) so
   your own plans can be inferred, but are never judged urgent.
@@ -104,7 +112,7 @@ messages (all pages). Without it, messages are stored as plain mentions and noth
   contact's plans are stored under `contactPlan`, which it does not read. `core/judge.js`
   only judges, and only nudges, people on this node, so even that stays local.
 - The other people in your chats did not opt in to anything. That is why text is clipped, raw
-  payloads are dropped, group chats bigger than four people are excluded, and the sender is recorded by
+  payloads are dropped, group chats with more than four people outside your household are excluded, and the sender is recorded by
   display name only. The Judge prompt sees the elevation summary, which includes the clipped
   message; if that is still too much for you, restrict `networks`.
 - The token sits in `source_configs.config` in your node's sqlite file, like every other
@@ -130,9 +138,10 @@ messages (all pages). Without it, messages are stored as plain mentions and noth
 - Encrypted chats (`isEncrypted`) are unreadable: opjack does no E2EE in v1, and the server only
   sees "(encrypted message)". They are counted and warned about, never stored. Bridged chats
   are normally unencrypted on opjack, so in practice this bites only for native Matrix rooms.
-- DM detection trusts opjack's `type` plus a head count (`participants.total` minus the network
-  bots listed in `items`, also matched by a fullName ending in "bridge bot"). If opjack ever
-  stops listing the bot, a 4-person group plus its bot would count as 5 and be skipped.
+- DM detection trusts opjack's `type` plus a head count (`participants.total` minus you, the
+  network bots listed in `items` (also matched by a fullName ending in "bridge bot"), and your
+  household). If opjack ever stops listing the bot, it would count as one more person. The
+  surname rule can count in a namesake who is not family; that only makes a chat look smaller.
 - To see how the urgency call and the Judge treat a message at different times of day, run
   `node scripts/evalElevation.js [rolls] [case]` (live LLM, in-memory db, fake clock).
 - Urgency and plan extraction depend on the LLM. Without a key you still get the searchable

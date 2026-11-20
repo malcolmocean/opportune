@@ -8,7 +8,7 @@
 // Exit code 1 if any roll of a case marked mustNudge fails to end in a nudge.
 import fs from 'node:fs'
 import { buildContext } from '../core/context.js'
-import { extract } from '../sources/opjack/index.js'
+import { extract, elevationSummary } from '../sources/opjack/index.js'
 
 const env = { ...process.env }
 for (const l of fs.readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n')) {
@@ -41,6 +41,11 @@ const aprilBatch = [
   april('I love this phrase. New to it', '2026-11-17T21:54:58.698Z'),
   april('And yes. I’m aware that it’s…suboptimal.', '2026-11-17T21:55:08.280Z'),
 ]
+// 2026-11-19, Ellie's Signal group "Ellie Gwen Care Chat" (Jess, Malcolm, Ellie + bridge bot): a visit planned for
+// 6pm at home; Malcolm moved it to a playground, and Ellie sent arrival updates (PST = UTC-8).
+const ELLIE_OCEANS = [...OCEANS, { name: 'Ellie' }]
+const ellie = (text, ts) => ({ chat: 'Ellie Gwen Care Chat', network: 'signal', sender: 'Ellie', isFromMe: false, at: ts, text, people: { list: ELLIE_OCEANS } })
+const mal = (text, ts) => ({ chat: 'Ellie Gwen Care Chat', network: 'signal', sender: 'Malcolm Ocean', isFromMe: true, at: ts, text, people: { list: ELLIE_OCEANS } })
 const shift = (batch, iso) => batch.map((m, i) => ({ ...m, at: new RealDate(new RealDate(iso).getTime() + i * 10e3).toISOString() }))
 
 // Local PST times on 2026-11-17 (UTC-8).
@@ -56,6 +61,14 @@ const CASES = [
     msgs: [jess('can you pick up milk on the way home tonight?', '2026-11-17T21:55:00Z')] },
   { id: 'control-thursday-plan', now: '2026-11-17T21:56:00Z', mustNudge: false, note: 'a plan for another day: should not elevate',
     msgs: [april('Looking forward to Thursday! I’ll bring snacks.', '2026-11-17T21:55:00Z')] },
+  { id: 'ellie-aiming-for-6', now: '2026-11-19T18:45:00Z', mustNudge: true, note: '10:45am: confirms tonight\'s time; no reply needed, but a same-day plan update still goes through',
+    msgs: [ellie('Ok great! We’re aiming for 6 and will message when we’re on our way', '2026-11-19T18:44:13Z')] },
+  { id: 'ellie-flexible', now: '2026-11-20T01:03:00Z', mustNudge: true, note: '5:03pm: offers to meet at the playground instead, needs a reply now',
+    msgs: [mal('We\'re currently at Eureka rec, defaulting to heading back for 6, but figured I\'d let you know', '2026-11-20T00:58:19Z'),
+      ellie('Ok great, we’re also super flexible and could meet you there or later at yours if either would be helpful', '2026-11-20T01:02:02Z'),
+      ellie('Will still default to 6 at yours if not :)', '2026-11-20T01:02:13Z')] },
+  { id: 'ellie-3-min-away', now: '2026-11-20T02:01:00Z', mustNudge: true, note: '6:01pm: arriving in 3 minutes',
+    msgs: [ellie('We’re 3 min away, and might take a couple minutes to find parking', '2026-11-20T02:00:31Z')] },
   { id: 'control-chitchat', now: '2026-11-17T21:56:00Z', mustNudge: false, note: 'chat with no ask',
     msgs: [april('Haha that podcast episode was so good, thanks for the rec', '2026-11-17T21:55:00Z')] },
   { id: 'control-next-week', now: '2026-11-17T17:00:00Z', mustNudge: false, note: 'an ask for next week, 9am',
@@ -80,10 +93,9 @@ for (const c of CASES.filter(c => !only || c.id === only)) {
     let judge = '-', reason = '', text = ''
     if (hits.length) {
       const [i, v] = hits[0], m = c.msgs[i]
-      const short = m.text.length > 80 ? m.text.slice(0, 77) + '…' : m.text
       const opp = {
         id: 'eval', kind: 'messageElevation', participants: [me.id], primary_id: me.id, trigger_id: 'opjack',
-        summary: `${m.sender} just messaged (${m.network}): "${short}" — this looks like a right-now coordination ask.${v.summary ? ` ${v.summary}` : ''}`,
+        summary: elevationSummary(m, v),
         evidence: [{ chat: m.chat, sender: m.sender, text: m.text, at: m.at, network: m.network }],
         expires_at: new Date(Date.now() + 45 * 60e3).toISOString(),
       }

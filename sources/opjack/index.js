@@ -87,10 +87,9 @@ export default {
       if (x.urgent && !m.isFromMe) {
         data.urgent = true
         data.summary = x.summary || null
-        const short = m.text.length > 80 ? m.text.slice(0, 77) + '…' : m.text
         await ctx.opportunities.add('opjack', {
           kind: 'messageElevation', participants: [person.id], primary: person.id,
-          summary: `${m.sender} just messaged (${m.network || 'chat'}): "${short}" — this looks like a right-now coordination ask.${x.summary ? ` ${x.summary}` : ''}`,
+          summary: elevationSummary(m, x),
           evidence: [{ chat: m.chat, sender: m.sender, text: m.text, at: m.at, network: m.network }],
           dedupeKey: `elev:${m.id}`, expiresAt: new Date(Date.now() + ELEVATION_TTL_MS).toISOString(),
         })
@@ -111,15 +110,24 @@ export async function extract(ctx, person, msgs) {
     system: `You read a batch of the owner's recent chat messages (opjack: WhatsApp, Signal, Telegram and other bridged networks). The owner is ${person.display_name || 'the owner'}; messages with isFromMe are theirs.
 For each message decide:
 (a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against nowIso in the owner's timezone.
-(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "could we do tonight instead of Friday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Only messages NOT from the owner or their household can be urgent. Ordinary chat, questions that can wait until tomorrow, and plans for other days are not urgent.
+(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "could we do tonight instead of Friday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Updates from the other party about a plan with the owner for TODAY/TONIGHT are urgent too, even when they need no reply: confirming or changing the time or place, saying they are on their way, running late, or arriving. Only messages NOT from the owner or their household can be urgent. Ordinary chat, questions that can wait until tomorrow, and plans for other days are not urgent.
 Think in households, not individuals. "chats" lists who is in each chat; household: true marks the owner's own household (partner, family), and you may also infer couples and families from names and context. The owner and their household are one party; another couple or family is one party too. So a chat of the owner, their partner and one friend is a DM with that friend, and a chat of two couples is a DM between two households: an ask to the group, or to the owner's household, is an ask to the owner. Only in a group of several separate parties should you ask whether the message is really addressed to the owner.
-Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "summary": "one line, only when urgent: who wants what by when" }] }. Include only messages where you extracted something.`,
+Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "urgentKind": "ask"|"update" (only when urgent: "ask" wants an answer or decision, "update" is news about today's plan that needs no reply), "summary": "one line, only when urgent: who wants what by when, or what changed" }] }. Include only messages where you extracted something.`,
     messages: [{ role: 'user', content: JSON.stringify({ nowIso: new Date().toISOString(), tz: person.tz, chats: chatsOf(msgs), messages: msgs.map((m, i) => ({ i, chat: m.chat, network: m.network, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }) }],
     maxTokens: 2048,
   }, { personId: person.id, process: 'source:opjack' })
   const by = {}
   for (const it of out?.items || []) if (Number.isInteger(it?.i) && msgs[it.i]) by[it.i] = it
   return by
+}
+
+// What the Judge reads about an urgent message (messageElevation summary).
+export function elevationSummary(m, x = {}) {
+  const short = m.text.length > 80 ? m.text.slice(0, 77) + '…' : m.text
+  const what = x.urgentKind === 'update'
+    ? `this is an update on a plan with you for today; it needs no reply, but you should know it now`
+    : `this looks like a right-now coordination ask`
+  return `${m.sender} just messaged (${m.network || 'chat'}): "${short}" — ${what}.${x.summary ? ` ${x.summary}` : ''}`
 }
 
 // Plain text messages only; opjack already followed edits into the original row (same id) and

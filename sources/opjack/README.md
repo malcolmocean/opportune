@@ -72,6 +72,12 @@ Kept:
 - the LLM sees who is in each chat, with you and your household marked, and is told to think
   in households: an ask to a group of two couples is an ask to you, and a message from your
   own household is never an outside coordination ask.
+- the LLM also sees up to 8 earlier messages (last 48 hours, from past polls' stored mentions)
+  in each chat where someone else just wrote, as context only, and your local time with the
+  weekday. So a bare "lmk" that chases yesterday's ask about today is urgent, and an ask about
+  tomorrow that arrives in the evening is urgent that evening. (Until 2026-11-21 each 3-minute
+  batch was read alone: Azlen's Thursday-evening "when would be good to come by tomorrow?" and
+  his Friday "Lmk" were both judged not urgent.)
 - messages with `type: 'text'` that are not deleted. Images, voice notes, stickers, files,
   locations and bridge `notice`s are skipped. Your own messages are kept (with `isFromMe`) so
   your own plans can be inferred, but are never judged urgent.
@@ -85,7 +91,7 @@ message `id`:
 ```js
 { kind: 'mention', at, until?, dedupeKey: '<message id>',   // until = end of YOUR inferred window
   data: { text,            // clipped to 500 chars, never longer
-          provider: 'opjack', network, sender, chat, isFromMe,
+          provider: 'opjack', network, sender, chat, chatId, isFromMe,
           inferredPlace?, inferredWindow?,            // LLM on, and the plan is yours
           contactPlan?: { who, place, window },       // LLM on, and the plan is theirs
           urgent?, summary? } }                       // LLM on, never for your own messages

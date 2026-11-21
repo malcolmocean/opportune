@@ -46,6 +46,18 @@ const aprilBatch = [
 const ELLIE_OCEANS = [...OCEANS, { name: 'Ellie' }]
 const ellie = (text, ts) => ({ chat: 'Ellie Gwen Care Chat', network: 'signal', sender: 'Ellie', isFromMe: false, at: ts, text, people: { list: ELLIE_OCEANS } })
 const mal = (text, ts) => ({ chat: 'Ellie Gwen Care Chat', network: 'signal', sender: 'Malcolm Ocean', isFromMe: true, at: ts, text, people: { list: ELLIE_OCEANS } })
+// 2026-11-19/20, Azlen's Signal DM: on Thursday 6:18pm he asks when to come by "tomorrow" (Friday); Malcolm doesn't
+// see it; Friday 11:00am he sends "Lmk". Both were missed (no nudge Thursday evening, none on the day).
+const AZLEN = [{ name: 'Malcolm Ocean', owner: true }, { name: 'Azlen Elza' }]
+const azlen = (text, ts) => ({ chat: 'Azlen Elza', network: 'signal', sender: 'Azlen Elza', isFromMe: false, at: ts, text, people: { list: AZLEN } })
+const malTo = (chat, people) => (text, ts) => ({ chat, network: 'signal', sender: 'Malcolm Ocean', isFromMe: true, at: ts, text, people: { list: people } })
+const malAzlen = malTo('Azlen Elza', AZLEN)
+const azlenEarlier = [
+  malAzlen('Haha amazing. Hm Friday this week would work, next week we\'re out for painting + thanksgiving. Following week maybe?', '2026-11-19T07:27:12Z'),
+  azlen('Hm friday might work!', '2026-11-19T07:34:38Z'),
+  malAzlen('I wanna hear my leitmotif', '2026-11-20T00:52:36Z'),
+]
+const azlenAsk = azlen('Where\'s your office- when would be good to come by tomorrow?', '2026-11-20T02:18:57Z')
 const shift = (batch, iso) => batch.map((m, i) => ({ ...m, at: new RealDate(new RealDate(iso).getTime() + i * 10e3).toISOString() }))
 
 // Local PST times on 2026-11-17 (UTC-8).
@@ -69,6 +81,15 @@ const CASES = [
       ellie('Will still default to 6 at yours if not :)', '2026-11-20T01:02:13Z')] },
   { id: 'ellie-3-min-away', now: '2026-11-20T02:01:00Z', mustNudge: true, note: '6:01pm: arriving in 3 minutes',
     msgs: [ellie('We’re 3 min away, and might take a couple minutes to find parking', '2026-11-20T02:00:31Z')] },
+  { id: 'azlen-tomorrow-evening', now: '2026-11-20T02:20:00Z', mustNudge: true, note: 'Thu 6:20pm: when to come by tomorrow? The reply is due tonight',
+    context: { 'Azlen Elza': azlenEarlier }, msgs: [azlenAsk] },
+  { id: 'azlen-lmk', now: '2026-11-20T19:01:00Z', mustNudge: true, note: 'Fri 11:01am: "Lmk", chasing yesterday\'s ask about today',
+    context: { 'Azlen Elza': [...azlenEarlier, azlenAsk] }, msgs: [azlen('Lmk', '2026-11-20T19:00:11Z')] },
+  { id: 'control-tomorrow-morning', now: '2026-11-17T17:30:00Z', mustNudge: false, note: '9:30am: an ask about tomorrow can wait for the evening',
+    msgs: [april('Would tomorrow afternoon work for a walk?', '2026-11-17T17:29:00Z')] },
+  { id: 'control-lmk-answered', now: '2026-11-20T19:01:00Z', mustNudge: false, note: '"lmk" about a podcast; nothing time-bound',
+    context: { 'Azlen Elza': [azlen('Have you listened to the new Dwarkesh episode yet?', '2026-11-19T20:00:00Z'), malAzlen('Not yet, will do!', '2026-11-19T21:00:00Z')] },
+    msgs: [azlen('lmk what you think when you do', '2026-11-20T19:00:11Z')] },
   { id: 'control-chitchat', now: '2026-11-17T21:56:00Z', mustNudge: false, note: 'chat with no ask',
     msgs: [april('Haha that podcast episode was so good, thanks for the rec', '2026-11-17T21:55:00Z')] },
   { id: 'control-next-week', now: '2026-11-17T17:00:00Z', mustNudge: false, note: 'an ask for next week, 9am',
@@ -87,7 +108,7 @@ const rows = []
 for (const c of CASES.filter(c => !only || c.id === only)) {
   for (let r = 0; r < rolls; r++) {
     at(c.now)
-    const x = await extract(ctx, me, c.msgs).catch(e => ({ error: e.message }))
+    const x = await extract(ctx, me, c.msgs, Object.fromEntries(Object.entries(c.context || {}).map(([k, v]) => [k, v.map(({ sender, isFromMe, at, text }) => ({ sender, isFromMe, at, text }))]))).catch(e => ({ error: e.message }))
     if (x.error) { rows.push({ case: c.id, roll: r, stage: 'extract', result: 'error: ' + x.error }); continue }
     const hits = Object.entries(x).filter(([, v]) => v.urgent)
     let judge = '-', reason = '', text = ''

@@ -298,6 +298,35 @@ test('with the LLM on: one batched extraction call; plans annotate mentions, urg
   } finally { ctx.llm = realLlm }
 })
 
+test('earlier messages in the same chat (last 48h, from past polls) go to the LLM as context, so "lmk" reads as a chase', async () => {
+  const p4 = ctx.people.create({ displayName: 'Malcolm4' })
+  const mention = (id, at, data) => ctx.observations.insert(p4.id, 'opjack', { kind: 'mention', at: iso(at), dedupeKey: id, data: { provider: 'opjack', network: 'signal', ...data } })
+  mention('e0', now - 50 * 3600e3, { chat: 'Eileen', chatId: '!eileen', sender: 'Eileen', isFromMe: false, text: 'too old' })
+  mention('e1', now - 20 * 3600e3, { chat: 'Eileen', sender: 'Eileen', isFromMe: false, text: 'when would be good to come by tomorrow?' })   // stored before chatId existed: matched by title
+  mention('e2', now - 19 * 3600e3, { chat: 'Eileen', chatId: '!eileen', sender: 'Malcolm', isFromMe: true, text: 'let me check' })
+  mention('e3', now - 18 * 3600e3, { chat: 'Jess', chatId: '!jess', sender: 'Jess', isFromMe: false, text: 'other chat' })
+  mention('e4', now - 17 * 3600e3, { chat: 'Eileen', chatId: '!other-eileen', sender: 'Eileen', isFromMe: false, text: 'another chat with the same title' })
+  const sent = []
+  const realLlm = ctx.llm
+  ctx.llm = { enabled: true, async json(args) {
+    if (!/chat messages/.test(args.system)) return { verdict: 'suppress', reasoning: 'stub judge' }
+    sent.push(JSON.parse(args.messages[0].content))
+    return { items: [{ i: 0, urgent: true, urgentKind: 'ask', summary: 'Eileen is chasing her ask about coming by today.' }] }
+  } }
+  try {
+    queue = [{ chats: [{ chat: chats.eileen, messages: [msg('e5', '!eileen', EILEEN, 'Eileen', 'Lmk', min(1))] }], hasMore: false, newestTimestamp: iso(min(1)) }]
+    const obs = await opjack.poll(ctx, p4, config, null)
+    assert.equal(sent.length, 1)
+    assert.deepEqual(sent[0].earlier, { Eileen: [
+      { sender: 'Eileen', isFromMe: false, at: iso(now - 20 * 3600e3), text: 'when would be good to come by tomorrow?' },
+      { sender: 'Malcolm', isFromMe: true, at: iso(now - 19 * 3600e3), text: 'let me check' },
+    ] })
+    assert.match(sent[0].ownerLocalTime, /day, /, 'local time with the weekday')
+    assert.equal(by(obs, 'e5').data.chatId, '!eileen', 'chatId is stored for the next lookup')
+    assert.equal(by(obs, 'e5').data.urgent, true)
+  } finally { ctx.llm = realLlm }
+})
+
 test('LLM failure degrades to plain mentions instead of failing the poll', async () => {
   const p4 = ctx.people.create({ displayName: 'Malcolm4' })
   const realLlm = ctx.llm

@@ -1,3 +1,4 @@
+import { llmClock, localizeDates } from '../../core/time.js'
 // Whereabouts inference for tweets: LLM batch when available, regex fallback otherwise.
 // Output per tweet id: { place: string|null, window: { start, end }|null, kind: 'travel'|'event'|'hangout'|null }
 
@@ -23,12 +24,12 @@ export async function inferBatch(ctx, tweets, { tz, personId } = {}) {
 const SYSTEM = `You extract whereabouts and plans from a person's tweets.
 For each tweet decide whether it reveals where the author is, will be, or plans to be: travel ("landing in NYC Thursday", "in SF this week"), attending a specific event ("anyone at the Vulfpeck show tonight?"), or looking to meet people ("SF friends, who's around this weekend?").
 Be conservative: report a place only when fairly confident the author is physically there or going there. Not when they discuss a city abstractly, quote news, or talk about someone else's travel.
-Resolve relative times ("tonight", "this weekend", "Thursday", "Oct 14-18") against each tweet's created_at in the given timezone. If the author says they are somewhere now with no end, use the tweet day through 3 days later. "This week" runs through Sunday.
+Resolve relative times ("tonight", "this weekend", "Thursday", "Oct 14-18") against each tweet's created_at, which is on the author's local clock. If the author says they are somewhere now with no end, use the tweet day through 3 days later. "This week" runs through Sunday.
 Respond with one JSON object keyed by tweet id. Include only tweets that reveal something; omit the rest (an empty object {} is fine).
 Each value: { "place": "City" or "Neighborhood, City" with abbreviations expanded (SF -> San Francisco, NYC -> New York) or null, "window": { "start": ISO 8601 with offset, "end": ISO 8601 with offset } or null, "kind": "travel" | "event" | "hangout" | null }`
 
 async function llmInfer(ctx, chunk, tz, personId) {
-  const user = { timezone: tz || 'UTC', tweets: chunk.map(t => ({ id: t.id, created_at: t.createdAt, text: t.text })) }
+  const user = localizeDates({ clock: llmClock(tz), tweets: chunk.map(t => ({ id: t.id, created_at: t.createdAt, text: t.text })) }, tz)
   const res = await ctx.llm.json({ system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify(user, null, 1) }], maxTokens: 2048 }, { personId, process: 'source:tweets' })
   if (!res || typeof res !== 'object') throw new Error('no parseable JSON')
   return res

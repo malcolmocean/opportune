@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildContext } from '../core/context.js'
+import { fmtLocal } from '../core/time.js'
 
 const BASE = 'https://client.opjack.com'
 const ENV_BASE = 'https://opjack.example.org'
@@ -252,7 +253,10 @@ test('with the LLM on: one batched extraction call; plans annotate mentions, urg
     assert.equal(llmCalls.length, 1, 'exactly one LLM call for the batch, across pages')
     const sent = JSON.parse(llmCalls[0].messages[0].content)
     assert.equal(sent.messages.length, 6)
-    assert.equal(sent.tz, p3.tz)
+    assert.equal(sent.clock.timezone, p3.tz)
+    assert.match(sent.clock.now, /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /, 'the LLM gets the local clock with the weekday')
+    assert.ok(!/\d{4}-\d{2}-\d{2}T[\d:.]+Z/.test(llmCalls[0].messages[0].content), 'no UTC timestamps reach the LLM')
+    assert.ok(sent.messages.every(m => !m.at.endsWith('Z')))
     assert.ok(sent.messages.every(m => m.text.length <= 500))
     assert.ok(sent.messages.every(m => 'network' in m && 'chat' in m && 'isFromMe' in m))
 
@@ -281,7 +285,7 @@ test('with the LLM on: one batched extraction call; plans annotate mentions, urg
     assert.deepEqual(JSON.parse(o.participants), [p3.id])
     assert.equal(o.primary_id, p3.id)
     assert.equal(o.dedupe_key, 'elev:m6')
-    assert.match(o.summary, /^Eileen just messaged \(signal\): "hey I'm near your place, can I drop in\?" — this looks like a right-now coordination ask\. Eileen is nearby/)
+    assert.match(o.summary, /^Eileen messaged \(signal, see evidence for when\): "hey I'm near your place, can I drop in\?" — this looks like a right-now coordination ask\. Eileen is nearby/)
     const ev = JSON.parse(o.evidence)
     assert.deepEqual(ev, [{ chat: 'Eileen', sender: 'Eileen', text: "hey I'm near your place, can I drop in?", at: iso(min(1)), network: 'signal' }])
     const ttl = new Date(o.expires_at).getTime() - Date.now()
@@ -318,10 +322,9 @@ test('earlier messages in the same chat (last 48h, from past polls) go to the LL
     const obs = await opjack.poll(ctx, p4, config, null)
     assert.equal(sent.length, 1)
     assert.deepEqual(sent[0].earlier, { Eileen: [
-      { sender: 'Eileen', isFromMe: false, at: iso(now - 20 * 3600e3), text: 'when would be good to come by tomorrow?' },
-      { sender: 'Malcolm', isFromMe: true, at: iso(now - 19 * 3600e3), text: 'let me check' },
+      { sender: 'Eileen', isFromMe: false, at: fmtLocal(now - 20 * 3600e3, p4.tz), text: 'when would be good to come by tomorrow?' },
+      { sender: 'Malcolm', isFromMe: true, at: fmtLocal(now - 19 * 3600e3, p4.tz), text: 'let me check' },
     ] })
-    assert.match(sent[0].ownerLocalTime, /day, /, 'local time with the weekday')
     assert.equal(by(obs, 'e5').data.chatId, '!eileen', 'chatId is stored for the next lookup')
     assert.equal(by(obs, 'e5').data.urgent, true)
   } finally { ctx.llm = realLlm }

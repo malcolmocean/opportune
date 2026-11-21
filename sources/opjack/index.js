@@ -7,6 +7,8 @@
 // Privacy: everything here stays on the owner's node. Observations are 'mention' rows on the
 // owner, never revealed by any query plugin; message text is clipped to 500 chars; the only
 // thing this source emits beyond observations is an opportunity addressed to the owner alone.
+import { llmClock, localizeDates, utcWindow, localParts, nextLocalHour, localHourTomorrow, TIME_OUTPUT_RULE } from '../../core/time.js'
+
 const DEFAULT_URL = 'https://client.opjack.com'
 const MAX_TEXT = 500
 const SMALL_GROUP_MAX_OTHERS = 4     // people outside your household: two other couples, or a couple and two friends. Network bots and your household don't count
@@ -16,6 +18,8 @@ const MAX_PAGES = 10                 // 2000 messages per poll, then pick up nex
 const ELEVATION_TTL_MS = 45 * 60e3
 const CONTEXT_WINDOW_MS = 48 * 3600e3   // earlier messages in the same chat the LLM sees, so a bare "lmk" reads as a chase of yesterday's ask
 const CONTEXT_MAX = 8
+const TOMORROW_ASK_HOUR = 17          // an ask about tomorrow reaches the owner at 5pm local (at once if later); before that it can wait
+const TOMORROW_ASK_UNTIL_HOUR = 12    // ...and stays live until noon tomorrow, so quiet hours hold it to the morning instead of dropping it
 const DM_TYPES = new Set(['dm', 'single'])
 const NEVER_TYPES = new Set(['self', 'bridge-mgmt'])
 
@@ -78,6 +82,7 @@ export default {
     for (let i = 0; i < msgs.length; i++) {
       const m = msgs[i], x = extracted[i] || {}
       const data = { text: m.text, provider: 'opjack', network: m.network, sender: m.sender, chat: m.chat, chatId: m.chatId, isFromMe: m.isFromMe }
+      if (x.inferredWindow) x.inferredWindow = utcWindow(x.inferredWindow)
       if (x.inferredPlace || x.inferredWindow) {
         // Whose plan is it? Top-level inferredPlace/inferredWindow mean "the owner will be there"
         // (that is how triggers like inTown read a mention), so a contact's plan goes under
@@ -93,7 +98,7 @@ export default {
           kind: 'messageElevation', participants: [person.id], primary: person.id,
           summary: elevationSummary(m, x),
           evidence: [{ chat: m.chat, sender: m.sender, text: m.text, at: m.at, network: m.network }],
-          dedupeKey: `elev:${m.id}`, expiresAt: new Date(Date.now() + ELEVATION_TTL_MS).toISOString(),
+          dedupeKey: `elev:${m.id}`, ...elevationTiming(person.tz, x),
         })
       }
       out.push({ kind: 'mention', at: m.at, until: data.inferredWindow?.end || null, dedupeKey: m.id, data })
@@ -127,11 +132,13 @@ export function earlierMessages(ctx, person, msgs) {
   return out
 }
 
-// The owner's wall clock, with the weekday, so "tomorrow", "Friday" and "this evening" resolve without date math.
-function localNow(tz) {
-  try {
-    return new Date().toLocaleString('en-US', { timeZone: tz || undefined, weekday: 'long', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-  } catch { return new Date().toString() }
+// When an elevation reaches the owner. Today's: now, live 45 minutes. An ask about tomorrow: at 5pm local (now if
+// it is later), live until noon tomorrow, so the Judge's quiet hours hold it to the morning instead of dropping it.
+export function elevationTiming(tz, x = {}, at = new Date()) {
+  if (x.day !== 'tomorrow') return { expiresAt: new Date(at.getTime() + ELEVATION_TTL_MS).toISOString() }
+  const expiresAt = localHourTomorrow(tz, TOMORROW_ASK_UNTIL_HOUR, at).toISOString()
+  const notBefore = localParts(tz, at).hour < TOMORROW_ASK_HOUR ? nextLocalHour(tz, TOMORROW_ASK_HOUR, at).toISOString() : null
+  return { expiresAt, ...(notBefore ? { notBefore } : {}) }
 }
 
 // One call for the whole batch: whereabouts/plan mentions, and right-now coordination asks.
@@ -140,14 +147,14 @@ export async function extract(ctx, person, msgs, earlier = {}) {
   const out = await ctx.llm.json({
     system: `You read a batch of the owner's recent chat messages (opjack: WhatsApp, Signal, Telegram and other bridged networks). The owner is ${person.display_name || 'the owner'}; messages with isFromMe are theirs.
 For each message decide:
-(a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against nowIso in the owner's timezone.
-(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "could we do tonight instead of Friday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Updates from the other party about a plan with the owner for TODAY/TONIGHT are urgent too, even when they need no reply: confirming or changing the time or place, saying they are on their way, running late, or arriving. Only messages NOT from the owner or their household can be urgent. An ask about TOMORROW is urgent once it is evening for the owner (from about 5pm) or later: the other person will plan their morning around the reply, so it should reach the owner tonight. Earlier in the day, an ask about tomorrow can wait.
+(a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against clock.now. ${TIME_OUTPUT_RULE}
+(b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or later TODAY/TONIGHT: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away", "could we do tonight instead of Friday?". A same-day ask is urgent even when the hangout is hours away, because whether it happens depends on a reply today; this holds at any hour, morning included. Updates from the other party about a plan with the owner for TODAY/TONIGHT are urgent too, even when they need no reply: confirming or changing the time or place, saying they are on their way, running late, or arriving. Only messages NOT from the owner or their household can be urgent. An ask about TOMORROW is urgent too, at any hour, because the other person plans around the reply; mark it day "tomorrow" (the system holds it until the evening). Everything else urgent is day "today".
 A short follow-up ("lmk", "?", "any update?", "still on?") means what it follows up: read it with the earlier messages in that chat. If it chases an unanswered ask about today or tomorrow, it is urgent under the rules above, and the summary should say what the original ask was.
 Ordinary chat, questions that can wait until tomorrow, and plans for later days are not urgent.
 Think in households, not individuals. "chats" lists who is in each chat; household: true marks the owner's own household (partner, family), and you may also infer couples and families from names and context. The owner and their household are one party; another couple or family is one party too. So a chat of the owner, their partner and one friend is a DM with that friend, and a chat of two couples is a DM between two households: an ask to the group, or to the owner's household, is an ask to the owner. Only in a group of several separate parties should you ask whether the message is really addressed to the owner.
-Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "urgentKind": "ask"|"update" (only when urgent: "ask" wants an answer or decision, "update" is news about today's plan that needs no reply), "summary": "one line, only when urgent: who wants what by when, or what changed" }] }. Include only messages where you extracted something.
+Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "day": "today"|"tomorrow" (only when urgent: which day the ask or plan is about), "urgentKind": "ask"|"update" (only when urgent: "ask" wants an answer or decision, "update" is news about today's plan that needs no reply), "summary": "one line, only when urgent: who wants what by when, or what changed" }] }. Include only messages where you extracted something.
 "earlier" holds recent messages from before this batch in the same chats. Use them only as context; never output items for them, and "i" always refers to "messages".`,
-    messages: [{ role: 'user', content: JSON.stringify({ nowIso: new Date().toISOString(), tz: person.tz, ownerLocalTime: localNow(person.tz), chats: chatsOf(msgs), earlier: Object.keys(earlier).length ? earlier : undefined, messages: msgs.map((m, i) => ({ i, chat: m.chat, network: m.network, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }) }],
+    messages: [{ role: 'user', content: JSON.stringify(localizeDates({ clock: llmClock(person.tz), chats: chatsOf(msgs), earlier: Object.keys(earlier).length ? earlier : undefined, messages: msgs.map((m, i) => ({ i, chat: m.chat, network: m.network, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }, person.tz)) }],
     maxTokens: 2048,
   }, { personId: person.id, process: 'source:opjack' })
   const by = {}
@@ -160,8 +167,10 @@ export function elevationSummary(m, x = {}) {
   const short = m.text.length > 80 ? m.text.slice(0, 77) + '…' : m.text
   const what = x.urgentKind === 'update'
     ? `this is an update on a plan with you for today; it needs no reply, but you should know it now`
-    : `this looks like a right-now coordination ask`
-  return `${m.sender} just messaged (${m.network || 'chat'}): "${short}" — ${what}.${x.summary ? ` ${x.summary}` : ''}`
+    : x.day === 'tomorrow'
+      ? `this is an ask about tomorrow; they are waiting on a reply to plan their day`
+      : `this looks like a right-now coordination ask`
+  return `${m.sender} messaged (${m.network || 'chat'}, see evidence for when): "${short}" — ${what}.${x.summary ? ` ${x.summary}` : ''}`
 }
 
 // Plain text messages only; opjack already followed edits into the original row (same id) and

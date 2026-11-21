@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { uid, now } from './db.js'
 import { log } from './log.js'
+import { hasUtcTimestamp } from './time.js'
 const L = log('llm')
 
 // USD per million tokens, keyed by model id prefix (longest prefix wins). These are editable
@@ -68,6 +69,12 @@ export function usageTotal(db, { since, until } = {}) {
   return r
 }
 
+// LLMs read times on the person's local clock (core/time.js localizeDates). A UTC timestamp in a prompt is a bug.
+function warnUtc(system, messages, meta = {}) {
+  const text = system + JSON.stringify(messages)
+  if (hasUtcTimestamp(text)) L.warn(`UTC timestamp in a prompt for ${meta.process || 'unknown'}; pass it through localizeDates()`)
+}
+
 export function makeLlm(env, db = null) {
   const client = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null
   const judgeModel = env.JUDGE_MODEL || 'claude-opus-5-5'
@@ -95,6 +102,7 @@ export function makeLlm(env, db = null) {
     // Plain completion. Returns text.
     async complete({ system, messages, model, maxTokens = 1024 }, meta) {
       if (!client) { L.warn('no ANTHROPIC_API_KEY; returning stub'); return '' }
+      warnUtc(system, messages, meta)
       const r = await call({ model: model || judgeModel, max_tokens: maxTokens, system, messages }, meta)
       return r.content.filter(b => b.type === 'text').map(b => b.text).join('')
     },
@@ -108,6 +116,7 @@ export function makeLlm(env, db = null) {
     async agent({ system, messages, tools = [], model, maxTokens = 2048, maxTurns = 8 }, meta) {
       if (!client) return { text: '(LLM not configured: set ANTHROPIC_API_KEY)', messages }
       const defs = tools.map(({ run, ...t }) => t)
+      warnUtc(system, messages, meta)
       let msgs = [...messages]
       for (let i = 0; i < maxTurns; i++) {
         const r = await call({ model: model || agentModel, max_tokens: maxTokens, system, messages: msgs, tools: defs.length ? defs : undefined }, meta)

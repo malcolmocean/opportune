@@ -175,7 +175,8 @@ const MIGRATIONS = [
   ['invites', 'max_uses', `integer not null default 1`],   // >1: a party link (one QR, many people)
   ['invites', 'uses', `integer not null default 0`],       // rows from before this column count used_by as one use
   ['invites', 'label', 'text'],                            // what a party link is for ("Saturday's party", "cards")
-  ['invites', 'kind', 'text'],                             // party links: 'print' (flyer, cards) or 'phone' (the QR sheet in the app); null for one-time invites
+  ['invites', 'kind', 'text'],
+  ['opportunities', 'not_before', 'text'],               // held until then (an ask about tomorrow waits for 5pm; quiet hours hold to their end); null = judge now                             // party links: 'print' (flyer, cards) or 'phone' (the QR sheet in the app); null for one-time invites
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

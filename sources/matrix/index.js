@@ -1,3 +1,4 @@
+import { llmClock, localizeDates, utcWindow, TIME_OUTPUT_RULE } from '../../core/time.js'
 // Your own chats via Matrix (Beeper bridges WhatsApp, iMessage, Signal, Telegram, ...).
 // Owner-only source for DESIGN patterns 20 (message elevation) and 21 (plan inference from chat).
 // Talks to the client-server REST API with fetch; no SDK. Incremental /sync with a stored
@@ -82,6 +83,7 @@ export default {
     for (let i = 0; i < msgs.length; i++) {
       const m = msgs[i], x = extracted[i] || {}
       const data = { text: m.text, provider: 'matrix', sender: m.sender, room: m.room, isFromMe: m.isFromMe }
+      if (x.inferredWindow) x.inferredWindow = utcWindow(x.inferredWindow)
       if (x.inferredPlace || x.inferredWindow) {
         // Whose plan is it? Top-level inferredPlace/inferredWindow mean "the owner will be there"
         // (that is how triggers like inTown read a mention), so a contact's plan goes under
@@ -116,10 +118,10 @@ async function extract(ctx, person, me, msgs) {
   const out = await ctx.llm.json({
     system: `You read a batch of the owner's recent chat messages (Matrix/Beeper bridges). The owner is ${person.display_name || 'the owner'} (${me}); messages with isFromMe are theirs.
 For each message decide:
-(a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against nowIso in the owner's timezone.
+(a) Does it state where someone will be, or what they plan to do, with a place and/or a time? e.g. "I'll be in Oakland Saturday", "flying to NYC next week", "we're at Dolores now". Extract inferredPlace (short place name) and inferredWindow ({ "start": ISO or null, "end": ISO or null, "label": the phrase as said }), and subject: "owner" if it is the owner who will be there (their own message, or a contact talking about the owner's plan), "contact" if it is the other person's plan. Resolve relative days against clock.now. ${TIME_OUTPUT_RULE}
 (b) Is it a real-time coordination ask addressed to the owner that deserves immediate attention? Someone wanting to meet, drop in, call, or do something NOW or within the next few hours: "hey I'm near your place, can I drop in?", "anyone want to grab dinner now?", "you around? 10 min away". Only messages NOT from the owner can be urgent, and only when acting within the hour matters. Ordinary chat, questions that can wait, and plans for other days are not urgent.
 Output: { "items": [{ "i": <message index>, "inferredPlace": string|null, "inferredWindow": object|null, "subject": "owner"|"contact"|null, "urgent": boolean, "summary": "one line, only when urgent: who wants what by when" }] }. Include only messages where you extracted something.`,
-    messages: [{ role: 'user', content: JSON.stringify({ nowIso: new Date().toISOString(), tz: person.tz, messages: msgs.map((m, i) => ({ i, room: m.room, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }) }],
+    messages: [{ role: 'user', content: JSON.stringify(localizeDates({ clock: llmClock(person.tz), messages: msgs.map((m, i) => ({ i, room: m.room, sender: m.sender, isFromMe: m.isFromMe, at: m.at, text: m.text })) }, person.tz)) }],
     maxTokens: 2048,
   }, { personId: person.id, process: 'source:matrix' })
   const by = {}

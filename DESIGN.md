@@ -162,6 +162,13 @@ One LLM call per Opportunity, with: the opportunity, each participant's policy
 and relationship (filtered: never pass A's `travel` into B's context), recent
 nudges (dedupe), time/quiet hours. Returns `suppress | nudge(to, text, actions) |
 ask(agentOf(B), query) then nudge`. This is where "worth a buzz?" lives.
+Quiet hours hold rather than drop: an opportunity for one person that is still live when
+quiet hours end waits for that time (`opportunities.not_before`), and a source can set
+`notBefore` itself (an ask about tomorrow waits for 5pm). Cron releases held ones each minute.
+
+Every LLM reads time on the person's own clock, with the weekday (`core/time.js`:
+`localizeDates`, `llmClock`), never UTC, and writes times back with the local offset, which
+code turns into UTC for storage. `core/llm.js` logs a warning if a UTC timestamp reaches a prompt.
 
 ### Query (the inter-agent primitive, local and federated)
 ```

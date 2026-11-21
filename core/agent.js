@@ -1,4 +1,5 @@
 import { uid, now, parseRow } from './db.js'
+import { fmtLocal, localizeDates, toUtcIso, utcWindow, offsetStr, TIME_OUTPUT_RULE } from './time.js'
 
 // Owner-facing agent: the thing you chat with. Tools over your own data and your friends' agents.
 export function makeAgent(db, ctx) {
@@ -16,15 +17,15 @@ export function makeAgent(db, ctx) {
         { name: 'update_relationship', description: 'Change how I relate to a friend: wantMore, tier, note, travel (0-3, private), grants.', input_schema: { type: 'object', properties: { friendId: { type: 'string' }, wantMore: { type: 'boolean' }, tier: { type: 'string' }, note: { type: 'string' }, travel: { type: 'number' }, grants: { type: 'object' } }, required: ['friendId'] },
           run: ({ friendId, ...patch }) => ctx.people.setRel(me, friendId, patch) },
         { name: 'ask_friend_agent', description: 'Ask one friend\'s agent a question. kind is the permission class: availability, dropin, plans, whereabouts, freeform.', input_schema: { type: 'object', properties: { friendId: { type: 'string' }, kind: { type: 'string' }, text: { type: 'string' }, window: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } } }, required: ['friendId', 'kind', 'text'] },
-          run: ({ friendId, kind, text, window }) => ctx.query.ask({ from: me, to: friendId, kind, text, window }) },
+          run: ({ friendId, kind, text, window }) => ctx.query.ask({ from: me, to: friendId, kind, text, window: utcWindow(window) }) },
         { name: 'whos_around', description: 'Fan out an availability question to all my friends (or a subset) and get a ranked shortlist.', input_schema: { type: 'object', properties: { text: { type: 'string' }, window: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } }, friendIds: { type: 'array', items: { type: 'string' } } }, required: ['text'] },
-          run: ({ text, window, friendIds }) => ctx.query.fanout(me, { kind: 'availability', text, window, toIds: friendIds }) },
+          run: ({ text, window, friendIds }) => ctx.query.fanout(me, { kind: 'availability', text, window: utcWindow(window), toIds: friendIds }) },
         { name: 'set_status', description: 'Set my porchlight: open (drop-ins welcome), closed, or ask. Optional note and until (ISO).', input_schema: { type: 'object', properties: { porchlight: { type: 'string', enum: ['open', 'closed', 'ask'] }, note: { type: 'string' }, until: { type: 'string' } }, required: ['porchlight'] },
-          run: ({ porchlight, note, until }) => ctx.observations.ingest(me, 'manual', [{ kind: 'status', data: { porchlight, note }, until: until || new Date(Date.now() + 4 * 3600e3).toISOString() }]) },
+          run: ({ porchlight, note, until }) => ctx.observations.ingest(me, 'manual', [{ kind: 'status', data: { porchlight, note }, until: toUtcIso(until) || new Date(Date.now() + 4 * 3600e3).toISOString() }]) },
         { name: 'update_profile', description: 'Set my story (plain text friends and agents read: what I am generally up for and when) and/or my default drop-in note (standing note friends see with my porchlight; a status note replaces it one time). Empty string clears.', input_schema: { type: 'object', properties: { story: { type: 'string' }, defaultNote: { type: 'string' } } },
           run: ({ story, defaultNote }) => { const p = ctx.people.setProfile(me, { story, dropinNote: defaultNote }); return p ? { story: p.story, defaultNote: p.dropin_note } : { error: 'nothing to set' } } },
         { name: 'record_intent', description: 'Record something I want: an outing, a standing hangout, a call, a walk. The system will try to match it.', input_schema: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string' }, window: { type: 'object' }, people: { type: 'array', items: { type: 'string' } } }, required: ['text'] },
-          run: ({ text, kind, window, people }) => ctx.observations.ingest(me, 'manual', [{ kind: 'intent', data: { text, kind, window, people } }]) },
+          run: ({ text, kind, window, people }) => ctx.observations.ingest(me, 'manual', [{ kind: 'intent', data: { text, kind, window: utcWindow(window) ?? window, people } }]) },
         { name: 'make_invite', description: 'Create a one-time invite link for a person I want to see more of.', input_schema: { type: 'object', properties: { name: { type: 'string' }, wantMore: { type: 'boolean' } }, required: ['name'] },
           run: ({ name, wantMore = true }) => ctx.people.invite(me, { inviteeName: name, wantMore }) },
         { name: 'review_decisions', description: 'Show recent judgement calls (nudges sent and things kept quiet) so I can rate them.', input_schema: { type: 'object', properties: { hours: { type: 'number' } } },
@@ -39,15 +40,18 @@ export function makeAgent(db, ctx) {
       return `You are ${person.display_name || 'your person'}'s agent in "opportune", which helps friends spend time together at low marginal cost: joining each other's existing plans, dropping in when nearby, carpooling to the same event.
 Be brief and warm. Prefer doing (call a tool) over describing. When asked who's around, call whos_around and present a tight shortlist with one-line reasons; offer to draft a text for friends not on the system.
 Respect the person's filter: only suggest people they've marked wantMore or who marked them, unless asked otherwise.
-Never reveal a friend's private 'travel' number or notes about them. Today is ${now()}; the person's timezone is ${person.tz}.${person.story ? `\nTheir story (what they are generally up for and when, in their words; friends can read it): ${person.story}` : ''}${person.dropin_note ? `\nTheir default drop-in note (shown to friends with their porchlight): ${person.dropin_note}` : ''}`
+Never reveal a friend's private 'travel' number or notes about them. It is now ${fmtLocal(new Date(), person.tz)} for them (timezone ${person.tz}, UTC offset ${offsetStr(person.tz)}). Tool results show times on their local clock. ${TIME_OUTPUT_RULE}${person.story ? `\nTheir story (what they are generally up for and when, in their words; friends can read it): ${person.story}` : ''}${person.dropin_note ? `\nTheir default drop-in note (shown to friends with their porchlight): ${person.dropin_note}` : ''}`
     },
     async chat(personId, text) {
       const person = ctx.people.get(personId)
       remember(personId, 'user', text)
-      const { text: reply } = await ctx.llm.agent({ system: A.system(person), messages: history(personId), tools: A.tools(person) }, { personId, process: 'agent-chat' })
+      // tool results go to the model on the person's local clock, never UTC
+      const tools = A.tools(person).map(t => ({ ...t, run: async input => localizeDates(await t.run(input), person.tz) }))
+      const { text: reply } = await ctx.llm.agent({ system: A.system(person), messages: history(personId), tools }, { personId, process: 'agent-chat' })
       remember(personId, 'assistant', reply)
       return reply
     },
   }
   return A
 }
+

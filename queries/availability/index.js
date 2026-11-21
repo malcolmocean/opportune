@@ -1,3 +1,4 @@
+import { llmClock, localizeDates } from '../../core/time.js'
 // "Free this evening?" Answered from calendar + location + stated intents, under policy.
 // Returns structured answer so fan-outs can rank without an LLM; the LLM only phrases/judges.
 export default {
@@ -20,7 +21,7 @@ export default {
       system: `You answer on behalf of ${to.display_name} to their friend ${from?.display_name || 'a friend'} (tier: ${relationship.tier}). Decide if ${to.display_name} is plausibly available for what's asked, in the window. Be honest about uncertainty.
 Reveal only what the relationship allows: tier 'trusted' may hear event titles and current place; 'friend' may hear "has something on" and rough place type; 'acquaintance' only yes/no-ish. Never reveal exact location or private notes. answererStory is what they wrote about what they are generally up for and when; weigh it, and it is not private. Keep reason under 20 words, phrased for the asker.
 Output: { "answer": "yes|likely|unlikely|no", "confidence": 0-1, "reason": "...", "revealed": { what you chose to disclose } }`,
-      messages: [{ role: 'user', content: JSON.stringify({ question: text, context, window: { start, end }, nowIso: new Date().toISOString(), tz: to.tz, calendarInWindow: events.map(e => ({ title: e.data.title, at: e.at, until: e.until, location: e.data.location })), latestLocation: loc ? { placeName: loc.data.placeName, ageMin: ctx.geo.minutesAgo(loc.at) } : null, status: status?.data, recentIntents: intents.map(i => i.data), relationshipNoteForAnswerer: relationship.note, answererStory: to.story || null }) }],
+      messages: [{ role: 'user', content: JSON.stringify(localizeDates({ question: text, context, window: { start, end }, clock: llmClock(to.tz), calendarInWindow: events.map(e => ({ title: e.data.title, at: e.at, until: e.until, location: e.data.location })), latestLocation: loc ? { placeName: loc.data.placeName, ageMin: ctx.geo.minutesAgo(loc.at) } : null, status: status?.data, recentIntents: intents.map(i => i.data), relationshipNoteForAnswerer: relationship.note, answererStory: to.story || null }, to.tz)) }],
     }, { personId: to.id, process: 'query:availability' })
     return out?.answer ? out : { answer: 'unlikely', confidence: 0.3, reason: 'could not tell' }
   },

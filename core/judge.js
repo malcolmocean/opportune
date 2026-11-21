@@ -1,5 +1,6 @@
 import { uid, now } from './db.js'
 import { localHour } from './geo.js'
+import { llmClock, localizeDates, nextLocalHour } from './time.js'
 import { log } from './log.js'
 const L = log('judge')
 
@@ -14,6 +15,12 @@ export function makeJudge(db, ctx) {
         const person = ctx.people.get(personId)
         if (!person || person.remote) continue
         const gate = J.gate(person, opp)
+        if (gate === 'quiet hours' && targets.length === 1) {
+          // Still live when quiet hours end? Hold it to then instead of dropping it (drain keeps it pending).
+          const end = ctx.people.policy(person.id).quietHours?.end
+          const until = end != null ? nextLocalHour(person.tz, end).toISOString() : null
+          if (until && opp.expires_at > until) { L.info(`held for ${personId} until quiet hours end (${until}): ${opp.summary?.slice(0, 80)}`); return { heldUntil: until } }
+        }
         if (gate) { J.record(personId, opp, 'suppress', `gate: ${gate}`); continue }
         const verdict = await J.decide(person, opp)
         const other = opp.participants.find(p => p !== personId)   // the nudge is "from" the other participant, for federation signing
@@ -72,6 +79,7 @@ You decide, for ONE person, whether a detected opportunity is worth a nudge righ
 The person's time and attention are precious: a bad nudge costs trust, a missed great one costs a hangout. Err toward quiet for low-value or ambiguous, but do not be timid about genuinely good, time-sensitive ones.
 Never reveal one participant's private settings (travel willingness, notes) to another. The nudge text goes to the person named below only.
 Write nudge text in a warm, brief, slightly playful voice. One or two sentences. Include the concrete fact (who/where/when). Suggest the cheapest action.
+All times you see are on the person's local clock; "clock" says what time it is now for them.
 Verdicts: "suppress" (log only), "nudge" (send text now), "ask" (first ask the other participant's agent a question of kind availability|dropin|plans, then decide). When otherParticipants is empty there is nobody to ask: choose suppress or nudge.
 Each participant's "story" is plain text they wrote about what they are generally up for and when (free weeknights, hates calls, Saturday mornings are family). It is not private; weigh it for both the person and the others.
 Evidence may carry arrivedBy: "car" on a location: that person is in or just out of a car near the place, so say so and expect a shorter, more deliberate visit than a passer-by on foot.
@@ -84,10 +92,10 @@ Past ratings from this person on your earlier calls are the strongest signal of 
         recentNudgesSent: recent,
         pastRatings: ratings,
         ...extra,
-        now: now(),
+        clock: llmClock(person.tz),
         output: { verdict: 'suppress|nudge|ask', reasoning: 'one sentence', text: 'nudge text if nudge', actions: [{ key: 'yes', label: 'On it' }, { key: 'no', label: 'Not now' }], ask: { kind: 'availability', text: 'question for the other agent' } },
       }
-      const out = await ctx.llm.json({ system, messages: [{ role: 'user', content: JSON.stringify(user, null, 1) }] }, { personId: person.id, process: 'judge' })
+      const out = await ctx.llm.json({ system, messages: [{ role: 'user', content: JSON.stringify(localizeDates(user, person.tz), null, 1) }] }, { personId: person.id, process: 'judge' })
       if (!out?.verdict) return { verdict: 'suppress', reasoning: 'model returned nothing parseable' }
       if (out.verdict === 'nudge' && !out.actions?.length) out.actions = defaultActions(opp)
       return out

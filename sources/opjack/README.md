@@ -73,9 +73,10 @@ Kept:
   in households: an ask to a group of two couples is an ask to you, and a message from your
   own household is never an outside coordination ask.
 - the LLM also sees up to 8 earlier messages (last 48 hours, from past polls' stored mentions)
-  in each chat where someone else just wrote, as context only, and your local time with the
-  weekday. So a bare "lmk" that chases yesterday's ask about today is urgent, and an ask about
-  tomorrow that arrives in the evening is urgent that evening. (Until 2026-11-21 each 3-minute
+  in each chat where someone else just wrote, as context only. All times it sees are on your
+  local clock with the weekday (`core/time.js`), never UTC. So a bare "lmk" that chases
+  yesterday's ask about today is urgent, and so is an ask about tomorrow (see the timing
+  below). (Until 2026-11-21 each 3-minute
   batch was read alone: Azlen's Thursday-evening "when would be good to come by tomorrow?" and
   his Friday "Lmk" were both judged not urgent.)
 - messages with `type: 'text'` that are not deleted. Images, voice notes, stickers, files,
@@ -99,9 +100,11 @@ message `id`:
 
 Plus, for urgent ones only, one opportunity `{ kind: 'messageElevation', participants: [you],
 primary: you, dedupeKey: 'elev:<message id>', expiresAt: +45min }` whose summary is
-`"<sender> just messaged (<network>): "<first 80 chars>" — this looks like a right-now
+`"<sender> messaged (<network>, see evidence for when): "<first 80 chars>" — this looks like a right-now
 coordination ask. <one-line summary>"` and whose evidence is `[{ chat, sender, text, at,
-network }]`. No raw API JSON is kept. In the `kv` table: `opjack:<personId>:since`, the newest
+network }]`. An ask about tomorrow (`day: 'tomorrow'`) has `notBefore` 5pm local (none if it is
+already later) and `expiresAt` noon tomorrow: it reaches you in the evening, and if quiet hours
+have started, the Judge holds it to their end (8am) instead of dropping it. No raw API JSON is kept. In the `kv` table: `opjack:<personId>:since`, the newest
 message timestamp seen (the next poll's `since`).
 
 With `ANTHROPIC_API_KEY` set, each poll makes **one** LLM call for the whole batch of new

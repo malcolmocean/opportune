@@ -8,7 +8,8 @@
 // Exit code 1 if any roll of a case marked mustNudge fails to end in a nudge.
 import fs from 'node:fs'
 import { buildContext } from '../core/context.js'
-import { extract, elevationSummary } from '../sources/opjack/index.js'
+import { extract, elevationSummary, elevationTiming } from '../sources/opjack/index.js'
+import { nextLocalHour } from '../core/time.js'
 
 const env = { ...process.env }
 for (const l of fs.readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n')) {
@@ -85,8 +86,10 @@ const CASES = [
     context: { 'Azlen Elza': azlenEarlier }, msgs: [azlenAsk] },
   { id: 'azlen-lmk', now: '2026-11-20T19:01:00Z', mustNudge: true, note: 'Fri 11:01am: "Lmk", chasing yesterday\'s ask about today',
     context: { 'Azlen Elza': [...azlenEarlier, azlenAsk] }, msgs: [azlen('Lmk', '2026-11-20T19:00:11Z')] },
-  { id: 'control-tomorrow-morning', now: '2026-11-17T17:30:00Z', mustNudge: false, note: '9:30am: an ask about tomorrow can wait for the evening',
+  { id: 'tomorrow-morning-held', now: '2026-11-17T17:30:00Z', mustNudge: true, mustHold: true, note: '9:30am: an ask about tomorrow is held to 5pm, then nudges',
     msgs: [april('Would tomorrow afternoon work for a walk?', '2026-11-17T17:29:00Z')] },
+  { id: 'azlen-tomorrow-late-night', now: '2026-11-20T07:35:00Z', mustNudge: true, mustHold: true, note: 'Thu 11:35pm: quiet hours hold it to 8am Fri, then nudges',
+    context: { 'Azlen Elza': azlenEarlier }, msgs: [azlen('Where\'s your office- when would be good to come by tomorrow?', '2026-11-20T07:34:00Z')] },
   { id: 'control-lmk-answered', now: '2026-11-20T19:01:00Z', mustNudge: false, note: '"lmk" about a podcast; nothing time-bound',
     context: { 'Azlen Elza': [azlen('Have you listened to the new Dwarkesh episode yet?', '2026-11-19T20:00:00Z'), malAzlen('Not yet, will do!', '2026-11-19T21:00:00Z')] },
     msgs: [azlen('lmk what you think when you do', '2026-11-20T19:00:11Z')] },
@@ -111,22 +114,29 @@ for (const c of CASES.filter(c => !only || c.id === only)) {
     const x = await extract(ctx, me, c.msgs, Object.fromEntries(Object.entries(c.context || {}).map(([k, v]) => [k, v.map(({ sender, isFromMe, at, text }) => ({ sender, isFromMe, at, text }))]))).catch(e => ({ error: e.message }))
     if (x.error) { rows.push({ case: c.id, roll: r, stage: 'extract', result: 'error: ' + x.error }); continue }
     const hits = Object.entries(x).filter(([, v]) => v.urgent)
-    let judge = '-', reason = '', text = ''
+    let judge = '-', reason = '', text = '', held = ''
     if (hits.length) {
       const [i, v] = hits[0], m = c.msgs[i]
+      // what the live path does: hold to notBefore (5pm for an ask about tomorrow), and quiet hours hold to their end
+      const timing = elevationTiming(TZ, v)
+      if (timing.notBefore) { held = `notBefore ${timing.notBefore}`; at(timing.notBefore) }
       const opp = {
         id: 'eval', kind: 'messageElevation', participants: [me.id], primary_id: me.id, trigger_id: 'opjack',
         summary: elevationSummary(m, v),
         evidence: [{ chat: m.chat, sender: m.sender, text: m.text, at: m.at, network: m.network }],
-        expires_at: new Date(Date.now() + 45 * 60e3).toISOString(),
+        expires_at: timing.expiresAt,
       }
-      const gate = ctx.judge.gate(me, opp)
+      let gate = ctx.judge.gate(me, opp)
+      if (gate === 'quiet hours') {
+        const end = nextLocalHour(TZ, ctx.people.policy(me.id).quietHours.end).toISOString()
+        if (opp.expires_at > end) { held = `${held ? held + ', ' : ''}quiet until ${end}`; at(end); gate = ctx.judge.gate(me, opp) }
+      }
       if (gate) { judge = 'gate'; reason = gate }
       else { const d = await ctx.judge.decide(me, opp); judge = d.verdict; reason = d.reasoning || ''; text = d.text || '' }
     }
-    const ok = c.mustNudge ? judge === 'nudge' : !hits.length
-    rows.push({ case: c.id, note: c.note, roll: r, urgent: hits.length ? 'yes' : 'no', summary: hits[0]?.[1].summary || '', judge, reason, text, ok })
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.id} #${r}  urgent=${hits.length ? 'yes' : 'no'}  judge=${judge}  ${reason.slice(0, 140)}`)
+    const ok = (c.mustNudge ? judge === 'nudge' : !hits.length) && (!c.mustHold || !!held)
+    rows.push({ case: c.id, note: c.note, roll: r, urgent: hits.length ? 'yes' : 'no', day: hits[0]?.[1].day || '', held, summary: hits[0]?.[1].summary || '', judge, reason, text, ok })
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.id} #${r}  urgent=${hits.length ? 'yes' : 'no'} day=${hits[0]?.[1].day || '-'}${held ? ` held(${held})` : ''}  judge=${judge}  ${reason.slice(0, 140)}`)
   }
 }
 globalThis.Date = RealDate

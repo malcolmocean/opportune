@@ -220,7 +220,8 @@ test('with the LLM on: one batched extraction call; plans annotate mentions, urg
     assert.equal(llmCalls.length, 1, 'exactly one LLM call for the batch')
     const sent = JSON.parse(llmCalls[0].messages[0].content)
     assert.equal(sent.messages.length, 6)
-    assert.equal(sent.tz, p3.tz)
+    assert.equal(sent.clock.timezone, p3.tz)
+    assert.ok(sent.messages.every(m => !m.at.endsWith("Z")), "message times reach the LLM on the local clock")
     assert.ok(sent.messages.every(m => m.text.length <= 500))
 
     // a contact's plan is NOT written as the owner's whereabouts (inTown would announce the owner is in Oakland)

@@ -153,6 +153,8 @@ app.post('/api/dev/opportunity', dev, async (req, res) => res.json(await ctx.opp
 
 // ---- web management UI (web/routes.js is built as an addon; optional) ----
 try { const { mountWeb } = await import('./web/routes.js'); await mountWeb(app, ctx) } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') L.error('web routes failed:', e.message) }
+// feedback from the app's top-right mark (web/feedback.js → web/feedback-api.js; read with scripts/feedback.sh)
+try { const { mountFeedback } = await import('./web/feedback-api.js'); mountFeedback(app, ctx) } catch (e) { L.error('feedback routes failed:', e.message) }
 
 // ---- channels start (telegram long-polls; fcm just needs creds) ----
 for (const ch of Object.values(ctx.plugins.channels)) {

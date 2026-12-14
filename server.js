@@ -6,6 +6,7 @@ import { startCron } from './core/cron.js'
 import { log } from './core/log.js'
 import { isValidTz } from './core/geo.js'
 import { mountEmail } from './channels/email/index.js'
+import { mountLookComments } from './core/lookComments.js'
 
 const L = log('server')
 const ctx = await buildContext()
@@ -127,6 +128,9 @@ app.post('/api/flow-comments', commentOk, (req, res) => {
   list.push(c); ctx.db.kvSet('flowComments', list); res.json(c)
 })
 app.delete('/api/flow-comments/:id', commentOk, (req, res) => { ctx.db.kvSet('flowComments', (ctx.db.kvGet('flowComments') || []).filter(c => c.id !== req.params.id)); res.json({ ok: true }) })
+
+// comments that visitors leave on the looks pages (/looks.html, /look.html): open to write, admin-only to read at /looks/comments
+mountLookComments(app, ctx, dev)
 
 // ---- invites land here; hand off to a channel's onboarding ----
 app.get('/i/:code', (req, res) => {

@@ -92,5 +92,8 @@
 :root[data-look="athome"] .fb-mark { color: var(--fg) }
 :root[data-look="athome"] .onboard h1 { font: 600 30px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase }
 :root[data-look="athome"] .onboard h1 em { font: italic 500 38px "Cormorant Garamond", serif; letter-spacing: 0; text-transform: none; color: #f3c96a }
-:root[data-look="athome"] .perm h1 { color: var(--fg) } 
+:root[data-look="athome"] .way { background: var(--cream); border: 0; box-shadow: var(--shadow) }
+:root[data-look="athome"] .way[aria-expanded="true"] { background: var(--cream); box-shadow: inset 6px 0 0 var(--ochre), var(--shadow) }
+:root[data-look="athome"] .way-form .btn { background: var(--cream); color: var(--ink) }
+:root[data-look="athome"] .perm h1 { color: var(--fg) }
 :root[data-look="athome"] .screen-map .map { border-radius: 0; box-shadow: var(--shadow) }

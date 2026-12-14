@@ -1,0 +1,96 @@
+/* At Home, the app. A painted front door; everything you read is a cream card tucked into it.
+   Two sets of tokens: on the door (cream on green) and on a card (ink on cream). */
+:root[data-look="athome"] {
+  --door: #274a44; --door-2: #21433d; --cream: #f6f0e2; --ink: #2b2a32; --ochre: #d99a31; --ochre-ink: #9a6810; --vermilion: #c44930; --enamel: #1b3b6b; --brass: #c9a24a;
+  --bg: var(--door); --card: var(--cream); --card-2: #e9dfc8; --fg: #f1e9d6; --muted: #b9c4b3; --line: rgba(241,233,214,.22); --glass: rgba(241,233,214,.08);
+  --ember: var(--vermilion); --ember-ink: #fff6e8; --flame: var(--ochre); --flame-soft: rgba(217,154,49,.16); --volt: #f3c96a; --mint: #2f6b4f;
+  --display: "Newsreader", Georgia, serif; --body: "Newsreader", Georgia, serif; --mono: "Josefin Sans", "Avenir Next", sans-serif;
+  --shadow: 4px 6px 0 rgba(8,24,21,.38); --radius: 2px; color-scheme: light;
+}
+:root[data-look="athome"] body { background: repeating-linear-gradient(90deg, rgba(0,0,0,.17) 0 2px, rgba(255,255,255,.035) 2px 4px, transparent 4px 132px), linear-gradient(var(--door), var(--door-2)); background-attachment: fixed; font-size: 17px }
+/* on a card: ink */
+:root[data-look="athome"] :is(.card, .sheet, .fb-panel, .banner, .way, .pin, .qr-big) { --fg: var(--ink); --muted: #6b675f; --line: rgba(43,42,50,.2); --glass: rgba(43,42,50,.045); --flame: var(--ochre-ink); --volt: var(--enamel); color: var(--fg) }
+:root[data-look="athome"] .card { border: 0; box-shadow: var(--shadow); padding: 16px 18px }
+:root[data-look="athome"] .top { color: var(--fg) }
+:root[data-look="athome"] .brand { font: italic 500 25px "Cormorant Garamond", serif; letter-spacing: 0; gap: 8px }
+:root[data-look="athome"] .brand-fork { color: var(--cream) }
+:root[data-look="athome"] h1, :root[data-look="athome"] h3 { letter-spacing: 0 }
+/* section labels: spaced capitals with a rule either side, like the head of a card */
+:root[data-look="athome"] h2 { font: 600 12px/1.4 var(--mono); letter-spacing: .24em; color: var(--muted); display: flex; align-items: center; gap: 12px; margin: 26px 2px 12px }
+:root[data-look="athome"] h2::before, :root[data-look="athome"] h2::after { content: ""; flex: 1; height: 1px; background: var(--line) }
+:root[data-look="athome"] .screen-head h2 { flex: 1 }
+:root[data-look="athome"] main > .screen > :is(p, .small, .filter) { color: var(--muted) }
+:root[data-look="athome"] main > .screen > p .link, :root[data-look="athome"] .screen-head .back { color: var(--fg) }
+
+/* the hero is the At Home card itself: a double rule, the engraved lamp, capitals */
+:root[data-look="athome"] .hero { padding: 8px; transform: rotate(-.6deg); margin: 6px 4px 18px }
+:root[data-look="athome"] .hero::after { content: ""; position: absolute; inset: 8px; border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px; pointer-events: none }
+:root[data-look="athome"] .hero > * { margin-left: 22px; margin-right: 22px }
+:root[data-look="athome"] .hero .lamp { width: 150px; height: 150px; margin: 18px auto 0 }
+:root[data-look="athome"] .hero .lamp .lantern { width: 112px; height: 140px }
+:root[data-look="athome"] .ring { display: none }
+:root[data-look="athome"] .hero h1 { font: 600 25px/1.15 var(--mono); letter-spacing: .2em; text-transform: uppercase; margin: 4px 0 0 .2em }
+:root[data-look="athome"] .hero h1::after { content: ""; display: block; width: 130px; height: 1px; background: var(--ink); margin: 10px auto 8px }
+:root[data-look="athome"] .hero .sub { font: italic 500 19px/1.3 "Cormorant Garamond", serif; color: var(--ink) }
+:root[data-look="athome"] .hero .note { font: italic 500 19px/1.3 "Cormorant Garamond", serif; color: var(--vermilion) }
+:root[data-look="athome"] .hero .hint { font: 600 10.5px var(--mono); letter-spacing: .24em; margin: 14px 0 22px }
+
+/* friends: slips. A light that is on puts an ochre band down the edge of the slip. */
+:root[data-look="athome"] .friend { position: relative; grid-template-columns: 54px 1fr; padding-left: 26px }
+:root[data-look="athome"] .friend::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--card-2) }
+:root[data-look="athome"] .friend[data-state="open"]::before { background: repeating-linear-gradient(90deg, var(--ochre) 0 7px, transparent 7px 9px, var(--ochre) 9px 12px) }
+:root[data-look="athome"] .friend .name, :root[data-look="athome"] .person .head .name, :root[data-look="athome"] .src .head .name, :root[data-look="athome"] .progress b { font: 600 21px/1.2 var(--display) }
+:root[data-look="athome"] .friend .state { font: 600 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; margin-top: 4px }
+:root[data-look="athome"] .friend .note, :root[data-look="athome"] .nudge .text { font: italic 500 20px/1.3 "Cormorant Garamond", serif }
+:root[data-look="athome"] .friend .star, :root[data-look="athome"] .person .star[aria-pressed="true"] { color: var(--vermilion) }
+
+/* nudges: cards. One you have answered gets its corner turned down. */
+:root[data-look="athome"] .nudge { position: relative }
+:root[data-look="athome"] .nudge .text { font-style: normal; font-family: var(--display); font-size: 19px }
+:root[data-look="athome"] .nudge.fresh { box-shadow: var(--shadow), inset 5px 0 0 var(--vermilion) }
+:root[data-look="athome"] .nudge.done { opacity: .82 }
+:root[data-look="athome"] .nudge.done::before { content: ""; position: absolute; top: 0; right: 0; border: 15px solid; border-color: var(--door) var(--door) var(--vermilion) var(--vermilion) }
+:root[data-look="athome"] :is(.nudge .when, .decision .when, .corrections .when, .fb-t) { font: 400 12px var(--mono); letter-spacing: .08em }
+:root[data-look="athome"] .nudge .you { color: var(--mint); font-style: italic }
+
+/* buttons: ink on card, capitals */
+:root[data-look="athome"] .btn { background: var(--ink); color: var(--cream); border-radius: 0; font: 600 12.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; padding: 13px 18px 10px }
+:root[data-look="athome"] .btn.ghost { background: transparent; color: var(--fg); border: 1px solid currentColor }
+:root[data-look="athome"] .btn.volt { background: var(--enamel); color: #fff }
+:root[data-look="athome"] .btn.small { padding: 10px 14px 7px; font-size: 11.5px; border-radius: 0 }
+:root[data-look="athome"] main > .screen > .btn, :root[data-look="athome"] .screen-head .btn { background: var(--cream); color: var(--ink) }
+:root[data-look="athome"] :is(.chip, .seg, .seg button, .tag, .rate button, .belief .wrong, .answer, .field .instr, .way, input, textarea, select, .fb-list, .fb-shot img) { border-radius: 0 }
+:root[data-look="athome"] .chip { font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding-top: 11px; background: transparent }
+:root[data-look="athome"] .chip.on, :root[data-look="athome"] .chip.volt.on, :root[data-look="athome"] .chip.dark.on, :root[data-look="athome"] .chips.small .chip.on { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+:root[data-look="athome"] .seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream) }
+:root[data-look="athome"] .toggle[aria-checked="true"] { background: var(--ochre) }
+:root[data-look="athome"] .tag { font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 4px 8px 2px }
+:root[data-look="athome"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select) { background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); padding-left: 2px; font-family: var(--display) }
+:root[data-look="athome"] input:focus, :root[data-look="athome"] textarea:focus { box-shadow: 0 2px 0 var(--ochre); border-color: var(--ink) }
+:root[data-look="athome"] :is(.belief h3, .belief .k, .corrections h3, .corrections .k, .sheet .lbl, .fb-lbl, .fb-head) { font-family: var(--mono); letter-spacing: .2em; font-weight: 600 }
+:root[data-look="athome"] .belief .fact { grid-template-columns: 98px 1fr auto }
+:root[data-look="athome"] .belief .k { letter-spacing: .14em; font-size: 10.5px }
+:root[data-look="athome"] .belief .v b { font: 500 18px/1.25 var(--display) }
+:root[data-look="athome"] .belief .v .basis { font-style: italic; font-size: 14px }
+:root[data-look="athome"] .progress .bar i { background: var(--ochre) }
+:root[data-look="athome"] .dot.on { box-shadow: none }
+:root[data-look="athome"] .slider input, :root[data-look="athome"] .filter input { accent-color: var(--ink) }
+:root[data-look="athome"] .days button[aria-pressed="true"] { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+
+/* the bar at the bottom: the sill of the door */
+:root[data-look="athome"] .tabbar { background: #1a3631; backdrop-filter: none; border-top: 3px solid var(--brass) }
+:root[data-look="athome"] .tabbar button { font: 600 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #9fb0a2 }
+:root[data-look="athome"] .tabbar button[aria-selected="true"] { color: #f3c96a }
+:root[data-look="athome"] .tabbar button[aria-selected="true"]::before { background: #f3c96a; height: 0 }
+:root[data-look="athome"] .tabbar .badge { font-family: var(--mono); border-radius: 0; padding-top: 1px }
+@media (min-width: 760px) { :root[data-look="athome"] .tabbar { border: 0; border-bottom: 3px solid var(--brass); border-radius: 0 } }
+:root[data-look="athome"] .sheet { border-radius: 0; border: 0; box-shadow: 0 -6px 0 rgba(8,24,21,.35) }
+:root[data-look="athome"] .sheet h3 { font: 600 16px var(--mono); letter-spacing: .2em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 3px double var(--ink) }
+:root[data-look="athome"] .scrim { background: rgba(10,26,23,.62); backdrop-filter: none }
+:root[data-look="athome"] .toast { background: var(--cream); color: var(--ink); border-radius: 0; box-shadow: var(--shadow); font-style: italic }
+:root[data-look="athome"] .banner { background: var(--cream); border: 0; border-radius: 0; box-shadow: var(--shadow) }
+:root[data-look="athome"] .fb-mark { color: var(--fg) }
+:root[data-look="athome"] .onboard h1 { font: 600 30px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase }
+:root[data-look="athome"] .onboard h1 em { font: italic 500 38px "Cormorant Garamond", serif; letter-spacing: 0; text-transform: none; color: #f3c96a }
+:root[data-look="athome"] .perm h1 { color: var(--fg) } 
+:root[data-look="athome"] .screen-map .map { border-radius: 0; box-shadow: var(--shadow) }

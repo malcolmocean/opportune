@@ -1,0 +1,18 @@
+/* Shared ground for every look: undo the parts of the shipped style that are its own voice (spectrum gradients,
+   glow filters, mono capitals), and place the things looks.js adds. A look's own file comes after this one. */
+:root[data-look] { --spectrum: var(--ember); --sky: none; --magenta: var(--ember) }
+:root[data-look] .brand-fork { display: inline-grid; place-items: center; line-height: 0; cursor: pointer; color: var(--fg) }
+:root[data-look] .brand-fork svg { height: 30px; width: auto; display: block; overflow: visible }
+:root[data-look] .fork-mark .ring-arc { opacity: 0 }
+:root[data-look] .struck .fork-mark { animation: lk-hum .5s ease-out 3; transform-origin: 50% 100% }
+:root[data-look] .struck .fork-mark .ring-arc { animation: lk-ring 1.5s ease-out }
+:root[data-look] .struck .fork-mark .ring-arc:nth-of-type(2n) { animation-delay: .12s }
+@keyframes lk-hum { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-1.6deg) } 75% { transform: rotate(1.6deg) } }
+@keyframes lk-ring { 0% { opacity: 0 } 15% { opacity: 1 } 100% { opacity: 0 } }
+:root[data-look] .lantern { filter: none; color: inherit }
+:root[data-look] .hero::before { display: none }
+:root[data-look] .onboard h1 em { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--ember) }
+:root[data-look] .look-pick { position: fixed; left: 8px; bottom: calc(var(--tabbar, 0px) + 10px + env(safe-area-inset-bottom)); z-index: 90; width: auto !important; min-height: 30px !important; padding: 3px 24px 3px 9px !important; border-radius: 99px !important; font: 500 12px/1 system-ui, sans-serif !important; background-color: rgba(20,20,20,.78) !important; color: #fff !important; border: 0 !important; opacity: .8; appearance: none; -webkit-appearance: none; background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50% }
+:root[data-look][data-page="site"] .look-pick { bottom: 10px }
+@media (min-width: 760px) { :root[data-look] .look-pick { bottom: 10px } }
+@media (prefers-reduced-motion: reduce) { :root[data-look] .struck .fork-mark, :root[data-look] .struck .fork-mark .ring-arc { animation: none } }

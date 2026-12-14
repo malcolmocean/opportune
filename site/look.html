@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-page="site">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3eee4">
+<title>opportune · office hours, but for your house</title>
+<meta name="description" content="Turn on your porchlight and the friends you choose can see that tonight is a good night to drop by.">
+<link rel="icon" type="image/png" href="/web/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/look.css">
+<script src="/web/looks/looks.js"></script>
+<script>if (!window.opportuneLooks.current) location.replace('/looks.html')</script>
+</head>
+<body>
+<!-- One page for every look. The look's own stylesheet (web/looks/<id>.site.css) dresses these blocks; its script
+     (web/looks/<id>.js) draws the lamp and the fork, and may rearrange things in mount('site'). -->
+<header class="lp-top">
+  <a class="brand" href="#top"><img src="/web/icon.png" alt="" width="30" height="30"><span>opportune</span></a>
+  <nav><a href="#how">How it works</a><a href="#notices">What it notices</a><a class="lp-btn small" href="/app">Open the app</a></nav>
+</header>
+
+<main id="top">
+  <section class="lp-hero">
+    <div class="lp-art" id="art" role="img" aria-label=""></div>
+    <div class="lp-pitch">
+      <p class="lp-kicker">For the friends who live a walk away</p>
+      <h1>Office hours, <em>but for your house.</em></h1>
+      <p class="lp-lede">Turn on your porchlight, and the friends you choose can see that tonight is a good night to drop by. No texts back and forth. No plan.</p>
+      <div class="lp-cta"><a class="lp-btn" href="/app">Open the app</a><a class="lp-link" href="#how">How it works</a></div>
+    </div>
+    <div class="lp-try">
+      <button class="lp-lamp" id="lamp" type="button" aria-label="Turn the porchlight on or off"></button>
+      <div class="lp-state" aria-live="polite"><b id="lampHead"></b><span id="lampSub"></span></div>
+      <p class="lp-hint">Tap the light.</p>
+    </div>
+  </section>
+
+  <section class="lp-how" id="how">
+    <h2>Remember when people could just drop by?</h2>
+    <ol class="lp-steps">
+      <li class="step"><div class="pic" data-lamp="open:strong"></div><h3>Turn it on</h3><p>One tap, two hours. Add a note if you like: “Kettle's on. Come round the back.”</p></li>
+      <li class="step"><div class="pic" data-lamp="open:fading"></div><h3>Your people see it</h3><p>Only the friends you picked. They see “light on, five minutes away”, never an address.</p></li>
+      <li class="step"><div class="pic" data-lamp="closed:"></div><h3>It goes out by itself</h3><p>Strong, fading, last call, off. Nobody has to make an excuse.</p></li>
+    </ol>
+  </section>
+
+  <section class="lp-street" id="street">
+    <h2>On your street tonight</h2>
+    <ul class="lp-houses">
+      <li class="house" data-state="open" data-strength="strong"><div class="pic" data-lamp="open:strong"></div><b>Rosa</b><span class="st">Light on · 5 min on foot</span><q>Come round the back.</q></li>
+      <li class="house" data-state="open" data-strength="fading"><div class="pic" data-lamp="open:fading"></div><b>Sam</b><span class="st">Fading · 25 min left</span></li>
+      <li class="house" data-state="open" data-strength="last-call"><div class="pic" data-lamp="open:last-call"></div><b>Eileen</b><span class="st">Last call</span><q>Kids asleep by 8.</q></li>
+      <li class="house" data-state="ask"><div class="pic" data-lamp="ask:"></div><b>Jo</b><span class="st">Ask first</span></li>
+      <li class="house" data-state="closed"><div class="pic" data-lamp="closed:"></div><b>Maya</b><span class="st">Not tonight</span></li>
+    </ul>
+  </section>
+
+  <section class="lp-notices" id="notices">
+    <h2>It also notices the easy ones</h2>
+    <p class="lp-sub">Things you already do, that are better with a friend, at almost no cost to either of you.</p>
+    <div class="lp-nudges">
+      <article class="nudge"><p>Sam is also going to Jo's birthday on Saturday. Walk over together?</p><footer><span class="yes">Ask Sam</span><span class="no">Not now</span></footer></article>
+      <article class="nudge"><p>You are a block from Rosa's, and her light is on.</p><footer><span class="yes">On my way</span><span class="no">Not now</span></footer></article>
+      <article class="nudge"><p>You and Eileen are both free on Thursday evening.</p><footer><span class="yes">Suggest dinner</span><span class="no">Not now</span></footer></article>
+    </div>
+    <div class="lp-quiet">
+      <div class="lp-rest" id="rest"></div>
+      <div><h3>And mostly, it stays quiet.</h3>
+      <p>Each day it tells you what it kept to itself, so you can say “you should have told me”.</p>
+      <ul><li>Maya passed within a block at 8:10. <i>School run; you had a call.</i></li><li>Jo is free tonight. <i>You saw her yesterday.</i></li></ul></div>
+    </div>
+  </section>
+
+  <section class="lp-trust" id="trust">
+    <h2>Only the people you choose</h2>
+    <ul>
+      <li><b>Nothing public.</b> No directory, no strangers, no friends of friends unless you say so.</li>
+      <li><b>Answers, not data.</b> A friend's app can learn “likely free Thursday”. It never gets your calendar.</li>
+      <li><b>Yours to run.</b> It is open source. Use this node, or <a href="https://github.com/malcolmocean/opportune">run your own</a>; they talk to each other.</li>
+    </ul>
+  </section>
+
+  <section class="lp-foot">
+    <button class="lp-strike" id="strike" type="button" data-strike aria-label="Strike the tuning fork"></button>
+    <p class="lp-hint">Strike the fork.</p>
+    <h2>Two people, in tune for an evening.</h2>
+    <div class="lp-cta"><a class="lp-btn" href="/app">Open the app</a></div>
+    <p class="lp-small"><a href="/looks.html">Other looks</a> · <a href="https://github.com/malcolmocean/opportune">Source</a></p>
+  </section>
+</main>
+
+<script>
+const L = window.opportuneLooks.active
+if (L) document.addEventListener('DOMContentLoaded', () => {
+  const lamp = (el, spec, size) => { const [state, strength] = spec.split(':'); el.innerHTML = L.lantern(state, { strength, size, cls: '' }) }
+  for (const el of document.querySelectorAll('[data-lamp]')) lamp(el, el.dataset.lamp, el.closest('.house') ? 56 : 84)
+  // the porchlight you can try: on (strong) → fading → last call → off
+  const STEPS = [
+    ['open:strong', 'Your light is on', 'Until 8:30. Rosa, Sam and three others can see it.'],
+    ['open:fading', 'Your light is fading', '25 minutes left.'],
+    ['open:last-call', 'Last call', '8 minutes left.'],
+    ['closed:', 'Your light is off', 'Tap, and it is on for two hours.'],
+  ]
+  let i = 3
+  const hero = document.querySelector('.lp-hero'), btn = document.getElementById('lamp')
+  const show = () => { const [spec, head, sub] = STEPS[i]; lamp(btn, spec, 220); const [state, strength] = spec.split(':'); hero.dataset.state = state; hero.dataset.strength = strength; document.documentElement.dataset.lamp = state === 'open' ? strength : state; lampHead.textContent = head; lampSub.textContent = sub }
+  btn.addEventListener('click', () => { i = (i + 1) % STEPS.length; show() })
+  show()
+  document.getElementById('strike').innerHTML = L.fork({ size: 120 })
+  document.getElementById('rest').innerHTML = L.fork({ size: 64 })   // lying on its side: nothing worth a nudge
+  const art = document.getElementById('art'); art.style.backgroundImage = `url(/web/looks/art/${window.opportuneLooks.current}.jpg)`; art.setAttribute('aria-label', L.artAlt || '')
+})
+</script>
+</body>
+</html>

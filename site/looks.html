@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>opportune: five looks</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/web/icons/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+  :root { --bg: #f3ede1; --fg: #2a2622; --muted: #6f665c; --line: #d9cfbe; --card: #fbf7ee }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1d1a17; --fg: #efe7d8; --muted: #a69b8c; --line: #3a342d; --card: #26221e } }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 'IBM Plex Sans', system-ui, sans-serif }
+  main { max-width: 1120px; margin: 0 auto; padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 40px) 80px }
+  h1 { font: 500 clamp(32px, 5vw, 52px)/1.05 Newsreader, Georgia, serif; margin: 0 0 12px; letter-spacing: -.01em }
+  .lede { max-width: 60ch; color: var(--muted); margin: 0 0 40px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 28px }
+  .look { background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column }
+  .look .art { aspect-ratio: 4 / 3; background: var(--line) center / cover no-repeat; display: block }
+  .look .txt { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1 }
+  .look h2 { font: 500 26px/1.1 Newsreader, Georgia, serif; margin: 0 }
+  .look p { margin: 0; color: var(--muted); font-size: 15px }
+  .sw { display: flex; gap: 0; height: 10px; border-radius: 2px; overflow: hidden }
+  .sw i { flex: 1 }
+  .go { display: flex; gap: 10px; margin-top: auto; padding-top: 6px }
+  .go a { flex: 1; text-align: center; padding: 10px 12px; border-radius: 4px; text-decoration: none; font-weight: 500; border: 1px solid var(--fg); color: var(--fg) }
+  .go a.main { background: var(--fg); color: var(--bg) }
+  .go a:hover { opacity: .85 }
+  .foot { margin-top: 44px; color: var(--muted); font-size: 14px }
+  .foot a { color: inherit }
+</style>
+</head>
+<body>
+<main>
+  <h1>Five looks for opportune</h1>
+  <p class="lede">Each look styles the same app and the same landing page. The tuning fork and the porchlight stay; the materials change. Open one, then use the small picker in the corner to switch.</p>
+  <div class="grid" id="grid"></div>
+  <p class="foot"><a href="/?look=none">The shipped landing page</a> · <a id="shipped-app" href="/app?look=none">The shipped app</a></p>
+</main>
+<script>
+const LOOKS = [
+  { id: 'soundboard', name: 'Soundboard', line: 'A fork needs wood under its foot to be heard. Spruce, blued steel, felt, an oak lantern with amber glass.', sw: ['#EFE2C6', '#26323F', '#E9A23B', '#8E9A8B', '#9E342A', '#5A3A1F'] },
+  { id: 'cutpaper', name: 'Cut paper', line: 'Scissors, painted paper, glue. Your house is your avatar; the light is a hole in the paper with yellow behind it.', sw: ['#EFE2C8', '#1F3A5C', '#FFD257', '#D9683F', '#3F7A63', '#F2B79A'] },
+  { id: 'athome', name: 'At Home', line: 'The calling card that said "At Home, Thursdays". A painted door, a brass lamp, cards on cream stock.', sw: ['#F6F0E2', '#2B2A32', '#D99A31', '#C44930', '#274A44', '#1B3B6B'] },
+  { id: 'evening', name: 'Evening print', line: 'The blue hour and one warm window, after the shin-hanga woodblock prints. The ground follows the hour.', sw: ['#EADFC6', '#1D2D52', '#3D5F86', '#F4A94A', '#C23A26', '#F1C59A'] },
+  { id: 'limewash', name: 'Limewash', line: 'No ornament but the light. A plaster wall, a lamp in a niche, light that falls on a friend\'s name.', sw: ['#E6D8C2', '#3A2620', '#FFC874', '#B9ACA6', '#C96A4C', '#2F4A66'] },
+]
+// a sign-in token in this page's address goes on to the app links, so a demo link can land here first
+const token = new URLSearchParams(location.search).get('token')
+const app = id => '/app?look=' + id + (token ? '&token=' + encodeURIComponent(token) : '')
+document.getElementById('shipped-app').href = app('none')
+document.getElementById('grid').innerHTML = LOOKS.map(l => `
+  <article class="look" data-pid="look-${l.id}">
+    <a class="art" href="/look.html?look=${l.id}" style="background-image:url(/web/looks/art/${l.id}.jpg)" aria-label="${l.name}: landing page"></a>
+    <div class="txt">
+      <h2>${l.name}</h2>
+      <div class="sw">${l.sw.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+      <p>${l.line}</p>
+      <div class="go"><a class="main" href="/look.html?look=${l.id}">Landing page</a><a href="${app(l.id)}">App</a></div>
+    </div>
+  </article>`).join('')
+</script>
+</body>
+</html>

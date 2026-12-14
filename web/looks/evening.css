@@ -1,0 +1,151 @@
+/* Evening print, the app. The ground is the sky, wiped by hand from indigo down to the last peach of the day; everything
+   you read is on washi paper with a thin key line. Two sets of tokens: on the ground (--g-*) and on paper (--p-*).
+   There is no dark mode: evening.js sets <html data-hour="day|dusk|night"> from the clock. Dusk is the default below. */
+:root[data-look="evening"] {
+  --washi: #eadfc6; --washi-2: #dfd2b5; --indigo: #1d2d52; --key: #141c33; --blue: #3d5f86; --lit: #f4a94a; --lit-2: #ffd98a; --unlit: #2a3a60; --seal: #c23a26; --seal-ink: #a5301f; --last-sky: #f1c59a; --pine: #2c6349;
+  --g-fg: #f6eedb; --g-muted: #dbe2ee; --g-line: rgba(246,238,219,.3); --p-fg: var(--indigo); --p-muted: #44557a; --p-line: rgba(29,45,82,.22); --p-glass: rgba(29,45,82,.055);
+  --ground: linear-gradient(#17234a 0%, #1d2d52 24%, #3d5f86 max(60%, 420px), #c9a48f max(84%, 560px), #f1c59a max(100%, 640px));
+  --grain-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='360'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .38' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.7 0 0 0 -.74'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.12'/%3E%3C/svg%3E");
+  --grain-d: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='360'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .38' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 1.7 0 0 0 -.74'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.075'/%3E%3C/svg%3E");
+  --bg: var(--indigo); --card: var(--washi); --card-2: var(--washi-2); --fg: var(--g-fg); --muted: var(--g-muted); --line: var(--g-line); --glass: rgba(246,238,219,.08);
+  --ember: var(--seal); --ember-ink: #f8f1df; --flame: var(--lit-2); --flame-soft: rgba(244,169,74,.22); --volt: var(--lit-2); --mint: #a9dcbd;
+  --display: "Shippori Mincho", "Hiragino Mincho ProN", "Iowan Old Style", Georgia, serif; --body: "DM Sans", "Helvetica Neue", system-ui, sans-serif; --mono: var(--body);
+  --shadow: 3px 4px 0 rgba(9,14,34,.4); --radius: 2px; --ev-near: #141c33; --ev-far: #2b406a; --ev-cord: #0d1430; color-scheme: light;
+}
+:root[data-look="evening"][data-hour="night"] { --ground: linear-gradient(#0e1531 0%, #17234a 42%, #1d2d52 74%, #2c4670 100%); --ev-near: #0c1229; --ev-far: #17234a; --ev-win: #1d2d52; --ev-cord: #080d22 }
+:root[data-look="evening"][data-hour="day"] { --ground: linear-gradient(rgba(61,95,134,.5) 0%, rgba(61,95,134,.14) 22%, rgba(61,95,134,0) 40%, rgba(241,197,154,0) 78%, rgba(241,197,154,.5) 100%), linear-gradient(var(--washi), var(--washi));
+  --g-fg: var(--indigo); --g-muted: #3d4d73; --g-line: rgba(29,45,82,.3); --bg: var(--washi); --card: #f6f0de; --card-2: #e9dfc6; --glass: rgba(29,45,82,.055); --flame: #8a4b0f; --volt: #27467a; --mint: var(--pine);
+  --shadow: 3px 4px 0 rgba(29,45,82,.17); --ev-near: #3d5f86; --ev-far: #a9b4b6; --ev-win: #dfd2b5; --ev-lit: #f6f0de; --ev-glow: 0; --ev-cord: #1d2d52 }
+:root[data-look="evening"] body { background: var(--indigo); font: 400 16px/1.5 var(--body) }
+:root[data-look="evening"][data-hour="day"] body { background: var(--washi) }
+:root[data-look="evening"] body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: var(--grain-l), var(--ground) }
+:root[data-look="evening"][data-hour="day"] body::before { background: var(--grain-d), var(--ground) }
+/* the street stands on the bar at the foot (phones) or on the bottom edge of the window */
+:root[data-look="evening"] .ev-street { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); height: 96px; z-index: -1; pointer-events: none }
+:root[data-look="evening"] main { padding-bottom: 118px }
+:root[data-look="evening"] body:has(.tabbar[hidden]) .ev-street { bottom: 0 }
+@media (min-width: 760px) { :root[data-look="evening"] .ev-street { bottom: 0 } }
+@media (max-height: 620px) { :root[data-look="evening"] .ev-street { display: none } }
+
+/* on paper: indigo ink */
+:root[data-look="evening"] :is(.card, .sheet, .fb-panel, .banner, .way, .pin, .qr-big, .onboard, .toast, .screen > p, .screen > .filter, .screen > .empty, .map-legend) { --fg: var(--p-fg); --muted: var(--p-muted); --line: var(--p-line); --glass: var(--p-glass); --flame: #8a4b0f; --volt: #27467a; --mint: var(--pine); color: var(--fg) }
+:root[data-look="evening"] .card { background: var(--grain-d), var(--card); border: 1px solid var(--key); padding: 16px 18px }
+:root[data-look="evening"] .top { color: var(--fg) }
+:root[data-look="evening"] .brand { font: 700 21px var(--display); letter-spacing: .04em; gap: 10px }
+:root[data-look="evening"] .who { color: var(--fg); opacity: .9 }
+:root[data-look="evening"] h1, :root[data-look="evening"] h3 { letter-spacing: .01em }
+/* section titles: a slip of paper pasted on the sky, so they read over the whole gradient */
+:root[data-look="evening"] .screen > h2, :root[data-look="evening"] .screen-head h2 { width: fit-content; font: 700 15px/1.3 var(--display); letter-spacing: .04em; text-transform: none; color: var(--indigo); background: var(--washi); border: 1px solid var(--key); box-shadow: 2px 3px 0 rgba(9,14,34,.3); padding: 5px 13px 4px 11px; margin: 26px 0 12px }
+:root[data-look="evening"] .screen > h2::before, :root[data-look="evening"] .screen-head h2::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; background: var(--seal); border-radius: 1px; transform: rotate(5deg) translateY(-1px) }
+:root[data-look="evening"] .screen > h2:first-child { margin-top: 8px }
+:root[data-look="evening"] .screen-head { align-items: center; margin: 8px 0 14px }
+:root[data-look="evening"] .screen-head h2 { margin: 0 }
+:root[data-look="evening"] .screen-head > .link, :root[data-look="evening"] .screen-head .back { color: var(--indigo); background: var(--washi); border: 1px solid var(--key); padding: 4px 10px; font: 600 13px var(--body); text-decoration: none }
+:root[data-look="evening"] .screen-head .back { margin-bottom: 8px; display: block }
+:root[data-look="evening"] main > .screen:not(.onboard) > :is(p, .filter, .empty, .map-legend) { background: var(--card); border: 1px solid var(--key); padding: 8px 12px; color: var(--p-muted) }
+:root[data-look="evening"] .nodeline { font: 400 13px var(--body) }
+
+/* my own light hangs in the sky, not on a card: the cord runs up out of the picture */
+:root[data-look="evening"] .card.hero { --fg: var(--g-fg); --muted: var(--g-muted); --line: var(--g-line); background: none; border: 0; box-shadow: none; overflow: visible; color: var(--fg); padding: 0 12px 12px; margin-bottom: 14px }
+:root[data-look="evening"] .hero .lamp { width: 168px; height: 166px; margin: 0 auto 2px }
+:root[data-look="evening"] .hero .lamp::before { content: ""; position: absolute; left: 50%; bottom: calc(100% - 10px); width: 2px; margin-left: -1px; height: 130px; background: var(--ev-cord) }
+:root[data-look="evening"] .hero .lamp::after { content: ""; position: absolute; inset: -78px; z-index: -1; background: radial-gradient(closest-side, rgba(255,217,138,.36), rgba(244,169,74,.13) 52%, transparent); opacity: 0; transition: opacity .5s; pointer-events: none }
+:root[data-look="evening"] .hero[data-state="open"] .lamp::after { opacity: 1 }
+:root[data-look="evening"] .hero .lantern { --ev-edge: #7d93bd; --ev-cap: var(--ev-cord) }
+:root[data-look="evening"][data-hour="day"] .hero .lantern { --ev-edge: #141c33 }
+:root[data-look="evening"] .ring { display: none }
+:root[data-look="evening"] .hero h1 { font: 700 31px/1.15 var(--display); margin: 0 0 6px }
+:root[data-look="evening"] .hero .sub { font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 36ch; margin: 0 auto }
+:root[data-look="evening"] .hero .note { font: 500 17px/1.4 var(--display) }
+:root[data-look="evening"] .hero .hint { font: 500 12.5px var(--body); letter-spacing: .02em; text-transform: none; margin-top: 10px; color: var(--muted) }
+
+/* what it thinks is going on */
+:root[data-look="evening"] :is(.belief h3, .corrections h3) { font: 700 15px/1.4 var(--display); letter-spacing: .03em; text-transform: none; color: var(--fg); padding: 4px 0 6px }
+:root[data-look="evening"] :is(.belief .k, .corrections .k) { font: 500 13px var(--body); letter-spacing: 0; text-transform: none }
+:root[data-look="evening"] .belief .fact { grid-template-columns: 78px 1fr auto }
+:root[data-look="evening"] .belief .v b { font: 700 16px/1.3 var(--display) }
+:root[data-look="evening"] .belief .v .basis { font-size: 12.5px }
+:root[data-look="evening"] .belief .wrong { border-radius: 2px; border-color: var(--p-muted) }
+
+/* friends: a light that is on shines through the paper of the card */
+:root[data-look="evening"] .friend { position: relative; grid-template-columns: 58px 1fr; gap: 14px; padding: 14px 16px 15px 14px }
+:root[data-look="evening"] .friend[data-state="open"] { background: radial-gradient(170px 150px at 42px 50px, rgba(255,217,138,.85), rgba(244,169,74,.2) 56%, rgba(244,169,74,0)), var(--grain-d), var(--card) }
+:root[data-look="evening"] .friend[data-state="open"]:has(.lantern[data-strength="fading"]) { background: radial-gradient(120px 96px at 42px 66px, rgba(255,217,138,.7), rgba(244,169,74,.16) 56%, rgba(244,169,74,0)), var(--grain-d), var(--card) }
+:root[data-look="evening"] .friend[data-state="open"]:has(.lantern[data-strength="last-call"]) { background: radial-gradient(66px 48px at 42px 74px, rgba(238,106,44,.3), rgba(238,106,44,0)), var(--grain-d), var(--card) }
+:root[data-look="evening"] .friend .lantern { width: 56px; height: 70px; margin-top: -4px }
+:root[data-look="evening"] .friend .name, :root[data-look="evening"] .person .head .name, :root[data-look="evening"] .src .head .name, :root[data-look="evening"] .progress b, :root[data-look="evening"] .way b { font: 700 20px/1.25 var(--display); letter-spacing: .01em }
+:root[data-look="evening"] .friend:has(.ev-stamp) .name { padding-right: 46px }
+:root[data-look="evening"] .friend .ev-stamp { position: absolute; top: 11px; right: 12px }
+:root[data-look="evening"] .friend .name .star { color: var(--blue); font-size: 13px }
+:root[data-look="evening"] .friend .state { font: 600 13.5px/1.4 var(--body); margin-top: 2px }
+:root[data-look="evening"] .friend .note { font: 500 16.5px/1.4 var(--display); margin-top: 5px }
+:root[data-look="evening"] .person .star[aria-pressed="true"] { color: var(--seal) }
+:root[data-look="evening"] .person .star { color: rgba(29,45,82,.25) }
+
+/* nudges */
+:root[data-look="evening"] .nudge { position: relative }
+:root[data-look="evening"] .nudge .text { font: 600 17.5px/1.45 var(--display) }
+:root[data-look="evening"] .nudge:has(.ev-stamp) .text { padding-right: 48px }
+:root[data-look="evening"] .nudge .ev-stamp { position: absolute; top: 12px; right: 12px }
+:root[data-look="evening"] :is(.nudge .when, .decision .when, .corrections .when, .fb-t) { font: 400 12.5px var(--body) }
+:root[data-look="evening"] .nudge.fresh { border-color: var(--key); box-shadow: inset 4px 0 0 var(--seal), var(--shadow) }
+:root[data-look="evening"] .nudge.done { opacity: 1; background: var(--grain-d), var(--card-2); box-shadow: none }
+:root[data-look="evening"] .nudge.done .text { color: var(--p-muted); font-weight: 500 }
+:root[data-look="evening"] .nudge .you { font-weight: 600 }
+
+/* buttons: an ink block; on the sky, a paper one */
+:root[data-look="evening"] .btn { background: var(--indigo); color: #f6eedb; border-radius: 2px; font: 600 15px var(--body) }
+:root[data-look="evening"] .btn.ghost { background: transparent; color: var(--fg); border: 1px solid currentColor }
+:root[data-look="evening"] .btn.volt { background: var(--blue); color: #f8f1df }
+:root[data-look="evening"] .btn.small { border-radius: 2px; font-size: 14px }
+:root[data-look="evening"] main > .screen > .btn, :root[data-look="evening"] .screen-head .btn { background: var(--washi); color: var(--indigo); border: 1px solid var(--key) }
+:root[data-look="evening"] :is(.chip, .seg, .seg button, .tag, .rate button, .answer, .field .instr, .way, input, textarea, select, .fb-list, .fb-shot img, .fb-x, .qr-big, .pin, .banner, .toast, code, .days button, .progress .bar, .progress .bar i, .sheet .grip) { border-radius: 2px }
+:root[data-look="evening"] .chip { background: transparent; border-color: var(--p-muted) }
+:root[data-look="evening"] .chip.on, :root[data-look="evening"] .chip.volt.on, :root[data-look="evening"] .chip.dark.on, :root[data-look="evening"] .chips.small .chip.on { background: var(--indigo); color: #f6eedb; border-color: var(--indigo) }
+:root[data-look="evening"] .seg { border-color: var(--p-muted) }
+:root[data-look="evening"] .seg button[aria-pressed="true"] { background: var(--indigo); color: #f6eedb }
+:root[data-look="evening"] .toggle { background: rgba(29,45,82,.3) }
+:root[data-look="evening"] .toggle::after { background: #f8f1df; box-shadow: 0 0 0 1px var(--key) }
+:root[data-look="evening"] .toggle[aria-checked="true"] { background: var(--lit) }
+:root[data-look="evening"] .tag { font: 600 11.5px var(--body); padding: 3px 8px }
+:root[data-look="evening"] .tag.err { color: var(--seal-ink); border-color: var(--seal-ink) }
+:root[data-look="evening"] :is(.src .err, .way-form .err) { color: var(--seal-ink) }
+:root[data-look="evening"] .answer.no, :root[data-look="evening"] .answer.unlikely { border-color: var(--seal-ink) }
+:root[data-look="evening"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select) { background-color: rgba(255,252,240,.5); border: 1px solid var(--p-muted) }
+:root[data-look="evening"] input:focus, :root[data-look="evening"] textarea:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(244,169,74,.5) }
+:root[data-look="evening"] input { border-radius: 2px !important }
+:root[data-look="evening"] input.code { font-family: var(--display); font-weight: 700 }
+:root[data-look="evening"] :is(.sheet .lbl, .fb-lbl, .fb-head, .fb-st, .fb-shot.ph) { font-family: var(--body); letter-spacing: .02em; text-transform: none; font-size: 13px; font-weight: 600 }
+:root[data-look="evening"] .progress .bar { background: rgba(29,45,82,.16) }
+:root[data-look="evening"] .progress .bar i { background: var(--lit) }
+:root[data-look="evening"] .progress.done .bar i { background: var(--pine) }
+:root[data-look="evening"] .dot.on { box-shadow: none }
+:root[data-look="evening"] .slider input, :root[data-look="evening"] .filter input { accent-color: var(--indigo) }
+:root[data-look="evening"] .rate button[aria-pressed="true"] { border-color: var(--seal); box-shadow: inset 0 0 0 1px var(--seal) }
+:root[data-look="evening"] .days button[aria-pressed="true"] { background: var(--indigo); color: #f6eedb; border-color: var(--indigo) }
+:root[data-look="evening"] .decision .summary { font: 600 16.5px/1.4 var(--display) }
+:root[data-look="evening"] .card > h3 { font: 700 19px/1.3 var(--display) }
+:root[data-look="evening"] .way { background: transparent; border-color: var(--p-muted) }
+:root[data-look="evening"] .way[aria-expanded="true"] { border-color: var(--indigo); background: rgba(244,169,74,.16) }
+
+/* the bar at the foot is the street itself, in the key block */
+:root[data-look="evening"] .tabbar { background: var(--key); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0 }
+:root[data-look="evening"] .tabbar button { font: 600 11px var(--body); letter-spacing: .02em; color: #a9b7d3 }
+:root[data-look="evening"] .tabbar button[aria-selected="true"] { color: var(--lit-2) }
+:root[data-look="evening"] .tabbar button[aria-selected="true"]::before { background: var(--lit); border-radius: 0; height: 3px }
+:root[data-look="evening"] .tabbar .badge { background: var(--seal); color: #f8f1df; border-radius: 2px; transform: rotate(4deg); font-family: var(--body) }
+@media (min-width: 760px) { :root[data-look="evening"] .tabbar { border: 1px solid var(--key); border-radius: 2px; box-shadow: var(--shadow) } }
+:root[data-look="evening"] .sheet { background: var(--grain-d), var(--card); border: 1px solid var(--key); border-bottom: 0; border-radius: 2px 2px 0 0; box-shadow: 0 -5px 0 rgba(9,14,34,.35) }
+:root[data-look="evening"] .sheet h3 { font: 700 23px/1.25 var(--display) }
+:root[data-look="evening"] .sheet .grip { background: var(--p-muted); opacity: .5; height: 2px }
+:root[data-look="evening"] .scrim { background: rgba(11,17,38,.64); backdrop-filter: none; -webkit-backdrop-filter: none }
+:root[data-look="evening"] .toast { background: var(--washi); color: var(--indigo); border: 1px solid var(--key); box-shadow: var(--shadow) }
+:root[data-look="evening"] .banner { background: var(--card); border: 1px solid var(--key); box-shadow: var(--shadow) }
+:root[data-look="evening"] .fb-mark { color: var(--g-fg); opacity: .8 }
+:root[data-look="evening"] .fb-panel { background: var(--card); border-color: var(--key); border-radius: 0 0 2px 2px; box-shadow: 0 5px 0 rgba(9,14,34,.35) }
+:root[data-look="evening"] .fb-head button { color: var(--seal-ink) }
+:root[data-look="evening"] .onboard { background: var(--grain-d), var(--card); border: 1px solid var(--key); box-shadow: var(--shadow); padding: 24px 18px 18px; margin-top: 10px }
+:root[data-look="evening"] .onboard h1 { font: 800 clamp(29px, 8vw, 40px)/1.15 var(--display); letter-spacing: .01em }
+:root[data-look="evening"] .onboard h1 em { color: var(--seal-ink) }
+:root[data-look="evening"] .perm .lantern { --ev-edge: #141c33 }
+:root[data-look="evening"] .screen-map .map { border-radius: 2px; border: 1px solid var(--key); box-shadow: var(--shadow) }

@@ -3,6 +3,9 @@
 // The halo gradient is defined once in app.html (<defs id="lanternHalo">).
 
 export function lanternSvg(state = 'ask', { strength = null, size = 64, cls = '' } = {}) {
+  // a look (web/looks/looks.js) may draw the porchlight its own way; same states, same data attributes
+  const look = globalThis.opportuneLooks?.active
+  if (look?.lantern) return look.lantern(state, { strength: strength || '', size, cls })
   const w = size, h = Math.round(size * 1.25)
   return `<svg class="lantern ${cls}" data-state="${state}" data-strength="${strength || ''}" viewBox="0 0 80 100" width="${w}" height="${h}" aria-hidden="true" focusable="false">
   <circle class="halo" cx="46" cy="58" r="38" fill="url(#lanternHalo)"/>

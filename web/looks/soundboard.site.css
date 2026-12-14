@@ -1,0 +1,118 @@
+/* Soundboard, the landing page. A maker's bench: the pitch is set on bare spruce; under it one oak frame with two lights,
+   the painted still life in the left and the lamp you can try in the right. Tap the lamp and the room lights up.
+   Further down: a peg rail for the street, a strip of felt for what it kept quiet, a maker's label for the promises. */
+:root[data-look="soundboard"] { --spruce: #efe2c6; --paper: #fbf4e1; --steel: #26323f; --amber: #e9a23b; --amber-ink: #85540b; --underfelt: #9e342a; --oak: #5a3a1f; --oak-lt: #8a5f33; --ebony: #140c06; --felt: #59675d; --felt-ink: #f6efdc; --brass: #b08a3c;
+  --oak-grain: repeating-linear-gradient(0deg, rgba(20,10,0,.17) 0 1px, transparent 1px 4px), repeating-linear-gradient(0deg, rgba(255,214,150,.07) 0 2px, transparent 2px 11px), linear-gradient(#63411f, #54361b);
+  --felt-tex: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.5px) 0 0 / 5px 5px, radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.5px) 2px 3px / 7px 7px, var(--felt);
+  --peg: radial-gradient(circle at 36% 30%, #b98a52, #6e4824 58%, #3d2612);
+  --bg: var(--spruce); --fg: var(--steel); --muted: #565d69; --line: rgba(90,58,31,.24); --card: var(--paper); --accent: var(--steel); --accent-ink: #f6e7c4; --on: var(--amber);
+  --display: "Newsreader", Georgia, serif; --body: "Newsreader", Georgia, serif; --ui: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif; --dusk: .4 }
+:root[data-look="soundboard"][data-lamp="strong"] { --dusk: 0 }
+:root[data-look="soundboard"][data-lamp="fading"] { --dusk: .18 }
+:root[data-look="soundboard"][data-lamp="last-call"] { --dusk: .32 }
+:root[data-look="soundboard"] body { background: repeating-linear-gradient(90.3deg, rgba(150,110,50,.085) 0 1px, transparent 1px 5px), repeating-linear-gradient(89.6deg, rgba(120,80,30,.05) 0 2px, transparent 2px 13px), var(--spruce); background-attachment: fixed; font-size: 18px; overflow-x: clip }
+:root[data-look="soundboard"] .brand { font: 500 24px var(--display) }
+:root[data-look="soundboard"] .lp-top { padding-top: 18px }
+:root[data-look="soundboard"] .lp-top nav a { font: 500 14.5px var(--ui) }
+:root[data-look="soundboard"] .lp-btn { border-radius: 999px; font: 500 16px var(--ui); box-shadow: 0 2px 0 #10161d; transition: transform .1s, box-shadow .1s }
+:root[data-look="soundboard"] .lp-btn:active { transform: translateY(2px); box-shadow: 0 0 0 #10161d }
+:root[data-look="soundboard"] .lp-top nav a.lp-btn { font-size: 14px }
+:root[data-look="soundboard"] .lp-link { font: 500 16px var(--ui); text-decoration-color: var(--brass); text-decoration-thickness: 1.5px }
+:root[data-look="soundboard"] h2 { font: 500 clamp(29px, 3.5vw, 42px)/1.1 var(--display); letter-spacing: -.01em }
+:root[data-look="soundboard"] h2::before { content: ""; display: block; width: 44px; height: 4px; margin-bottom: 18px; background: var(--underfelt); border-radius: 1px }
+:root[data-look="soundboard"] h3 { font: 500 25px/1.15 var(--display) }
+:root[data-look="soundboard"] .lp-hint { font: 400 13.5px var(--ui) }
+:root[data-look="soundboard"] main > section { padding-top: 84px }
+
+/* hero: the pitch across the top in two columns, then the frame */
+:root[data-look="soundboard"] .lp-hero { grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); grid-template-areas: "pitch pitch" "art try"; gap: 40px 0; align-items: stretch; padding-top: 46px }
+:root[data-look="soundboard"] .lp-pitch { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 60px; align-items: end }
+:root[data-look="soundboard"] .lp-kicker { grid-column: 1 / -1; font: 500 14.5px var(--ui); color: var(--amber-ink); margin-bottom: 12px }
+:root[data-look="soundboard"] h1 { grid-column: 1; grid-row: 2 / span 2; font: 500 clamp(42px, 6vw, 76px)/1 var(--display); letter-spacing: -.02em }
+:root[data-look="soundboard"] h1 em { display: block; font-style: italic; font-weight: 400; color: #6b431d }
+:root[data-look="soundboard"] .lp-lede { grid-column: 2; grid-row: 2; margin-top: 0; font-size: clamp(18px, 1.7vw, 20.5px); line-height: 1.5 }
+:root[data-look="soundboard"] .lp-cta { grid-column: 2; grid-row: 3; margin-top: 20px }
+:root[data-look="soundboard"] .lp-hero::before { content: ""; grid-area: 2 / 1 / 3 / 3; border-radius: 3px; box-shadow: 0 3px 0 #3a2410, 0 26px 30px -20px rgba(60,38,14,.7) }
+:root[data-look="soundboard"] .sb-frame { grid-area: 2 / 1 / 3 / 3; position: relative; z-index: 3; pointer-events: none; border: 13px solid transparent; border-radius: 3px; background: linear-gradient(var(--ebony), var(--ebony)) left 4px top 4px / 5px 5px no-repeat, linear-gradient(var(--ebony), var(--ebony)) right 4px top 4px / 5px 5px no-repeat, linear-gradient(var(--ebony), var(--ebony)) left 4px bottom 4px / 5px 5px no-repeat, linear-gradient(var(--ebony), var(--ebony)) right 4px bottom 4px / 5px 5px no-repeat, var(--oak-grain); background-origin: border-box; background-clip: border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box; -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box }
+:root[data-look="soundboard"] .sb-mullion { grid-area: 2 / 2 / 3 / 3; justify-self: start; width: 13px; position: relative; z-index: 2; pointer-events: none; background: var(--oak-grain); box-shadow: 2px 0 5px rgba(0,0,0,.3), -2px 0 5px rgba(0,0,0,.3); clip-path: inset(0 -10px) }
+:root[data-look="soundboard"] .lp-art { position: relative; aspect-ratio: 1.16; max-height: none; border-radius: 3px 0 0 3px; background-size: 156% auto; background-position: 0 45% }
+:root[data-look="soundboard"] .lp-art::after, :root[data-look="soundboard"] .lp-try::after { content: ""; position: absolute; inset: 0; background: #17202b; opacity: var(--dusk); transition: opacity .7s ease; pointer-events: none }
+:root[data-look="soundboard"] .lp-try { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 11px 26px 30px 39px; border-radius: 0 3px 3px 0; background: linear-gradient(transparent 0 75.4%, #a57c45 75.4% 75.9%, #7d5c35 75.9%, #694d2a), radial-gradient(130% 80% at 50% 34%, #8f7630, #675a2a 50%, #4b4729) }
+:root[data-look="soundboard"] .lp-try::before { content: ""; position: absolute; inset: 0 0 23% 0; background: radial-gradient(closest-side at 54% 40%, rgba(255,200,100,.5), rgba(233,162,59,.16) 60%, transparent); opacity: calc(1 - var(--dusk) * 2.4); transition: opacity .7s ease; pointer-events: none }
+:root[data-look="soundboard"] .lp-try > * { position: relative; z-index: 1 }
+:root[data-look="soundboard"] .lp-lamp svg { width: min(200px, 19vw) }
+:root[data-look="soundboard"] .lp-state { margin-top: auto; width: 100%; min-height: 0; padding: 13px 16px 14px; background: var(--paper); color: var(--steel); border-radius: 2px; box-shadow: 0 2px 0 rgba(30,18,6,.5), 0 8px 12px -6px rgba(20,12,4,.5) }
+:root[data-look="soundboard"] .lp-state b { font: 500 25px/1.15 var(--display) }
+:root[data-look="soundboard"] .lp-state span { font: 400 14px/1.4 var(--ui); color: var(--muted); min-height: 2.8em }
+:root[data-look="soundboard"] .lp-try .lp-hint { color: #f3e6c8; margin-top: 12px }
+@media (max-width: 900px) { :root[data-look="soundboard"] .lp-pitch { display: block } :root[data-look="soundboard"] .lp-lede { margin-top: 18px } }
+@media (max-width: 800px) {
+  :root[data-look="soundboard"] .lp-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pitch" "try" "art"; gap: 0; padding-top: 30px }
+  :root[data-look="soundboard"] .lp-pitch { margin-bottom: 32px }
+  :root[data-look="soundboard"] .sb-frame, :root[data-look="soundboard"] .lp-hero::before { grid-area: 2 / 1 / 4 / 2 }
+  :root[data-look="soundboard"] .sb-mullion { grid-area: 3 / 1 / 4 / 2; justify-self: stretch; align-self: start; width: auto; height: 13px; box-shadow: 0 2px 5px rgba(0,0,0,.3), 0 -2px 5px rgba(0,0,0,.3); clip-path: inset(-10px 0) }
+  :root[data-look="soundboard"] .lp-try { padding: 11px 30px 26px; border-radius: 3px 3px 0 0; background: radial-gradient(130% 80% at 50% 34%, #8f7630, #675a2a 50%, #4b4729) }
+  :root[data-look="soundboard"] .lp-try::before { inset: 0 }
+  :root[data-look="soundboard"] .lp-lamp svg { width: min(200px, 46vw) }
+  :root[data-look="soundboard"] .house:last-child:nth-child(odd) { grid-column: 1 / -1 }
+  :root[data-look="soundboard"] .lp-state { margin-top: 22px }
+  :root[data-look="soundboard"] .lp-art { border-radius: 0 0 3px 3px; aspect-ratio: 1.2 }
+  :root[data-look="soundboard"] main > section { padding-top: 64px }
+}
+
+/* how: three plain columns on the spruce, a pale numeral behind each */
+:root[data-look="soundboard"] .lp-steps { gap: 0; margin-top: 36px; border-top: 1px solid var(--line) }
+:root[data-look="soundboard"] .step { position: relative; padding: 30px 30px 6px; border-left: 1px solid var(--line) }
+:root[data-look="soundboard"] .step:first-child { border-left: 0; padding-left: 4px }
+:root[data-look="soundboard"] .step::before { content: counter(step); position: absolute; right: 26px; top: 18px; font: italic 400 84px/1 var(--display); color: rgba(90,58,31,.22) }
+:root[data-look="soundboard"] .lp-steps .pic svg { height: 104px }
+:root[data-look="soundboard"] .lp-steps h3 { margin: 18px 0 6px }
+@media (max-width: 800px) { :root[data-look="soundboard"] .step, :root[data-look="soundboard"] .step:first-child { border-left: 0; border-top: 1px solid var(--line); padding: 26px 4px 22px } :root[data-look="soundboard"] .step:first-child { border-top: 0 } :root[data-look="soundboard"] .step::before { right: 8px } }
+
+/* the street: a Shaker peg rail. One peg for each friend; the lantern hangs from it. */
+:root[data-look="soundboard"] .lp-houses { gap: 40px 0; margin-top: 40px }
+:root[data-look="soundboard"] .house { position: relative; padding: 14px 14px 0 20px }
+:root[data-look="soundboard"] .house::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px; background: var(--oak-grain); box-shadow: 0 2px 0 #3a2410, 0 5px 0 rgba(60,38,14,.14) }
+:root[data-look="soundboard"] .house::after { content: ""; position: absolute; left: 39px; top: -3px; width: 19px; height: 19px; border-radius: 50%; background: var(--peg); box-shadow: 0 3px 3px rgba(40,24,8,.45) }
+:root[data-look="soundboard"] .house .pic svg { height: 80px; margin: 0 0 14px -4px }
+:root[data-look="soundboard"] .house b { font: 500 25px/1.2 var(--display) }
+:root[data-look="soundboard"] .house .st { font: 400 13.5px/1.45 var(--ui) }
+:root[data-look="soundboard"] .house[data-state="open"] .st { color: var(--amber-ink); font-weight: 600 }
+:root[data-look="soundboard"] .house q { font: italic 400 18px/1.3 var(--display); margin-top: 4px }
+@media (min-width: 801px) { :root[data-look="soundboard"] .house:first-child::before { border-radius: 3px 0 0 3px } :root[data-look="soundboard"] .house:last-child::before { border-radius: 0 3px 3px 0 } }
+
+/* nudges: flat paper cards, one red thread above the keys */
+:root[data-look="soundboard"] .nudge { border-color: #d3b98a; border-radius: 4px; padding: 20px 22px 18px; box-shadow: 0 2px 0 rgba(150,112,58,.5) }
+:root[data-look="soundboard"] .nudge p { font: 500 21px/1.3 var(--display) }
+:root[data-look="soundboard"] .nudge footer { font: 500 14px var(--ui); padding-top: 14px; background: linear-gradient(var(--underfelt), var(--underfelt)) left top / 30px 2px no-repeat }
+:root[data-look="soundboard"] .nudge footer span { border: 1.5px solid var(--brass) }
+:root[data-look="soundboard"] .nudge .yes { border-color: var(--steel); box-shadow: 0 2px 0 #10161d }
+/* the damper rail: the fork lies beside a strip of felt, and the things it kept quiet about are set in pale italic */
+:root[data-look="soundboard"] .lp-quiet { gap: 10px 26px; margin-top: 52px }
+:root[data-look="soundboard"] .lp-rest .fk-box, :root[data-look="soundboard"] .lp-rest .fk-collar { display: none }
+:root[data-look="soundboard"] .lp-rest svg { height: 168px; margin: -14px 26px -14px 34px; transform: translateY(-16%) rotate(90deg); filter: drop-shadow(-3px 0 2px rgba(60,38,14,.28)) }
+:root[data-look="soundboard"] .lp-quiet > div:last-child { padding: 26px 30px 24px; background: var(--felt-tex); color: var(--felt-ink); border-bottom: 5px solid var(--underfelt); border-radius: 3px; box-shadow: 0 3px 5px rgba(40,30,20,.25) }
+:root[data-look="soundboard"] .lp-quiet h3 { font: italic 400 31px/1.15 var(--display) }
+:root[data-look="soundboard"] .lp-quiet p, :root[data-look="soundboard"] .lp-quiet i { color: var(--felt-ink) }
+:root[data-look="soundboard"] .lp-quiet ul { list-style: none; padding: 0; margin-top: 14px; border-top: 1px solid rgba(246,239,220,.3) }
+:root[data-look="soundboard"] .lp-quiet li { padding-top: 10px; margin-bottom: 0 }
+@media (max-width: 640px) { :root[data-look="soundboard"] .lp-rest svg { height: 120px; margin: -30px auto -34px } }
+
+/* the promises: a maker's label, as inside a violin */
+:root[data-look="soundboard"] .lp-trust ul { gap: 0; margin-top: 32px; padding: 30px 8px 28px; background: var(--paper); border: 1px solid #c9ab72; outline: 1px solid #c9ab72; outline-offset: -7px; border-radius: 2px; box-shadow: 0 2px 0 rgba(150,112,58,.5) }
+:root[data-look="soundboard"] .lp-trust li { padding: 2px 28px; border-left: 1px solid var(--line) }
+:root[data-look="soundboard"] .lp-trust li:first-child { border-left: 0 }
+:root[data-look="soundboard"] .lp-trust b { font: 500 24px/1.2 var(--display); margin-bottom: 6px }
+:root[data-look="soundboard"] .lp-trust a { color: var(--steel); text-decoration-color: var(--brass); text-decoration-thickness: 1.5px; text-underline-offset: 3px }
+@media (max-width: 800px) { :root[data-look="soundboard"] .lp-trust ul { padding: 14px 8px } :root[data-look="soundboard"] .lp-trust li, :root[data-look="soundboard"] .lp-trust li:first-child { border-left: 0; border-top: 1px solid var(--line); padding: 18px 20px } :root[data-look="soundboard"] .lp-trust li:first-child { border-top: 0 } }
+
+/* the foot: the fork in its box, to strike; then a sill of oak with the underfelt showing */
+:root[data-look="soundboard"] .lp-foot { padding-top: 96px; padding-bottom: 70px }
+:root[data-look="soundboard"] .lp-strike { padding: 16px 56px 0 }
+:root[data-look="soundboard"] .lp-strike svg { height: 176px }
+:root[data-look="soundboard"] .lp-strike::after { content: ""; width: 190px; height: 12px; margin-top: 1px; background: radial-gradient(closest-side, rgba(60,38,14,.4), transparent) }
+:root[data-look="soundboard"] .lp-foot h2 { font: italic 400 clamp(31px, 4.2vw, 48px)/1.12 var(--display) }
+:root[data-look="soundboard"] .lp-foot h2::before { display: none }
+:root[data-look="soundboard"] .lp-small { font: 400 14px var(--ui) }
+:root[data-look="soundboard"] main::after { content: ""; display: block; height: 26px; background: var(--oak-grain); border-top: 5px solid var(--underfelt); box-shadow: inset 0 2px 0 rgba(0,0,0,.25) }
+@media (prefers-reduced-motion: reduce) { :root[data-look="soundboard"] .lp-art::after, :root[data-look="soundboard"] .lp-try::before, :root[data-look="soundboard"] .lp-try::after, :root[data-look="soundboard"] .lp-btn { transition: none } }

@@ -1,0 +1,171 @@
+/* Cut paper, the app. Ground, and sheets of painted paper laid on it. A sheet is a ::before with a snipped outline
+   (clip-path) under the content; the element itself carries the small hard shadow. Yellow means a light that is on,
+   dark blue one that is off: windows, state labels, toggles and the tab you are on all use the same two papers. */
+:root[data-look="cutpaper"] {
+  --ground: #efe2c8; --paper: #f4efe2; --paper-2: #e5d6b6; --ink: #1f3a5c; --shut: #2f4763; --window: #ffd257; --brick: #d9683f; --brick-ink: #a93f2a; --leaf: #3f7a63; --leaf-ink: #2f6650; --pink: #f2b79a; --plum: #c98aa0;
+  --drop: drop-shadow(3px 4px 0 rgba(74,53,36,.22)); --drop-s: drop-shadow(2px 2.5px 0 rgba(74,53,36,.22));
+  --bg: var(--ground); --card: var(--paper); --card-2: var(--paper-2); --fg: var(--ink); --muted: #3d5672; --line: rgba(31,58,92,.2); --glass: rgba(31,58,92,.07);
+  --ember: var(--brick-ink); --ember-ink: var(--paper); --flame: var(--brick-ink); --flame-soft: var(--window); --volt: var(--ink); --mint: var(--leaf-ink);
+  --display: "Young Serif", Georgia, serif; --body: "Figtree", "Helvetica Neue", system-ui, sans-serif; --mono: "Figtree", "Helvetica Neue", system-ui, sans-serif;
+  --shadow: none; --radius: 0; color-scheme: light;
+}
+:root[data-look="cutpaper"] body { background: var(--ground) }
+/* Young Serif has one weight */
+:root[data-look="cutpaper"] :is(h1, h2, h3, .brand, .friend .name, .belief .v b, .progress b, .src .head .name, .person .head .name, .way b) { font-weight: 400; letter-spacing: 0 }
+:root[data-look="cutpaper"] .brand { font-size: 23px; gap: 8px }
+:root[data-look="cutpaper"] .brand-fork svg { height: 32px }
+:root[data-look="cutpaper"] h2 { font: 400 21px/1.25 var(--display); letter-spacing: 0; text-transform: none; color: var(--fg); margin: 28px 2px 12px }
+:root[data-look="cutpaper"] h2:first-child { margin-top: 8px }
+:root[data-look="cutpaper"] :is(.hero .hint, .belief .k, .corrections .k, .sheet .lbl, .fb-lbl, .fb-head) { font: 600 13px/1.4 var(--body); letter-spacing: 0; text-transform: none }
+:root[data-look="cutpaper"] :is(.nudge .when, .decision .when, .corrections .when, .fb-t, .fb-st, .nodeline) { font-family: var(--body); letter-spacing: 0 }
+:root[data-look="cutpaper"] code { border: 0; border-radius: 0; background: var(--paper-2) }
+:root[data-look="cutpaper"] :focus-visible { border-radius: 0 }
+
+/* sheets */
+:root[data-look="cutpaper"] :is(.card, .btn, .way) { position: relative; background: none; border: 0; border-radius: 0; box-shadow: none; filter: var(--drop) }
+:root[data-look="cutpaper"] :is(.card, .btn, .way)::before { content: ""; position: absolute; inset: 0; left: 0; right: 0; top: 0; height: auto; z-index: -1; display: block; opacity: 1; animation: none; background: var(--sheet, var(--paper)); clip-path: var(--cut, polygon(0 3px, 100% 0, calc(100% - 2px) 100%, 3px calc(100% - 3px))); transform: rotate(var(--tilt, 0deg)); pointer-events: none }
+:root[data-look="cutpaper"] .card { padding: 16px 18px; margin-bottom: 14px }
+:root[data-look="cutpaper"] .card:nth-child(3n+1) { --cut: polygon(0 4px, 62% 0, 100% 3px, calc(100% - 3px) 100%, 2px calc(100% - 3px)); --tilt: -.25deg }
+:root[data-look="cutpaper"] .card:nth-child(3n+2) { --cut: polygon(3px 0, calc(100% - 2px) 4px, 100% calc(100% - 4px), 30% 100%, 0 calc(100% - 2px)); --tilt: .3deg }
+:root[data-look="cutpaper"] .card:nth-child(3n) { --cut: polygon(0 0, calc(100% - 14px) 2px, 100% 13px, calc(100% - 3px) calc(100% - 2px), 4px 100%); --tilt: -.1deg }
+
+/* home: your own house, as a plate in a picture book. Sky, street, the house on it, and the caption under. */
+:root[data-look="cutpaper"] .hero { padding: 12px 12px 20px; overflow: visible; margin: 6px 0 16px; --tilt: -.5deg; transition: transform .12s steps(2), filter .12s steps(2) }
+:root[data-look="cutpaper"] .hero:active { transform: translate(-1px, -2px); filter: drop-shadow(5px 7px 0 rgba(74,53,36,.2)) }
+:root[data-look="cutpaper"] .hero .lamp { width: auto; height: 232px; margin: 0 0 16px; place-items: end center; --lk-street-show: none }
+:root[data-look="cutpaper"] .hero .lamp::before { content: ""; position: absolute; inset: 0 2px 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 62'%3E%3Cpolygon fill='%234a3524' fill-opacity='.22' transform='translate(2.5 3.5)' points='55,35 49,49 36,57 20,54 7,46 3,31 5,16 15,4 31,2 46,6 54,19'/%3E%3Cpolygon fill='%23f4efe2' points='55,35 49,49 36,57 20,54 7,46 3,31 5,16 15,4 31,2 46,6 54,19'/%3E%3C/svg%3E") right 30px top 24px / 46px 46px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon fill='%233f7a63' points='0,100 0,56 15,30 33,50 57,8 79,38 100,62 100,100'/%3E%3C/svg%3E") left bottom / 66% 104px no-repeat, var(--pink); clip-path: polygon(0 5px, 44% 0, 100% 6px, calc(100% - 4px) 100%, 3px calc(100% - 5px)) }
+:root[data-look="cutpaper"] .hero .lamp::after { content: ""; position: absolute; left: -22px; right: -20px; bottom: 0; height: 56px; background: var(--shut); clip-path: polygon(0 5px, 100% 0, calc(100% - 3px) calc(100% - 4px), 5px 100%) }
+:root[data-look="cutpaper"] .hero .lamp .lantern { position: relative; z-index: 1; width: 168px; height: 210px; margin-bottom: 2px }
+:root[data-look="cutpaper"] .ring { display: none }
+:root[data-look="cutpaper"] .hero h1 { font: 400 31px/1.15 var(--display); margin: 0 0 6px }
+:root[data-look="cutpaper"] .hero .sub { font-size: 15.5px; color: var(--muted); max-width: 34ch; margin: 0 auto; text-wrap: balance }
+:root[data-look="cutpaper"] .hero .note { font: 400 18px/1.3 var(--display); font-style: normal; color: var(--brick-ink); margin-top: 8px }
+:root[data-look="cutpaper"] .hero .hint { display: inline-block; margin-top: 14px; padding: 5px 12px; background: var(--paper-2); color: var(--ink); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 1px)) }
+
+/* what I think is going on */
+:root[data-look="cutpaper"] .belief { padding: 14px 18px 8px }
+:root[data-look="cutpaper"] :is(.belief, .corrections) h3 { font: 400 17px/1.3 var(--display); letter-spacing: 0; text-transform: none; color: var(--fg); margin-bottom: 4px }
+:root[data-look="cutpaper"] .belief .fact { grid-template-columns: 82px 1fr auto }
+:root[data-look="cutpaper"] .belief .k { color: var(--muted) }
+:root[data-look="cutpaper"] .belief .v b { font: 600 15.5px/1.3 var(--body) }
+:root[data-look="cutpaper"] .belief .v .basis { font-size: 13px }
+:root[data-look="cutpaper"] :is(.belief .wrong, .rate button) { border: 0; border-radius: 0; background: var(--paper-2); color: var(--ink); font-weight: 600; clip-path: polygon(0 2px, 100% 0, calc(100% - 2px) 100%, 3px calc(100% - 2px)) }
+:root[data-look="cutpaper"] .rate button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+:root[data-look="cutpaper"] .progress b { font-size: 19px }
+:root[data-look="cutpaper"] .progress .bar { height: 9px; border-radius: 0; background: var(--paper-2); clip-path: polygon(0 1px, 100% 0, calc(100% - 2px) 100%, 1px 100%) }
+:root[data-look="cutpaper"] .progress .bar i { border-radius: 0; background: var(--leaf) }
+:root[data-look="cutpaper"] .progress .arrow { color: var(--ink) }
+
+/* friends: a street. Each household has its own wall, roof and door. */
+:root[data-look="cutpaper"] .friend { grid-template-columns: 70px 1fr; gap: 14px; align-items: start; padding: 16px 18px 16px 16px }
+:root[data-look="cutpaper"] .friend .lantern { width: 68px; height: 85px; margin-top: 2px }
+:root[data-look="cutpaper"] .friend:nth-child(5n+1) { --lk-wall: #d9683f; --lk-roof: #1f3a5c; --lk-door: #7a2e2a; --lk-gable: none; --lk-flat: inline }
+:root[data-look="cutpaper"] .friend:nth-child(5n+2) { --lk-wall: #c98aa0; --lk-roof: #6e3b5e; --lk-door: #6e3b5e }
+:root[data-look="cutpaper"] .friend:nth-child(5n+3) { --lk-wall: #3f7a63; --lk-roof: #d9683f; --lk-door: #1f3a5c; --lk-gable: none; --lk-hip: inline }
+:root[data-look="cutpaper"] .friend:nth-child(5n+4) { --lk-wall: #f2b79a; --lk-roof: #c2503a; --lk-door: #3f7a63 }
+:root[data-look="cutpaper"] .friend:nth-child(5n) { --lk-wall: #6e9ab5; --lk-roof: #1f3a5c; --lk-door: #1f3a5c; --lk-gable: none; --lk-flat: inline }
+:root[data-look="cutpaper"] .friend .name { font-size: 21px; line-height: 1.2 }
+:root[data-look="cutpaper"] .friend .name .star, :root[data-look="cutpaper"] .person .star[aria-pressed="true"] { color: var(--brick) }
+:root[data-look="cutpaper"] .friend .state { display: inline-block; margin: 5px 0 3px; padding: 2px 9px 3px; font-size: 13.5px; font-weight: 600; background: var(--shut); color: var(--paper); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 1px)) }
+:root[data-look="cutpaper"] .friend[data-state="open"] .state { background: var(--window); color: var(--ink) }
+:root[data-look="cutpaper"] .friend[data-state="ask"] .state { background: var(--pink); color: var(--ink) }
+:root[data-look="cutpaper"] .friend .where { font-size: 13.5px }
+:root[data-look="cutpaper"] .friend .note { font: 400 16.5px/1.3 var(--display); font-style: normal; margin-top: 5px }
+:root[data-look="cutpaper"] .friend .story { font-size: 14px }
+:root[data-look="cutpaper"] .friend .act { margin-top: 8px }
+:root[data-look="cutpaper"] .answer { border: 0; border-radius: 0; background: var(--paper-2); color: var(--ink); clip-path: polygon(0 0, 100% 3px, calc(100% - 3px) 100%, 2px calc(100% - 2px)) }
+:root[data-look="cutpaper"] :is(.answer.yes, .answer.likely) { background: var(--leaf-ink); color: var(--paper) }
+:root[data-look="cutpaper"] :is(.answer.yes, .answer.likely) b { color: var(--window) }
+
+/* buttons and small pieces */
+:root[data-look="cutpaper"] .btn { --sheet: var(--ink); --cut: polygon(0 3px, 100% 0, calc(100% - 4px) 100%, 3px calc(100% - 2px)); color: var(--paper); font: 600 16px var(--body); filter: var(--drop-s); transition: transform .1s steps(2) }
+:root[data-look="cutpaper"] .btn:active { transform: translate(1px, 2px) }
+:root[data-look="cutpaper"] .btn.ghost { --sheet: var(--paper-2); color: var(--ink) }
+:root[data-look="cutpaper"] .btn.volt { --sheet: var(--leaf-ink); color: var(--paper) }
+:root[data-look="cutpaper"] .btn.small { font-size: 14.5px; --cut: polygon(2px 0, 100% 2px, calc(100% - 2px) calc(100% - 2px), 0 100%) }
+:root[data-look="cutpaper"] main > .screen > .btn.ghost, :root[data-look="cutpaper"] .screen-head .btn.ghost { --sheet: var(--paper) }
+:root[data-look="cutpaper"] .link, :root[data-look="cutpaper"] a { color: var(--ink) }
+:root[data-look="cutpaper"] .screen-head .back { color: var(--ink) }
+:root[data-look="cutpaper"] :is(.chip, .seg, .seg button, .tag, .field .instr, .days button, .pin, .fb-list, .fb-shot img, .fb-x, .select-btn, .qr-big) { border-radius: 0 }
+:root[data-look="cutpaper"] .chip { border: 0; background: var(--paper-2); color: var(--ink); clip-path: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 3px calc(100% - 2px)) }
+:root[data-look="cutpaper"] .chip:nth-child(even) { clip-path: polygon(3px 0, 100% 2px, calc(100% - 2px) calc(100% - 3px), 0 100%) }
+:root[data-look="cutpaper"] .chip.on, :root[data-look="cutpaper"] .chips.small .chip.on { background: var(--window); color: var(--ink) }
+:root[data-look="cutpaper"] .chip.volt.on { background: var(--pink); color: var(--ink) }
+:root[data-look="cutpaper"] .chip.dark.on { background: var(--shut); color: var(--paper) }
+:root[data-look="cutpaper"] :is(.chip, .seg button, .days button, .belief .wrong, .rate button, input, textarea, select):focus-visible { outline-offset: -4px }
+:root[data-look="cutpaper"] .seg { border: 0; padding: 3px; background: var(--paper-2); clip-path: polygon(0 2px, 100% 0, calc(100% - 2px) 100%, 2px calc(100% - 2px)) }
+:root[data-look="cutpaper"] .seg button { color: var(--muted) }
+:root[data-look="cutpaper"] .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); clip-path: polygon(0 0, calc(100% - 2px) 2px, 100% 100%, 2px calc(100% - 2px)) }
+:root[data-look="cutpaper"] .days button { border: 0; background: var(--paper-2); color: var(--ink); clip-path: polygon(2px 0, 100% 3px, calc(100% - 3px) 100%, 0 calc(100% - 2px)) }
+:root[data-look="cutpaper"] .days button[aria-pressed="true"] { background: var(--window); color: var(--ink) }
+/* a toggle is a window: dark blue when off, yellow when on */
+:root[data-look="cutpaper"] .toggle { background: none; filter: var(--drop-s); border-radius: 0 }
+:root[data-look="cutpaper"] .toggle::before { content: ""; position: absolute; inset: 0; background: var(--shut); clip-path: polygon(0 2px, 100% 0, calc(100% - 2px) 100%, 2px calc(100% - 1px)) }
+:root[data-look="cutpaper"] .toggle::after { top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 0; box-shadow: none; background: var(--paper); clip-path: polygon(0 1px, 100% 0, calc(100% - 2px) 100%, 1px calc(100% - 1px)); transition: transform .12s steps(2) }
+:root[data-look="cutpaper"] .toggle[aria-checked="true"] { background: none }
+:root[data-look="cutpaper"] .toggle[aria-checked="true"]::before { background: var(--window) }
+:root[data-look="cutpaper"] .toggle[aria-checked="true"]::after { background: var(--ink) }
+:root[data-look="cutpaper"] .tag { border: 0; background: var(--paper-2); color: var(--ink); font: 600 11.5px var(--body); padding: 3px 8px; clip-path: polygon(0 1px, 100% 0, calc(100% - 2px) 100%, 2px calc(100% - 1px)) }
+:root[data-look="cutpaper"] .tag.on { background: var(--leaf-ink); color: var(--paper) }
+:root[data-look="cutpaper"] .tag.err { background: var(--brick-ink); color: var(--paper) }
+:root[data-look="cutpaper"] .dot { border-radius: 0; clip-path: polygon(50% 0, 100% 42%, 58% 100%, 0 56%); width: 11px; height: 11px; opacity: 1; background: var(--shut) }
+:root[data-look="cutpaper"] .dot.on { background: var(--leaf); box-shadow: none }
+:root[data-look="cutpaper"] .dot.off { background: var(--brick) }
+/* a field is a hole cut in the sheet: the ground shows through, and the sheet's shadow falls into it. In use, the light is on. */
+:root[data-look="cutpaper"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select:not(.look-pick)) { border: 0; border-radius: 0; background-color: #e9dcc0; box-shadow: inset 3px 4px 0 rgba(74,53,36,.2); clip-path: polygon(0 0, 100% 2px, calc(100% - 2px) 100%, 2px calc(100% - 2px)); padding-top: 13px }
+:root[data-look="cutpaper"] :is(input, textarea):focus { background-color: #ffe9a8; box-shadow: inset 3px 4px 0 rgba(74,53,36,.2) }
+:root[data-look="cutpaper"] input::placeholder, :root[data-look="cutpaper"] textarea::placeholder { color: #4d6079; opacity: 1 }
+:root[data-look="cutpaper"] select.select-btn { background-color: var(--paper); box-shadow: inset -2px -3px 0 rgba(74,53,36,.2); font-weight: 600; padding-top: 6px }
+:root[data-look="cutpaper"] .field .instr { border: 0; background: var(--paper-2) }
+:root[data-look="cutpaper"] .slider input, :root[data-look="cutpaper"] .filter input { accent-color: var(--ink) }
+:root[data-look="cutpaper"] .custom { color: var(--ink) }
+
+/* nudges: a nudge that waits for you is a sheet of ink blue; the yes is yellow. Answered, it goes back to plain paper. */
+:root[data-look="cutpaper"] .nudge:not(.done) { --sheet: var(--ink); --fg: var(--paper); --muted: #c3cfdb; --line: rgba(244,239,226,.25); color: var(--paper); padding: 18px 20px 20px }
+:root[data-look="cutpaper"] .nudge:nth-child(odd) { --tilt: -.5deg } :root[data-look="cutpaper"] .nudge:nth-child(even) { --tilt: .45deg }
+:root[data-look="cutpaper"] .nudge .text { font: 400 19px/1.32 var(--display) }
+:root[data-look="cutpaper"] .nudge .when { font-size: 13px; margin-top: 6px }
+:root[data-look="cutpaper"] .nudge .acts { margin-top: 14px; gap: 10px }
+:root[data-look="cutpaper"] .nudge:not(.done) .btn { --sheet: var(--window); color: var(--ink); filter: drop-shadow(2px 2.5px 0 rgba(8,18,32,.45)) }
+:root[data-look="cutpaper"] .nudge:not(.done) .btn.ghost { --sheet: var(--paper); color: var(--ink) }
+:root[data-look="cutpaper"] .nudge.fresh { border: 0 }
+:root[data-look="cutpaper"] .nudge.done { opacity: 1; --sheet: var(--paper) }
+:root[data-look="cutpaper"] .nudge.done .text { color: var(--muted) }
+:root[data-look="cutpaper"] .nudge .you { font-weight: 600; font-size: 14px }
+:root[data-look="cutpaper"] .decision .summary { font: 400 17px/1.3 var(--display) }
+
+/* people, sources */
+:root[data-look="cutpaper"] .person .head .name, :root[data-look="cutpaper"] .src .head .name { font-size: 20px }
+:root[data-look="cutpaper"] .person .star { color: #c9b78f }
+:root[data-look="cutpaper"] .card > h3 { font-size: 19px; font-weight: 400 }
+:root[data-look="cutpaper"] .way { --cut: polygon(0 0, 100% 4px, calc(100% - 3px) calc(100% - 2px), 3px 100%); padding: 16px 18px; margin-bottom: 14px }
+:root[data-look="cutpaper"] .way b { font-size: 19px }
+:root[data-look="cutpaper"] .way[aria-expanded="true"] { --sheet: var(--pink); --muted: var(--shut) }
+:root[data-look="cutpaper"] .onboard h1 { font-weight: 400; letter-spacing: 0; line-height: 1.12 }
+:root[data-look="cutpaper"] .onboard h1 em { color: var(--brick-ink) }
+:root[data-look="cutpaper"] .perm .lamp { --lk-street-show: inline }
+
+/* the bar at the bottom is the street; the tab you are on is the lit window */
+:root[data-look="cutpaper"] .tabbar { background: var(--ink); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; clip-path: polygon(0 5px, 36% 0, 100% 4px, 100% 100%, 0 100%); padding-top: 4px }
+:root[data-look="cutpaper"] .tabbar button { color: #c3cfdb; font: 600 12px var(--body); z-index: 0 }
+:root[data-look="cutpaper"] .tabbar button[aria-selected="true"] { color: var(--ink) }
+:root[data-look="cutpaper"] .tabbar button[aria-selected="true"]::before { top: 7px; bottom: 6px; left: 50%; width: 74px; height: auto; margin-left: -37px; border-radius: 0; background: var(--window); clip-path: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 3px calc(100% - 2px)); z-index: -1 }
+:root[data-look="cutpaper"] .tabbar .badge { border-radius: 0; background: var(--brick); color: var(--ink); font-family: var(--body); clip-path: polygon(0 1px, 100% 0, calc(100% - 1px) 100%, 2px calc(100% - 1px)) }
+@media (min-width: 760px) { :root[data-look="cutpaper"] .tabbar { border: 0; border-radius: 0; clip-path: polygon(0 4px, 100% 0, calc(100% - 4px) 100%, 3px calc(100% - 3px)); padding-top: 0 } :root[data-look="cutpaper"] .tabbar button[aria-selected="true"]::before { top: 6px; bottom: 6px } }
+
+/* sheets that slide in, toasts, the feedback panel */
+:root[data-look="cutpaper"] .scrim { background: rgba(31,58,92,.55); backdrop-filter: none }
+:root[data-look="cutpaper"] .sheet { border: 0; border-radius: 0; box-shadow: none; padding-top: 22px; clip-path: polygon(0 8px, 30% 0, 100% 6px, 100% 100%, 0 100%) }
+:root[data-look="cutpaper"] .sheet .grip { width: 54px; height: 6px; border-radius: 0; background: var(--brick); clip-path: polygon(0 1px, 100% 0, calc(100% - 2px) 100%, 2px 100%) }
+:root[data-look="cutpaper"] .sheet h3 { font-size: 23px; font-weight: 400 }
+:root[data-look="cutpaper"] .sheet .lbl { color: var(--muted) }
+:root[data-look="cutpaper"] .toast { background: var(--ink); color: var(--paper); border-radius: 0; box-shadow: none; clip-path: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 3px calc(100% - 2px)); padding: 12px 18px }
+:root[data-look="cutpaper"] .banner { background: var(--pink); border: 0; border-radius: 0; clip-path: polygon(0 0, 100% 3px, calc(100% - 3px) 100%, 2px calc(100% - 3px)) }
+:root[data-look="cutpaper"] .banner .x { color: var(--ink) }
+:root[data-look="cutpaper"] .fb-mark { color: var(--ink); opacity: .75 }
+:root[data-look="cutpaper"] .fb-panel { border: 0; border-radius: 0; box-shadow: none; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), 62% 100%, 0 calc(100% - 7px)); padding-bottom: 8px }
+:root[data-look="cutpaper"] .fb-back { background: rgba(31,58,92,.55) }
+:root[data-look="cutpaper"] .fb-list { border: 0; background: var(--paper-2) }
+:root[data-look="cutpaper"] .screen-map .map { border-radius: 0 }
+:root[data-look="cutpaper"] .pin { box-shadow: none; border-radius: 0 }
+@media (prefers-reduced-motion: reduce) { :root[data-look="cutpaper"] :is(.hero, .btn, .toggle::after) { transition: none } }

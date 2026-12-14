@@ -1,0 +1,150 @@
+/* Soundboard, the app. Pale spruce ground with fine straight grain; everything you read is flat paper.
+   Wood only where a hand goes: the frame of your own lantern, the rail the friends' lanterns hang from, the tab bar.
+   Felt (grey-green, madder-red underfelt edge) for the quiet things. Blued steel is the ink. */
+:root[data-look="soundboard"] {
+  --spruce: #efe2c6; --paper: #fbf4e1; --steel: #26323f; --amber: #e9a23b; --amber-ink: #85540b; --cold: #8e9a8b; --underfelt: #9e342a; --oak: #5a3a1f; --oak-lt: #8a5f33; --ebony: #140c06; --felt: #59675d; --felt-ink: #f6efdc; --brass: #b08a3c;
+  --oak-grain: repeating-linear-gradient(0deg, rgba(20,10,0,.17) 0 1px, transparent 1px 4px), repeating-linear-gradient(0deg, rgba(255,214,150,.07) 0 2px, transparent 2px 11px), linear-gradient(#63411f, #54361b);
+  --felt-tex: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.5px) 0 0 / 5px 5px, radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.5px) 2px 3px / 7px 7px, var(--felt);
+  --bg: var(--spruce); --card: var(--paper); --card-2: #f0e3c3; --fg: var(--steel); --muted: #565d69; --line: rgba(90,58,31,.2); --glass: rgba(90,58,31,.055);
+  --ember: var(--underfelt); --ember-ink: #fff4de; --flame: var(--amber-ink); --flame-soft: rgba(233,162,59,.22); --volt: #2b4a6b; --mint: #3d5c47;
+  --display: "Newsreader", Georgia, serif; --body: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif; --mono: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif;
+  --shadow: 0 2px 0 rgba(150,112,58,.5); --radius: 4px; color-scheme: light;
+}
+:root[data-look="soundboard"] body { background: repeating-linear-gradient(90.3deg, rgba(150,110,50,.085) 0 1px, transparent 1px 5px), repeating-linear-gradient(89.6deg, rgba(120,80,30,.05) 0 2px, transparent 2px 13px), var(--spruce); background-attachment: fixed }
+:root[data-look="soundboard"] .brand { font: 500 23px var(--display); letter-spacing: 0; gap: 9px }
+:root[data-look="soundboard"] .who { font-size: 14.5px }
+:root[data-look="soundboard"] h1, :root[data-look="soundboard"] h3 { letter-spacing: 0 }
+:root[data-look="soundboard"] h2 { font: 500 21px/1.25 var(--display); letter-spacing: 0; text-transform: none; color: var(--fg); margin: 26px 2px 10px }
+:root[data-look="soundboard"] .screen-head h2 { margin: 0 2px }
+:root[data-look="soundboard"] .card { border-color: #d3b98a; padding: 16px 18px }
+:root[data-look="soundboard"] code { border-radius: 3px; background: var(--card-2) }
+:root[data-look="soundboard"] :focus-visible { outline-color: var(--steel); border-radius: 4px }
+
+/* your own lantern: it hangs in an oak frame, against a wall that takes its light. The words sit on paper below the sill. */
+:root[data-look="soundboard"] .hero { padding: 10px; border: 0; border-radius: 3px; overflow: visible; background: var(--paper); box-shadow: 0 2px 0 #3a2410, 0 14px 20px -14px rgba(60,38,14,.6); margin: 8px 0 16px }
+:root[data-look="soundboard"] .hero::after { content: ""; position: absolute; inset: 0; border: 10px solid transparent; border-radius: 3px; pointer-events: none; background: linear-gradient(var(--ebony), var(--ebony)) left 3px top 3px / 4px 4px no-repeat, linear-gradient(var(--ebony), var(--ebony)) right 3px top 3px / 4px 4px no-repeat, linear-gradient(var(--ebony), var(--ebony)) left 3px bottom 3px / 4px 4px no-repeat, linear-gradient(var(--ebony), var(--ebony)) right 3px bottom 3px / 4px 4px no-repeat, var(--oak-grain); background-origin: border-box; background-clip: border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box; -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box }
+:root[data-look="soundboard"] .hero .lamp { width: auto; height: 184px; margin: 0; place-items: start center; overflow: hidden; border-bottom: 6px solid var(--oak); background: linear-gradient(#3d423a, #353a33) }
+:root[data-look="soundboard"] .hero .lamp .lantern { width: 118px; height: 148px }
+:root[data-look="soundboard"] .hero[data-state="open"] .lamp { background: radial-gradient(150px 120px at 50% 48%, #a98335, #6c5a2b 62%, #4a4630) }
+:root[data-look="soundboard"] .hero[data-state="open"]:has(.lantern[data-strength="fading"]) .lamp { background: radial-gradient(110px 96px at 50% 50%, #8a6f30, #57502c 62%, #434230) }
+:root[data-look="soundboard"] .hero[data-state="open"]:has(.lantern[data-strength="last-call"]) .lamp { background: radial-gradient(70px 64px at 50% 56%, #6b5a2c, #454330 70%, #3d4036) }
+:root[data-look="soundboard"] .hero[data-state="ask"] .lamp { background: radial-gradient(120px 70px at 50% 74%, #6d5b2c, #45442f 70%, #3d4036) }
+:root[data-look="soundboard"] .ring { display: none }
+:root[data-look="soundboard"] .hero h1 { font: 500 31px/1.1 var(--display); margin: 16px 12px 5px }
+:root[data-look="soundboard"] .hero .sub { font-size: 15px; margin: 0 14px }
+:root[data-look="soundboard"] .hero .note { font: italic 400 19px/1.3 var(--display); margin: 8px 14px 0 }
+:root[data-look="soundboard"] .hero .hint { font: 500 12.5px var(--body); letter-spacing: 0; text-transform: none; margin: 12px 0 10px }
+:root[data-look="soundboard"] .hero:active .lamp .lantern { transform: translateY(2px) }
+
+/* what it thinks is going on: a quiet slip of paper */
+:root[data-look="soundboard"] .belief { padding: 12px 18px 4px }
+:root[data-look="soundboard"] :is(.belief h3, .corrections h3, .sheet .lbl, .fb-lbl) { font: 600 13px/1.4 var(--body); letter-spacing: 0; text-transform: none }
+:root[data-look="soundboard"] .belief .fact { grid-template-columns: 82px 1fr auto }
+:root[data-look="soundboard"] :is(.belief .k, .corrections .k) { font: 400 13px var(--body); letter-spacing: 0; text-transform: none }
+:root[data-look="soundboard"] .belief .v b { font: 500 18px/1.25 var(--display) }
+:root[data-look="soundboard"] .belief .v .basis { font: italic 400 14.5px/1.3 var(--display) }
+:root[data-look="soundboard"] .belief .wrong { border: 1.5px solid var(--brass); color: var(--fg); font-size: 12.5px; padding: 4px 12px }
+:root[data-look="soundboard"] .progress b, :root[data-look="soundboard"] .src .head .name { font: 600 19px/1.25 var(--display) }
+:root[data-look="soundboard"] .progress .bar { height: 7px; border-radius: 2px; background: rgba(90,58,31,.16) }
+:root[data-look="soundboard"] .progress .bar i { background: var(--amber); border-radius: 2px }
+:root[data-look="soundboard"] .progress.done .bar i { background: var(--mint) }
+
+/* friends: a peg rail. Each card carries a length of the rail and one peg; the friend's lantern hangs from it. */
+:root[data-look="soundboard"] .friend { position: relative; grid-template-columns: 58px 1fr; gap: 12px 14px; align-items: start; padding: 22px 18px 14px; border-top: 0 }
+:root[data-look="soundboard"] .friend::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 8px; border-radius: 4px 4px 0 0; background: var(--oak-grain); box-shadow: 0 1px 0 rgba(58,36,16,.5) }
+:root[data-look="soundboard"] .friend::after { content: ""; position: absolute; left: 40px; top: -3px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #b98a52, #6e4824 58%, #3d2612); box-shadow: 0 2px 2px rgba(40,24,8,.4) }
+:root[data-look="soundboard"] .friend .lantern { width: 54px; height: 68px; margin: -11px 0 0 2px }
+:root[data-look="soundboard"] .friend .name, :root[data-look="soundboard"] .person .head .name { font: 600 22px/1.2 var(--display) }
+:root[data-look="soundboard"] .friend .name .star { color: #b8720c; font-size: 13px }
+:root[data-look="soundboard"] .friend .state { font: 500 13.5px var(--body); color: var(--muted); margin-top: 2px }
+:root[data-look="soundboard"] .friend[data-state="open"] .state { color: var(--amber-ink); font-weight: 600 }
+:root[data-look="soundboard"] .friend .where { font-size: 13.5px }
+:root[data-look="soundboard"] .friend .note { font: italic 400 18px/1.3 var(--display); margin-top: 5px }
+:root[data-look="soundboard"] .friend .story { font-size: 13.5px }
+:root[data-look="soundboard"] .friend .act { margin-top: 0 }
+:root[data-look="soundboard"] .answer { border-radius: 4px; background: var(--card-2) }
+
+/* nudges: flat cards, one red thread under the words. The damper rail (what it kept quiet about) lies under the last one. */
+:root[data-look="soundboard"] [data-screen="nudges"]:not([hidden]) { display: flex; flex-direction: column }
+:root[data-look="soundboard"] [data-screen="nudges"] .screen-head { display: contents }
+:root[data-look="soundboard"] [data-screen="nudges"] .screen-head h2 { margin: 6px 2px 12px }
+:root[data-look="soundboard"] [data-screen="nudges"] .screen-head .link { order: 9; margin-top: 8px; padding: 12px 16px 11px; text-align: center; text-decoration: none; font: italic 400 17px/1.3 var(--display); color: var(--felt-ink); background: var(--felt-tex); border-bottom: 4px solid var(--underfelt); border-radius: 3px; box-shadow: 0 2px 3px rgba(40,30,20,.22) }
+:root[data-look="soundboard"] .nudge .text { font: 500 19px/1.32 var(--display) }
+:root[data-look="soundboard"] .nudge .when { font: 400 13px var(--body); margin-top: 11px; padding-top: 9px; background: linear-gradient(var(--underfelt), var(--underfelt)) left top / 30px 2px no-repeat }
+:root[data-look="soundboard"] .nudge.fresh { border-color: #d3b98a; box-shadow: var(--shadow), inset 4px 0 0 var(--amber) }
+:root[data-look="soundboard"] .nudge.done { opacity: .86; background: transparent; box-shadow: none }
+:root[data-look="soundboard"] .nudge .you { font: italic 400 15.5px var(--display) }
+
+/* controls: IBM Plex Sans, sentence case. A primary button is a steel key: it goes down 2 px. */
+:root[data-look="soundboard"] .btn { background-color: var(--steel); color: #f6e7c4; border-radius: 999px; font: 500 15.5px var(--body); box-shadow: 0 2px 0 #10161d; transition: transform .1s, box-shadow .1s, opacity .15s }
+:root[data-look="soundboard"] .btn:active { transform: translateY(2px); box-shadow: 0 0 0 #10161d }
+:root[data-look="soundboard"] .btn.ghost { background-color: transparent; color: var(--fg); border: 1.5px solid var(--brass); box-shadow: none }
+:root[data-look="soundboard"] .btn.volt { background-color: var(--volt); color: #fff }
+:root[data-look="soundboard"] .btn.small { border-radius: 999px; font-size: 14px; padding: 6px 16px }
+:root[data-look="soundboard"] .link, :root[data-look="soundboard"] .screen-head .back { font-family: var(--body) }
+:root[data-look="soundboard"] .chip { font-weight: 500; background: transparent; border: 1.5px solid var(--brass) }
+:root[data-look="soundboard"] .chip.on { background: #f3c670; border-color: #b8720c; color: var(--steel) }
+:root[data-look="soundboard"] .chip.volt.on { background: var(--felt-tex); border-color: var(--felt); color: var(--felt-ink); box-shadow: inset 0 -3px 0 var(--underfelt) }
+:root[data-look="soundboard"] .chip.dark.on { background: #b9c2b4; border-color: #7b877a; color: var(--steel) }
+:root[data-look="soundboard"] .chips.small .chip { border-width: 1px; border-color: var(--line) }
+:root[data-look="soundboard"] .chips.small .chip.on { background: rgba(61,92,71,.1); border-color: rgba(61,92,71,.55); color: var(--mint) }
+:root[data-look="soundboard"] .seg { border-radius: 999px; background: rgba(90,58,31,.08) }
+:root[data-look="soundboard"] .seg button { border-radius: 999px; font-weight: 500 }
+:root[data-look="soundboard"] .seg button[aria-pressed="true"] { background: var(--steel); color: #f6e7c4 }
+:root[data-look="soundboard"] .toggle { background: var(--cold); box-shadow: inset 0 0 0 1px rgba(38,50,63,.32) }
+:root[data-look="soundboard"] .toggle::after { background: var(--paper) }
+:root[data-look="soundboard"] .toggle[aria-checked="true"] { background: var(--amber) }
+:root[data-look="soundboard"] .tag { border-radius: 3px; background: var(--felt); color: var(--felt-ink); border: 0; font: 500 11.5px var(--body); padding: 3px 8px }
+:root[data-look="soundboard"] .tag.on { background: var(--mint); color: var(--felt-ink) }
+:root[data-look="soundboard"] .tag.err { background: var(--underfelt); color: #fff4de }
+:root[data-look="soundboard"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select:not(.btn)) { background-color: #fffaec; border-color: rgba(90,58,31,.38); border-radius: 4px }
+:root[data-look="soundboard"] input:focus, :root[data-look="soundboard"] textarea:focus { border-color: var(--steel); box-shadow: 0 0 0 3px rgba(233,162,59,.45) }
+:root[data-look="soundboard"] select.auto, :root[data-look="soundboard"] input[type=number], :root[data-look="soundboard"] .field .instr, :root[data-look="soundboard"] .fb-list, :root[data-look="soundboard"] .fb-shot img, :root[data-look="soundboard"] .qr-big { border-radius: 4px }
+:root[data-look="soundboard"] .slider input, :root[data-look="soundboard"] .filter input { accent-color: var(--steel) }
+:root[data-look="soundboard"] .days button[aria-pressed="true"] { background: var(--steel); color: #f6e7c4; border-color: var(--steel) }
+:root[data-look="soundboard"] .dot.on { box-shadow: none }
+:root[data-look="soundboard"] summary { font-weight: 500 }
+:root[data-look="soundboard"] .way { border-radius: 4px; background: var(--paper); border-color: #d3b98a; box-shadow: var(--shadow) }
+:root[data-look="soundboard"] .way[aria-expanded="true"] { border-color: var(--steel); background: var(--paper) }
+
+/* people: a peg beside each name */
+:root[data-look="soundboard"] .person .head { align-items: flex-start }
+:root[data-look="soundboard"] .person .head::before { content: ""; flex: none; width: 13px; height: 13px; margin: 7px 3px 0 0; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #b98a52, #6e4824 58%, #3d2612); box-shadow: 0 2px 2px rgba(40,24,8,.35) }
+:root[data-look="soundboard"] .person .star { color: rgba(90,58,31,.26) }
+:root[data-look="soundboard"] .person .star[aria-pressed="true"] { color: #c27a10 }
+:root[data-look="soundboard"] .row .lbl b { font-weight: 600; font-size: 15px }
+:root[data-look="soundboard"] .row .lbl span { font-size: 13.5px }
+
+/* the judge's calls: the quiet log is set in italic; its filter is a strip of felt */
+:root[data-look="soundboard"] .filter { margin: 4px 0 14px; padding: 10px 14px 9px; font: italic 400 16.5px/1.3 var(--display); color: var(--felt-ink); background: var(--felt-tex); border-bottom: 4px solid var(--underfelt); border-radius: 3px }
+:root[data-look="soundboard"] .filter input { accent-color: var(--amber) }
+:root[data-look="soundboard"] .decision .summary { font: 500 18.5px/1.3 var(--display) }
+:root[data-look="soundboard"] .decision .reason { font: italic 400 16px/1.35 var(--display); margin-top: 3px }
+:root[data-look="soundboard"] :is(.decision .when, .corrections .when, .fb-t, .fb-st, .nodeline, .fb-shot.ph) { font-family: var(--body); letter-spacing: 0 }
+:root[data-look="soundboard"] .rate button { border: 1.5px solid var(--brass); font-size: 13.5px }
+:root[data-look="soundboard"] .rate button[aria-pressed="true"] { background: var(--steel); border-color: var(--steel); color: #f6e7c4 }
+
+/* the tab bar is the one long piece of oak */
+:root[data-look="soundboard"] .tabbar { background: var(--oak-grain); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; box-shadow: inset 0 2px 0 var(--oak-lt), inset 0 3px 0 rgba(0,0,0,.28), 0 -8px 14px -10px rgba(50,30,10,.5) }
+:root[data-look="soundboard"] .tabbar button { font: 500 12px var(--body); letter-spacing: 0; color: #e6d3ab }
+:root[data-look="soundboard"] .tabbar button[aria-selected="true"] { color: #f8c96f }
+:root[data-look="soundboard"] .tabbar button[aria-selected="true"]::before { top: 2px; width: 30px; height: 4px; border-radius: 0 0 2px 2px; background: var(--amber) }
+:root[data-look="soundboard"] .tabbar .badge { background: var(--underfelt); color: #fff4de; font-family: var(--body); border-radius: 3px }
+@media (min-width: 760px) { :root[data-look="soundboard"] .tabbar { border: 0; border-radius: 3px; box-shadow: inset 0 2px 0 var(--oak-lt), 0 2px 0 #3a2410 } :root[data-look="soundboard"] .tabbar button[aria-selected="true"]::before { top: auto; bottom: 0; border-radius: 2px 2px 0 0 } }
+
+/* sheets, toasts, the rest */
+:root[data-look="soundboard"] .sheet { border-radius: 4px 4px 0 0; border: 0; border-top: 9px solid var(--oak); box-shadow: 0 -10px 30px rgba(40,26,10,.35) }
+:root[data-look="soundboard"] .sheet .grip { width: 44px; height: 4px; background: rgba(90,58,31,.3) }
+:root[data-look="soundboard"] .sheet h3 { font: 500 25px/1.2 var(--display) }
+:root[data-look="soundboard"] .scrim { background: rgba(30,36,40,.55); backdrop-filter: none; -webkit-backdrop-filter: none }
+:root[data-look="soundboard"] .toast { background: var(--felt-tex); color: var(--felt-ink); border-radius: 3px; border-bottom: 3px solid var(--underfelt); font: italic 400 16px var(--display); box-shadow: 0 3px 8px rgba(40,30,20,.3) }
+:root[data-look="soundboard"] .banner { background: var(--paper); border-color: #d3b98a; border-radius: 4px; box-shadow: var(--shadow), inset 4px 0 0 var(--amber) }
+:root[data-look="soundboard"] .fb-mark { color: var(--fg) }
+:root[data-look="soundboard"] .fb-panel { border-radius: 0 0 4px 4px; border: 0; border-bottom: 9px solid var(--oak) }
+:root[data-look="soundboard"] .fb-head { font: 500 13px var(--body); letter-spacing: 0 }
+:root[data-look="soundboard"] .onboard h1 { font: 500 clamp(34px, 9vw, 46px)/1.05 var(--display); letter-spacing: -.01em }
+:root[data-look="soundboard"] .onboard h1 em { font-style: italic; font-weight: 400; color: var(--underfelt) }
+:root[data-look="soundboard"] .way b { font: 600 19px var(--display) }
+:root[data-look="soundboard"] .perm h1, :root[data-look="soundboard"] .gate h1 { font: 500 28px/1.15 var(--display) }
+:root[data-look="soundboard"] .screen-map .map { border-radius: 3px; border: 8px solid var(--oak) }
+:root[data-look="soundboard"] .pin { border-radius: 3px }

@@ -1,0 +1,205 @@
+/* Limewash, the app. The page is a plaster wall: cool shade at the top, warm lower down. Nothing is a box with a border.
+   Things are recesses (dark under the top lip), planes of colour (earth red, clay), or they stand on the bare wall. */
+:root[data-look="limewash"] {
+  --plaster: #e6d8c2; --umber: #3a2620; --marigold: #ffc874; --amber: #f29f3d; --shade: #b9aca6; --red: #c96a4c; --red-deep: #a94f3c; --dusk: #2f4a66; --clay: #8f5f49; --stone: #f3e8d6; --cream: #fff3e2;
+  --bg: #dccfbd; --card: #dccdb8; --card-2: var(--stone); --fg: var(--umber); --muted: #5a463c; --line: rgba(58,38,32,.17); --glass: rgba(58,38,32,.06);
+  --ember: var(--red-deep); --ember-ink: var(--cream); --flame: #6a3608; --flame-soft: rgba(255,200,116,.5); --volt: var(--dusk); --mint: #6a3608;
+  --display: "Instrument Serif", "Iowan Old Style", Georgia, serif; --body: "Instrument Sans", "Helvetica Neue", system-ui, sans-serif; --mono: "Instrument Sans", "Helvetica Neue", system-ui, sans-serif;
+  --shadow: none; --radius: 2px; --recess: inset 0 12px 12px -9px rgba(58,38,32,.6), inset 0 -1px 0 rgba(255,246,230,.8);
+  --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011 .017' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .23 0 0 0 0 .15 0 0 0 0 .12 .4 0 0 0 -.175'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .013' numOctaves='3' seed='31' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 .4 0 0 -.165'/%3E%3C/filter%3E%3Crect width='480' height='480' filter='url(%23a)'/%3E%3Crect width='480' height='480' filter='url(%23b)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+:root[data-look="limewash"] body { background: var(--mottle), linear-gradient(#c9bcb0, #dccfbd 42%, #e6d8c2 88%) fixed; background-color: #dccfbd; font-size: 16px }
+:root[data-look="limewash"] :is(h1, h3, .brand, .friend .name, .belief .v b, .progress b, .src .head .name, .person .head .name, .way b) { font-weight: 400; letter-spacing: 0 }
+:root[data-look="limewash"] code { font-family: ui-monospace, Menlo, monospace; border: 0; border-radius: 2px }
+:root[data-look="limewash"] :focus-visible { border-radius: 2px }
+
+/* header: the fork on its ledge, the name of the app, who you are */
+:root[data-look="limewash"] .top { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: 2px }
+:root[data-look="limewash"] .brand { font: 400 28px/1 var(--display); gap: 10px }
+:root[data-look="limewash"] .brand-fork svg { height: 36px }
+:root[data-look="limewash"] .who { font-size: 14px }
+
+/* section headings are plain statements on the wall */
+:root[data-look="limewash"] h2 { font: 400 28px/1.1 var(--display); letter-spacing: 0; text-transform: none; color: var(--fg); margin: 46px 2px 12px }
+:root[data-look="limewash"] h2:first-child { margin-top: 14px }
+:root[data-look="limewash"] .screen-head { margin: 14px 2px 18px; align-items: baseline }
+:root[data-look="limewash"] .screen-head h2 { margin: 0; font-size: 34px }
+:root[data-look="limewash"] main > .screen > :is(p, .small, .filter) { color: var(--muted) }
+
+/* a card is a recess in the wall */
+:root[data-look="limewash"] .card { background: linear-gradient(#d3c5b2, #dfd1bc 54px); border: 0; box-shadow: var(--recess); padding: 22px 18px 16px; margin-bottom: 16px }
+:root[data-look="limewash"] .card > h3 { font: 400 25px/1.15 var(--display); margin-bottom: 6px }
+:root[data-look="limewash"] .row .lbl span { font-size: 13.5px }
+
+/* the hero is the wall itself: the niche, the light it throws, and a great deal of room */
+:root[data-look="limewash"] .hero { background: none; box-shadow: none; overflow: visible; padding: 30px 6px 34px; margin: 0 0 22px; display: flex; flex-direction: column; align-items: center }
+:root[data-look="limewash"] .hero::after { content: ""; position: absolute; left: -16px; right: -16px; top: -86px; bottom: -6px; z-index: -1; pointer-events: none; opacity: 0 }
+:root[data-look="limewash"] .hero[data-state="open"]::after { opacity: 1; background: radial-gradient(ellipse 50% 47% at 50% 47%, rgba(255,200,116,.96), rgba(255,200,116,.5) 46%, rgba(255,200,116,0)) }
+:root[data-look="limewash"] .hero[data-state="open"]:has(.lantern[data-strength="fading"])::after { background: radial-gradient(ellipse 36% 30% at 50% 52%, rgba(245,173,116,.9), rgba(245,173,116,.42) 48%, rgba(245,173,116,0)) }
+:root[data-look="limewash"] .hero[data-state="open"]:has(.lantern[data-strength="last-call"])::after { opacity: 0 }
+:root[data-look="limewash"] .hero[data-state="ask"]::after { opacity: 1; background: radial-gradient(ellipse 70px 108px at calc(50% + 40px) 40%, rgba(255,200,116,.7), rgba(255,200,116,0)) }
+:root[data-look="limewash"] .hero .lamp { width: 190px; height: 196px; margin: 0 auto 30px }
+:root[data-look="limewash"] .hero .lamp .lantern { width: 148px; height: 185px }
+:root[data-look="limewash"] .hero .lamp .lantern .wash { opacity: 0 }
+:root[data-look="limewash"] .hero h1 { font: 400 46px/1 var(--display); margin: 0 0 8px }
+:root[data-look="limewash"] .hero .sub { font-size: 15px; color: var(--muted); max-width: 32ch; text-wrap: balance }
+:root[data-look="limewash"] .hero .note { font: italic 400 22px/1.25 var(--display); margin-top: 10px }
+:root[data-look="limewash"] .hero .hint { font: 500 13px var(--body); letter-spacing: 0; text-transform: none; margin-top: 18px; color: var(--muted); border-bottom: 1px solid rgba(58,38,32,.4); padding-bottom: 1px }
+/* the entrance: when your light is on, the time it closes is met first, at house-number size */
+:root[data-look="limewash"] .hero[data-state="open"] .sub { order: 1; font: 400 46px/1 var(--display); color: var(--fg); max-width: none; margin-bottom: 6px }
+:root[data-look="limewash"] .hero[data-state="open"] h1 { order: 2; font: 500 15px/1.4 var(--body); color: var(--flame); margin: 0 }
+:root[data-look="limewash"] .hero[data-state="open"] .note { order: 3 }
+:root[data-look="limewash"] .hero[data-state="open"] .hint { order: 4 }
+/* the shadow dial: the sill throws a shadow down the wall, and it grows as the time runs out.
+   The ring's arc (dash offset = share of time gone) is bent straight: one circle of a very large radius, read from the far end. */
+:root[data-look="limewash"] .hero .ring { display: none }
+:root[data-look="limewash"] .hero[data-state="open"] .ring { display: block; inset: auto; left: 50%; top: 176px; width: 92px; height: 92px; margin-left: -46px; transform: skewX(-30deg) scaleY(.5); transform-origin: 50% 0; -webkit-mask-image: linear-gradient(#000 20%, rgba(0,0,0,.5)); mask-image: linear-gradient(#000 20%, rgba(0,0,0,.5)) }
+:root[data-look="limewash"] .hero .ring svg { overflow: hidden }
+:root[data-look="limewash"] .hero[data-state="open"] .lantern .cast { opacity: 0 }
+:root[data-look="limewash"] .hero .ring .track { display: none }
+:root[data-look="limewash"] .hero .ring .fill { cx: -49950px; cy: 0px; r: 50000px; transform: translateY(100px) scaleY(-.33864); stroke: rgba(58,38,32,.62); stroke-width: 100px; stroke-linecap: butt; stroke-dasharray: 0 295.3 295.3 999999 }
+
+/* what it thinks is going on: a quiet recess */
+:root[data-look="limewash"] .belief { padding: 20px 18px 6px }
+:root[data-look="limewash"] :is(.belief h3, .corrections h3) { font: 500 13.5px/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); margin-bottom: 4px }
+:root[data-look="limewash"] .belief .fact { grid-template-columns: 82px 1fr auto; min-height: 52px }
+:root[data-look="limewash"] :is(.belief .k, .corrections .k) { font: 400 13.5px var(--body); letter-spacing: 0; text-transform: none }
+:root[data-look="limewash"] .belief .v b { font: 400 22px/1.1 var(--display) }
+:root[data-look="limewash"] .belief .v .basis { font-size: 13px; margin-top: 1px }
+:root[data-look="limewash"] .belief .wrong { border: 0; border-radius: 2px; background: var(--glass); color: var(--muted); font-size: 13px; padding: 4px 12px }
+
+/* sources still to connect: a plane of fired clay, like the floor */
+:root[data-look="limewash"] .progress { --fg: var(--cream); --muted: #f3dcc4; --line: rgba(255,243,226,.24); background: linear-gradient(#7b5140, #845744); color: var(--cream); box-shadow: inset 0 12px 12px -9px rgba(28,12,8,.75); padding: 20px 18px 18px }
+:root[data-look="limewash"] .progress b { font: 400 26px/1.1 var(--display) }
+:root[data-look="limewash"] .progress .sub { font-size: 14px; margin-top: 2px }
+:root[data-look="limewash"] .progress .bar { height: 4px; border-radius: 0; background: rgba(28,12,8,.4); margin-top: 12px }
+:root[data-look="limewash"] .progress .bar i { background: var(--marigold); border-radius: 0 }
+
+/* friends stand on the bare wall, each beside a niche. If the light is on, it falls on the name. */
+:root[data-look="limewash"] .friend { background: none; box-shadow: none; grid-template-columns: 62px 1fr; gap: 6px 18px; align-items: start; padding: 20px 2px 26px; margin: 0 }
+:root[data-look="limewash"] .friend .lantern { width: 62px; height: 78px }
+:root[data-look="limewash"] .friend > div:not(.act) { position: relative; min-width: 0; padding-top: 2px }
+:root[data-look="limewash"] .friend .name { font: 400 32px/1.1 var(--display); gap: 8px }
+:root[data-look="limewash"] .friend[data-state="open"] .name { padding-right: 104px }
+:root[data-look="limewash"] .friend[data-state="open"] .name > span:first-child { margin: -3px 0 -3px -12px; padding: 3px 30px 4px 12px; background: linear-gradient(97deg, #ffc874, #ffd38d 50%, rgba(255,205,128,0)); clip-path: polygon(0 12%, 100% 0, 100% 100%, 9px 92%) }
+:root[data-look="limewash"] .friend[data-state="open"]:has(.lantern[data-strength="fading"]) .name > span:first-child { padding-right: 14px; background: linear-gradient(97deg, #f6b48c, rgba(246,180,140,.55) 60%, rgba(246,180,140,0)) }
+:root[data-look="limewash"] .friend[data-state="open"]:has(.lantern[data-strength="last-call"]) .name > span:first-child { padding-right: 14px; clip-path: none; background: linear-gradient(90deg, #f29f3d, rgba(242,159,61,0)) 0 100% / 100% 3px no-repeat }
+:root[data-look="limewash"] .friend .name .star { color: var(--red); font-size: 13px }
+:root[data-look="limewash"] .friend .state { font-size: 14px; font-weight: 500; margin-top: 5px; color: var(--muted) }
+:root[data-look="limewash"] .friend[data-state="open"] .state { color: var(--flame) }
+:root[data-look="limewash"] .friend[data-state="ask"] .state { color: var(--dusk) }
+:root[data-look="limewash"] .friend .lw-num { position: absolute; right: 0; top: 0; text-align: right; color: var(--fg); line-height: 1 }
+:root[data-look="limewash"] .friend .lw-num b { display: block; font: 400 34px/1 var(--display); white-space: nowrap }
+:root[data-look="limewash"] .friend .lw-num i { font: 400 12.5px/1.2 var(--body); color: var(--muted) }
+:root[data-look="limewash"] .friend .where { font-size: 14px }
+:root[data-look="limewash"] .friend .note { font: italic 400 21px/1.25 var(--display); margin-top: 8px }
+:root[data-look="limewash"] .friend .story { font-size: 14px; margin-top: 5px }
+:root[data-look="limewash"] .friend .act { grid-column: 2; margin-top: 8px; gap: 12px }
+
+/* nudges: the ones that wait for an answer are the earth-red plane, one wall from edge to edge.
+   One you have answered goes back into the plaster. */
+:root[data-look="limewash"] .nudge { padding: 20px 18px 18px }
+:root[data-look="limewash"] .nudge .text { font: 400 23px/1.22 var(--display) }
+:root[data-look="limewash"] :is(.nudge .when, .decision .when, .corrections .when, .fb-t, .fb-st) { font: 400 13px var(--body) }
+:root[data-look="limewash"] .nudge .when { margin-top: 8px }
+:root[data-look="limewash"] .nudge .acts { margin-top: 16px; gap: 10px 12px }
+:root[data-look="limewash"] .nudge:not(.done, .empty) { --fg: var(--cream); --muted: #fff0df; --line: rgba(255,243,226,.3); margin: 0 calc(var(--gutter) * -1); padding: 28px calc(var(--gutter) + 4px) 26px; background: #ab513b; color: var(--cream); box-shadow: inset 0 16px 14px -10px rgba(40,14,8,.8) }
+:root[data-look="limewash"] .nudge:not(.done, .empty) + .nudge:not(.done) { box-shadow: inset 0 1px 0 rgba(255,225,200,.3) }
+:root[data-look="limewash"] .nudge:not(.done) + .nudge.done { margin-top: 26px }
+:root[data-look="limewash"] .nudge:not(.done, .empty) .text { font-size: 27px; line-height: 1.16 }
+:root[data-look="limewash"] .nudge.fresh .text::before { content: ""; display: block; width: 46px; height: 5px; margin-bottom: 12px; background: var(--marigold) }
+:root[data-look="limewash"] .nudge:not(.done) .btn { background: var(--stone); color: var(--umber); box-shadow: 0 2px 0 rgba(40,14,8,.6) }
+:root[data-look="limewash"] .nudge:not(.done) .btn.ghost { background: none; color: var(--cream); box-shadow: none; border-radius: 0; padding-left: 2px; padding-right: 2px; margin-left: 6px; text-decoration: underline; text-decoration-color: rgba(255,200,116,.9); text-decoration-thickness: 2px; text-underline-offset: 6px }
+:root[data-look="limewash"] .nudge.done { opacity: 1 }
+:root[data-look="limewash"] .nudge.done .text { color: var(--muted) }
+:root[data-look="limewash"] .nudge .you { font-size: 14px; color: var(--fg); margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line) }
+:root[data-look="limewash"] .nudge .you.bad { color: var(--muted) }
+
+/* buttons: the red plane, proud of the wall by one hard line of shadow */
+:root[data-look="limewash"] .btn { border-radius: 2px; font: 600 15.5px var(--body); box-shadow: 0 2px 0 rgba(58,38,32,.5) }
+:root[data-look="limewash"] .btn:active { transform: translateY(2px); box-shadow: none }
+:root[data-look="limewash"] .btn.ghost { background: rgba(255,246,230,.42); border: 0; color: var(--fg); box-shadow: 0 2px 0 rgba(58,38,32,.3) }
+:root[data-look="limewash"] .btn.volt { background: var(--umber); color: var(--cream) }
+:root[data-look="limewash"] .btn.small { border-radius: 2px; font-size: 14.5px }
+:root[data-look="limewash"] .link { text-decoration-thickness: 1px; text-underline-offset: 3px }
+:root[data-look="limewash"] .chip { border-radius: 2px; border: 0; background: rgba(255,246,230,.42); box-shadow: 0 2px 0 rgba(58,38,32,.3); font-weight: 500 }
+:root[data-look="limewash"] .chip.on { background: var(--marigold); color: var(--umber); box-shadow: 0 2px 0 var(--amber) }
+:root[data-look="limewash"] .chip.volt.on { background: var(--dusk); color: var(--cream); box-shadow: 0 2px 0 #1c2f43 }
+:root[data-look="limewash"] .chip.dark.on { background: var(--shade); color: var(--umber); box-shadow: 0 2px 0 rgba(58,38,32,.55) }
+:root[data-look="limewash"] .chips.small .chip.on { background: var(--marigold); color: var(--umber); border: 0 }
+:root[data-look="limewash"] .seg { border: 0; border-radius: 2px; background: rgba(58,38,32,.1); box-shadow: inset 0 7px 7px -6px rgba(58,38,32,.55) }
+:root[data-look="limewash"] .seg button { border-radius: 2px; font-weight: 500 }
+:root[data-look="limewash"] .seg button[aria-pressed="true"] { background: var(--stone); color: var(--fg); box-shadow: 0 2px 0 rgba(58,38,32,.4) }
+:root[data-look="limewash"] .toggle { background: var(--shade); box-shadow: inset 0 5px 5px -3px rgba(58,38,32,.6) }
+:root[data-look="limewash"] .toggle::after { background: var(--stone); box-shadow: 0 2px 0 rgba(58,38,32,.45) }
+:root[data-look="limewash"] .toggle[aria-checked="true"] { background: var(--amber); box-shadow: inset 0 5px 5px -3px rgba(138,74,28,.6) }
+:root[data-look="limewash"] .toggle[aria-checked="true"]::after { background: #fff5cf }
+:root[data-look="limewash"] .tag { border: 0; border-radius: 2px; background: rgba(58,38,32,.09); color: var(--muted); font: 500 12px var(--body); padding: 3px 8px }
+:root[data-look="limewash"] .tag.on { background: var(--marigold); color: var(--umber) }
+:root[data-look="limewash"] .tag.err { background: rgba(169,79,60,.16); color: #7f3324 }
+:root[data-look="limewash"] .dot.on { background: var(--amber); box-shadow: none }
+:root[data-look="limewash"] .dot.off { background: var(--red) }
+:root[data-look="limewash"] .src .err, :root[data-look="limewash"] .way-form .err { color: #7f3324 }
+
+/* fields are small recesses; the light comes to the one you are in */
+:root[data-look="limewash"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select:not(.look-pick)) { border: 0; border-radius: 2px !important; background-color: rgba(58,38,32,.07); box-shadow: inset 0 8px 8px -7px rgba(58,38,32,.6), inset 0 -1px 0 rgba(255,246,230,.8) }
+:root[data-look="limewash"] :is(input, textarea):focus { box-shadow: inset 0 8px 8px -7px rgba(58,38,32,.6), inset 0 -3px 0 var(--amber); background-color: rgba(255,200,116,.3) }
+:root[data-look="limewash"] select option { color: var(--umber); background: var(--stone) }
+:root[data-look="limewash"] input.code { font: 500 22px var(--body); letter-spacing: .24em }
+:root[data-look="limewash"] .field .instr { border: 0; border-radius: 2px }
+:root[data-look="limewash"] .answer { border: 0; border-radius: 0; background: none; border-left: 3px solid var(--shade); padding: 4px 12px; font-size: 14.5px }
+:root[data-look="limewash"] .answer.yes, :root[data-look="limewash"] .answer.likely { border-color: var(--amber); color: var(--fg) }
+:root[data-look="limewash"] .answer.no, :root[data-look="limewash"] .answer.unlikely { border-color: var(--red) }
+:root[data-look="limewash"] .slider input, :root[data-look="limewash"] .filter input { accent-color: var(--red-deep) }
+:root[data-look="limewash"] .days button { border: 0; background: rgba(58,38,32,.08); font-weight: 500 }
+:root[data-look="limewash"] .days button[aria-pressed="true"] { background: var(--marigold); color: var(--umber) }
+:root[data-look="limewash"] .window { border-top-style: solid }
+
+/* people, sources, review */
+:root[data-look="limewash"] .person .head .name, :root[data-look="limewash"] .src .head .name { font: 400 27px/1.15 var(--display) }
+:root[data-look="limewash"] .person .star { color: rgba(58,38,32,.22) }
+:root[data-look="limewash"] .person .star[aria-pressed="true"] { color: var(--red) }
+:root[data-look="limewash"] .custom { color: var(--dusk); font-size: 12px }
+:root[data-look="limewash"] .decision .summary { font: 400 21px/1.25 var(--display) }
+:root[data-look="limewash"] .rate button { border: 0; border-radius: 2px; background: rgba(255,246,230,.42); box-shadow: 0 2px 0 rgba(58,38,32,.3) }
+:root[data-look="limewash"] .rate button[aria-pressed="true"] { background: var(--marigold); box-shadow: 0 2px 0 var(--amber) }
+:root[data-look="limewash"] .empty { font: italic 400 21px/1.3 var(--display) }
+
+/* the bar at the bottom is the floor: fired clay, and where you are is the light that falls across it from a doorway */
+:root[data-look="limewash"] .tabbar { background: linear-gradient(#6e4a3c, #7d5343); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; box-shadow: 0 -1px 0 #4a2f26, 0 -10px 14px -8px rgba(58,38,32,.5) }
+:root[data-look="limewash"] .tabbar button { color: #f3dcc4; font: 500 12px var(--body); letter-spacing: 0; isolation: isolate }
+:root[data-look="limewash"] .tabbar button[aria-selected="true"] { color: var(--umber) }
+:root[data-look="limewash"] .tabbar button[aria-selected="true"]::before { top: 0; bottom: 0; left: -4px; right: -4px; width: auto; height: auto; border-radius: 0; z-index: -1; background: linear-gradient(#ffcf80, #eda45c); clip-path: polygon(26% 0, 74% 0, 100% 100%, 0 100%) }
+:root[data-look="limewash"] .tabbar .badge { background: var(--stone); color: var(--umber); border-radius: 2px; font-family: var(--body) }
+@media (min-width: 760px) { :root[data-look="limewash"] .tabbar { border: 0; border-radius: 0; box-shadow: 0 2px 0 #4a2f26 } }
+
+/* sheets, toasts and the rest: planes of plaster in front of the wall, with one real shadow */
+:root[data-look="limewash"] .scrim { background: rgba(46,28,22,.6); backdrop-filter: none; -webkit-backdrop-filter: none }
+:root[data-look="limewash"] .sheet { background: var(--mottle), #e9dcc7; border: 0; border-radius: 0; padding-top: 14px; box-shadow: 0 -2px 0 var(--stone), 0 -22px 44px rgba(30,16,10,.5) }
+:root[data-look="limewash"] .sheet .grip { background: rgba(58,38,32,.28); border-radius: 0; height: 3px }
+:root[data-look="limewash"] .sheet h3 { font: 400 32px/1.1 var(--display); margin-bottom: 6px }
+:root[data-look="limewash"] :is(.sheet .lbl, .fb-lbl, .fb-head) { font: 500 13.5px var(--body); letter-spacing: 0; text-transform: none }
+:root[data-look="limewash"] .toast { background: var(--umber); color: var(--cream); border-radius: 2px; box-shadow: none }
+:root[data-look="limewash"] .banner { background: linear-gradient(97deg, #ffc874, #ffd38d 62%, rgba(255,211,141,.35)); border: 0; border-radius: 0; color: var(--umber); clip-path: polygon(0 6%, 100% 0, 100% 100%, 8px 96%); padding: 16px 14px 16px 20px }
+:root[data-look="limewash"] .banner .x { color: var(--umber) }
+:root[data-look="limewash"] .fb-mark { color: var(--muted); opacity: .8 }
+:root[data-look="limewash"] .fb-panel { background: #e9dcc7; border: 0; border-radius: 0; box-shadow: 0 2px 0 var(--stone), 0 22px 44px rgba(30,16,10,.5) }
+:root[data-look="limewash"] .fb-back { background: rgba(46,28,22,.6) }
+:root[data-look="limewash"] .fb-head button { color: var(--dusk) }
+:root[data-look="limewash"] .fb-list { border: 0; border-radius: 2px }
+:root[data-look="limewash"] :is(.fb-shot img, .fb-shot.ph, .fb-x) { border-radius: 2px }
+:root[data-look="limewash"] .onboard h1 { font: 400 clamp(40px, 11vw, 54px)/1 var(--display); letter-spacing: 0 }
+:root[data-look="limewash"] .onboard h1 em { font-style: italic; color: var(--red-deep) }
+:root[data-look="limewash"] .way { border: 0; border-radius: 2px; background: linear-gradient(#d3c5b2, #dfd1bc 54px); box-shadow: var(--recess); padding: 20px 18px 14px }
+:root[data-look="limewash"] .way b { font: 400 25px/1.15 var(--display) }
+:root[data-look="limewash"] .way[aria-expanded="true"] { background: linear-gradient(#ecc689, #f6d6a0 54px) }
+:root[data-look="limewash"] .nodeline { font: 13px var(--body) }
+:root[data-look="limewash"] .perm { background: none; box-shadow: none }
+:root[data-look="limewash"] .perm h1, :root[data-look="limewash"] .gate h1 { font: 400 36px/1.05 var(--display) }
+:root[data-look="limewash"] .perm .lamp .lantern { width: 132px; height: 165px }
+:root[data-look="limewash"] .screen-map .map { border-radius: 0 }
+:root[data-look="limewash"] .pin { background: var(--stone); border-radius: 2px; box-shadow: 0 2px 0 rgba(58,38,32,.5) }
+:root[data-look="limewash"] .qr-big { border-radius: 2px }
+:root[data-look="limewash"] .screen-map .leaflet-tile-pane { filter: sepia(.3) saturate(.85) }
+:root[data-look="limewash"] .screen-map .map::after { content: ""; position: absolute; inset: 0; z-index: 500; pointer-events: none; box-shadow: inset 0 14px 14px -10px rgba(58,38,32,.6) }

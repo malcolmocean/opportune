@@ -1,0 +1,180 @@
+/* Limewash, the landing page. The page is one long wall seen in elevation. The painted study is let into it at the top,
+   running off the right edge; then bare plaster with the niche you can light; a shaded stretch of street; the earth-red
+   wall, which stands forward and holds the nudges; and the clay floor in front of it, where the fork lies in the door's light. */
+:root[data-look="limewash"] {
+  --plaster: #e6d8c2; --umber: #3a2620; --marigold: #ffc874; --amber: #f29f3d; --shade: #b9aca6; --red: #c96a4c; --red-deep: #a94f3c; --dusk: #2f4a66; --clay: #8f5f49; --stone: #f3e8d6; --cream: #fff3e2; --amber-ink: #6a3608;
+  --bg: var(--plaster); --fg: var(--umber); --muted: #5a463c; --line: rgba(58,38,32,.18); --card: #dccdb8; --accent: var(--red-deep); --accent-ink: var(--cream); --on: var(--marigold);
+  --display: "Instrument Serif", "Iowan Old Style", Georgia, serif; --body: "Instrument Sans", "Helvetica Neue", system-ui, sans-serif; --wide: 1120px;
+  --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011 .017' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .23 0 0 0 0 .15 0 0 0 0 .12 .4 0 0 0 -.175'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .013' numOctaves='3' seed='31' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 .4 0 0 -.165'/%3E%3C/filter%3E%3Crect width='480' height='480' filter='url(%23a)'/%3E%3Crect width='480' height='480' filter='url(%23b)'/%3E%3C/svg%3E");
+}
+:root[data-look="limewash"] body { background: var(--mottle), linear-gradient(#c9bcb0, #e6d8c2 620px) no-repeat; background-color: var(--plaster); overflow-x: hidden }
+:root[data-look="limewash"] main { overflow-x: clip }
+:root[data-look="limewash"] .lp-top { padding-top: 22px; padding-bottom: 6px }
+:root[data-look="limewash"] .brand { font: 400 30px/1 var(--display); gap: 11px }
+:root[data-look="limewash"] .brand-fork svg { height: 38px }
+:root[data-look="limewash"] .lp-top nav a { font-size: 15px; font-weight: 500 }
+:root[data-look="limewash"] .lp-btn { border-radius: 2px; font: 600 16px var(--body); box-shadow: 0 2px 0 rgba(58,38,32,.55) }
+:root[data-look="limewash"] .lp-btn:active { transform: translateY(2px); box-shadow: none }
+:root[data-look="limewash"] .lp-btn.small { background: rgba(255,246,230,.5); color: var(--umber); box-shadow: 0 2px 0 rgba(58,38,32,.35); font-size: 14.5px }
+:root[data-look="limewash"] h1, :root[data-look="limewash"] h2, :root[data-look="limewash"] h3 { font-weight: 400 }
+:root[data-look="limewash"] h2 { font: 400 clamp(38px, 5vw, 62px)/1.02 var(--display); letter-spacing: -.01em; max-width: 17ch }
+:root[data-look="limewash"] h3 { font: 400 32px/1.08 var(--display) }
+:root[data-look="limewash"] .lp-hint { font: 500 13.5px var(--body); color: var(--muted) }
+:root[data-look="limewash"] :is(.lp-street, .lp-notices, .lp-quiet, .lp-foot) { position: relative }
+
+/* hero: the pitch on the plaster, the study beside it as large as it will go, and under them a bare stretch of wall with the niche */
+:root[data-look="limewash"] .lp-hero { max-width: none; padding: 20px 0 0; grid-template-columns: max(22px, calc(50vw - var(--wide) / 2 + 22px)) minmax(0, .72fr) minmax(0, 1.28fr); grid-template-areas: ". pitch art" "try try try"; gap: 0; align-items: end }
+:root[data-look="limewash"] .lp-pitch { padding: 0 48px 26px 0 }
+:root[data-look="limewash"] .lp-art { border-radius: 0; max-height: none; aspect-ratio: 3 / 2; box-shadow: inset 0 18px 18px -12px rgba(30,16,10,.62), inset 16px 0 16px -12px rgba(30,16,10,.5), inset 0 -1px 0 #4a2f26 }
+:root[data-look="limewash"] .lp-kicker { font: 500 14.5px var(--body); color: var(--amber-ink); margin-bottom: 20px }
+:root[data-look="limewash"] h1 { font: 400 clamp(50px, 5.5vw, 78px)/.96 var(--display); letter-spacing: -.012em }
+:root[data-look="limewash"] h1 em { display: block; font-style: italic }
+:root[data-look="limewash"] .lp-lede { font-size: 18px; line-height: 1.5; max-width: 33ch; margin-top: 24px }
+:root[data-look="limewash"] .lp-cta { gap: 22px; margin-top: 28px }
+:root[data-look="limewash"] .lp-link { font-weight: 500; text-decoration-color: var(--amber); text-decoration-thickness: 2px; text-underline-offset: 6px }
+:root[data-look="limewash"] .lp-try { display: grid; grid-template-columns: auto minmax(0, 420px); grid-template-rows: 1fr auto; grid-template-areas: "lamp state" "lamp hint"; column-gap: 72px; justify-content: center; text-align: left; padding: 86px 22px 40px }
+:root[data-look="limewash"] .lp-lamp { grid-area: lamp; position: relative; margin: 0 }
+:root[data-look="limewash"] .lp-lamp svg { width: min(216px, 34vw) }
+:root[data-look="limewash"] .lp-lamp:focus-visible { outline-color: var(--dusk); border-radius: 2px }
+/* the wash climbs the wall itself: marigold when the light is on, a shorter apricot one when it fades */
+:root[data-look="limewash"] .lp-lamp::before, :root[data-look="limewash"] .lp-lamp::after { content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .8s ease, transform .8s ease }
+:root[data-look="limewash"] .lp-lamp::before { width: min(980px, 200vw); height: 960px; transform: translate(-50%, -57%) scale(.8, .6); transform-origin: 50% 70%; background: radial-gradient(closest-side, rgba(255,200,116,.98), rgba(255,200,116,.62) 32%, rgba(255,200,116,.22) 66%, rgba(255,200,116,0)) }
+:root[data-look="limewash"] .lp-lamp::after { width: min(600px, 130vw); height: 500px; transform: translate(-50%, -52%); background: radial-gradient(closest-side, rgba(245,173,116,.92), rgba(245,173,116,.42) 48%, rgba(245,173,116,0)) }
+:root[data-look="limewash"] .lp-hero[data-state="open"][data-strength="strong"] .lp-lamp::before { opacity: 1; transform: translate(-50%, -57%) }
+:root[data-look="limewash"] .lp-hero[data-state="open"][data-strength="fading"] .lp-lamp::after { opacity: 1 }
+:root[data-look="limewash"] .lp-lamp .lantern .wash { opacity: 0 }
+:root[data-look="limewash"] .lp-state { grid-area: state; align-self: end; min-height: 0; margin: 0 }
+:root[data-look="limewash"] .lp-state b { font: 400 clamp(38px, 5vw, 64px)/1 var(--display) }
+:root[data-look="limewash"] .lp-state span { font-size: 17px; margin-top: 12px; color: var(--fg) }
+:root[data-look="limewash"] .lp-try .lp-hint { grid-area: hint; margin: 18px 0 26px; justify-self: start; border-bottom: 1px solid rgba(58,38,32,.4); padding-bottom: 1px }
+
+/* below the hero a statement stands in the left margin and the things it is about stand to its right */
+@media (min-width: 900px) {
+  :root[data-look="limewash"] :is(.lp-how, .lp-notices, .lp-trust) { display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 1fr); column-gap: 60px; align-items: start }
+  :root[data-look="limewash"] :is(.lp-how, .lp-notices, .lp-trust) h2 { font-size: 47px }
+  :root[data-look="limewash"] .lp-steps, :root[data-look="limewash"] .lp-trust ul { margin-top: 4px }
+  :root[data-look="limewash"] .lp-notices { grid-template-rows: auto 1fr auto }
+  :root[data-look="limewash"] .lp-notices h2 { grid-area: 1 / 1 }
+  :root[data-look="limewash"] .lp-sub { grid-area: 2 / 1 }
+  :root[data-look="limewash"] .lp-nudges { grid-area: 1 / 2 / 3 / 3; margin-top: 4px }
+  :root[data-look="limewash"] .lp-quiet { grid-column: 1 / -1; grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 60px }
+  :root[data-look="limewash"] .lp-quiet ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px }
+}
+
+/* three steps, numbered like houses */
+:root[data-look="limewash"] .lp-how { padding-top: 56px }
+:root[data-look="limewash"] .lp-steps { gap: 36px; margin-top: 44px }
+:root[data-look="limewash"] .step .pic { display: flex; align-items: flex-end; gap: 20px; height: 118px }
+:root[data-look="limewash"] .step .pic::before { content: counter(step); font: 400 128px/.74 var(--display); color: var(--red-deep) }
+:root[data-look="limewash"] .lp-steps .pic svg { height: 108px }
+:root[data-look="limewash"] .lp-steps h3 { font-size: 29px; margin: 24px 0 6px }
+:root[data-look="limewash"] .lp-steps p { font-size: 16px; line-height: 1.5; max-width: 30ch }
+
+/* the street: the shaded side of the wall, so that a light that is on shows. It falls on the name. */
+:root[data-look="limewash"] .lp-street { --muted: #45342c; --amber-ink: #5a2d05; --dusk: #243b53; margin-top: 60px; padding-top: 62px; padding-bottom: 70px }
+:root[data-look="limewash"] .lp-street::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1; background: var(--mottle), linear-gradient(#aea19b, #c0b3a9); box-shadow: inset 0 24px 22px -16px rgba(40,24,18,.62) }
+:root[data-look="limewash"] .lp-street h2 { max-width: none }
+:root[data-look="limewash"] .lp-houses { gap: 26px; margin-top: 46px }
+:root[data-look="limewash"] .house { gap: 0; align-content: start; position: relative }
+:root[data-look="limewash"] .house .pic svg { height: 112px; margin-bottom: 20px }
+:root[data-look="limewash"] .house > b { font: 400 40px/1.05 var(--display); justify-self: start }
+:root[data-look="limewash"] .house[data-state="open"] > b { margin: -4px 0 -4px -14px; padding: 4px 44px 5px 14px; background: linear-gradient(97deg, #ffc874, #ffd38d 50%, rgba(255,205,128,0)); clip-path: polygon(0 12%, 100% 0, 100% 100%, 10px 93%) }
+:root[data-look="limewash"] .house[data-strength="fading"] > b { padding-right: 16px; background: linear-gradient(97deg, #f6b48c, rgba(246,180,140,.6) 60%, rgba(246,180,140,0)) }
+:root[data-look="limewash"] .house[data-strength="last-call"] > b { padding-right: 16px; clip-path: none; background: linear-gradient(90deg, #f29f3d, rgba(242,159,61,0)) 0 100% / 100% 3px no-repeat }
+:root[data-look="limewash"] .house .st { font-size: 14.5px; font-weight: 500; margin-top: 10px; display: grid; gap: 8px }
+:root[data-look="limewash"] .house[data-state="open"] .st { color: var(--amber-ink) }
+:root[data-look="limewash"] .house[data-state="ask"] .st { color: var(--dusk) }
+:root[data-look="limewash"] .house .lw-num { color: var(--fg); display: flex; align-items: baseline; gap: 7px }
+:root[data-look="limewash"] .house .lw-num b { font: 400 44px/.9 var(--display) }
+:root[data-look="limewash"] .house .lw-num i { font: 400 13.5px var(--body); color: var(--muted) }
+:root[data-look="limewash"] .house q { font: italic 400 22px/1.2 var(--display); margin-top: 12px }
+
+/* the earth-red wall. It stands forward, so it throws a shadow up the wall behind; the nudges are recesses in it. */
+:root[data-look="limewash"] .lp-notices { --fg: var(--cream); --muted: var(--cream); color: var(--cream); padding-top: 72px; padding-bottom: 0 }
+:root[data-look="limewash"] .lp-notices::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1; background: linear-gradient(#b0553d, #a64d3a); box-shadow: 0 -16px 20px -6px rgba(40,24,18,.5) }
+:root[data-look="limewash"] .lp-sub { font-size: 17px; max-width: 44ch; margin-top: 18px }
+:root[data-look="limewash"] .lp-nudges { gap: 18px; margin-top: 40px }
+:root[data-look="limewash"] .nudge { background: rgba(60,18,8,.2); border: 0; border-radius: 0; box-shadow: inset 0 16px 14px -10px rgba(40,10,4,.85), inset 0 -1px 0 rgba(255,214,186,.4); padding: 30px 20px 20px; gap: 22px }
+:root[data-look="limewash"] .nudge p { font: 400 25px/1.16 var(--display) }
+:root[data-look="limewash"] .nudge footer { gap: 22px; font: 500 15px var(--body) }
+:root[data-look="limewash"] .nudge footer span { border: 0; border-radius: 0; padding: 4px 0 5px; background: none; white-space: nowrap }
+:root[data-look="limewash"] .nudge .yes { color: var(--cream); border-bottom: 2px solid var(--marigold) }
+/* the floor in front of the red wall, and the fork lying in the light from the door: nothing worth a nudge */
+:root[data-look="limewash"] .lp-quiet { --muted: #f3dcc4; color: var(--cream); margin-top: 64px; padding: 46px 0 50px; gap: 60px }
+:root[data-look="limewash"] .lp-quiet::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1; background: linear-gradient(#4a2f26 0 2px, #69463a 2px, #7a5141) }
+:root[data-look="limewash"] .lp-rest { position: relative; align-self: stretch; display: grid; place-items: center }
+:root[data-look="limewash"] .lp-rest::before { content: ""; position: absolute; top: -46px; bottom: -50px; left: -10px; right: -40px; background: linear-gradient(#ffcf80, #eda45c); clip-path: polygon(44% 0, 100% 0, 56% 100%, 0 100%) }
+:root[data-look="limewash"] .lp-rest svg { position: relative; height: 124px; margin: 0 0 0 40px }
+:root[data-look="limewash"] .lp-rest .ledge, :root[data-look="limewash"] .lp-rest .ring-arc { display: none }
+:root[data-look="limewash"] .lp-rest .wallshadow { transform: translate(10.2px, 1.2px) }
+:root[data-look="limewash"] .lp-rest .shadow { opacity: .42 }
+:root[data-look="limewash"] .lp-quiet h3 { font-size: 38px }
+:root[data-look="limewash"] .lp-quiet p { font-size: 17px; margin-top: 10px; max-width: 50ch }
+:root[data-look="limewash"] .lp-quiet ul { list-style: none; padding: 0; margin-top: 18px }
+:root[data-look="limewash"] .lp-quiet li { font: 400 22px/1.25 var(--display); padding: 11px 0 0; border-top: 1px solid rgba(255,243,226,.24); margin: 0 }
+:root[data-look="limewash"] .lp-quiet li i { font: 400 15px/1.4 var(--body); display: block; margin-top: 2px }
+
+/* who can see: three ledges */
+:root[data-look="limewash"] .lp-trust { padding-top: 76px }
+:root[data-look="limewash"] .lp-trust ul { gap: 34px; margin-top: 44px }
+:root[data-look="limewash"] .lp-trust li { border-top: 5px solid var(--stone); background: linear-gradient(rgba(58,38,32,.62) 0 3px, rgba(58,38,32,.2) 3px, rgba(58,38,32,0) 20px); padding-top: 30px; font-size: 16px; line-height: 1.5 }
+:root[data-look="limewash"] .lp-trust b { font: 400 29px/1.08 var(--display); margin-bottom: 8px }
+:root[data-look="limewash"] .lp-trust a { color: var(--dusk); text-underline-offset: 3px }
+
+/* the end of the wall: the fork on its ledge with the last statement beside it, and the floor */
+:root[data-look="limewash"] .lp-foot { display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 1fr); column-gap: 60px; grid-template-areas: "fork say" "fork cta" "hint small" "floor floor"; grid-template-rows: auto 1fr auto auto; align-items: start; text-align: left; padding-top: 84px; padding-bottom: 0 }
+:root[data-look="limewash"] .lp-strike { grid-area: fork; justify-self: center; align-self: end; padding: 0 30px }
+:root[data-look="limewash"] .lp-strike svg { height: 168px }
+:root[data-look="limewash"] .lp-strike:focus-visible { outline-color: var(--dusk); border-radius: 2px }
+:root[data-look="limewash"] .lp-foot .lp-hint { grid-area: hint; text-align: center; margin-top: 14px }
+:root[data-look="limewash"] .lp-foot h2 { grid-area: say; font-size: clamp(44px, 5.8vw, 74px); line-height: .98; max-width: 17ch; margin: 0 }
+:root[data-look="limewash"] .lp-foot .lp-cta { grid-area: cta; justify-content: flex-start; margin-top: 26px }
+:root[data-look="limewash"] .lp-small { grid-area: small; margin-top: 14px; padding-bottom: 38px }
+:root[data-look="limewash"] .lp-small a { text-underline-offset: 3px }
+:root[data-look="limewash"] .lp-foot::after { grid-area: floor; content: ""; display: block; width: 100vw; height: 56px; margin-left: calc(50% - 50vw); background: linear-gradient(#4a2f26 0 2px, #69463a 2px, #7a5141) }
+
+/* narrow: the study first, from edge to edge; then everything in one column, each thing beside its lamp */
+@media (max-width: 899px) {
+  :root[data-look="limewash"] .lp-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "art" "pitch" "try"; padding-top: 8px }
+  :root[data-look="limewash"] .lp-art { box-shadow: inset 0 14px 14px -10px rgba(30,16,10,.62), inset 0 -1px 0 #4a2f26 }
+  :root[data-look="limewash"] .lp-pitch { padding: 30px 22px 0 }
+  :root[data-look="limewash"] .lp-try { grid-template-columns: auto minmax(0, 1fr); column-gap: 30px; justify-content: start; padding: 50px 22px 16px }
+}
+@media (max-width: 800px) {
+  :root[data-look="limewash"] .lp-how { padding-top: 32px }
+  :root[data-look="limewash"] .lp-steps { gap: 20px; margin-top: 28px }
+  :root[data-look="limewash"] .step { display: grid; grid-template-columns: 148px minmax(0, 1fr); column-gap: 20px; align-items: end }
+  :root[data-look="limewash"] .step .pic { grid-row: 1 / span 2; height: 96px; gap: 14px; align-self: start }
+  :root[data-look="limewash"] .step .pic::before { font-size: 104px }
+  :root[data-look="limewash"] .lp-steps .pic svg { height: 88px }
+  :root[data-look="limewash"] .lp-steps h3 { margin: 0 0 4px; font-size: 27px }
+  :root[data-look="limewash"] .lp-steps p { align-self: start }
+  :root[data-look="limewash"] .lp-street { margin-top: 40px; padding-top: 44px; padding-bottom: 46px }
+  :root[data-look="limewash"] .lp-houses { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 30px }
+  :root[data-look="limewash"] .house { grid-template-columns: 76px minmax(0, 1fr); column-gap: 22px }
+  :root[data-look="limewash"] .house .pic { grid-row: 1 / span 4 }
+  :root[data-look="limewash"] .house .pic svg { height: 92px; margin: 0 }
+  :root[data-look="limewash"] .house > :not(.pic) { grid-column: 2 }
+  :root[data-look="limewash"] .house > b { font-size: 36px }
+  :root[data-look="limewash"] .house .st { margin-top: 8px }
+  :root[data-look="limewash"] .house .lw-num { position: absolute; right: 0; top: 0; flex-direction: column; align-items: flex-end; gap: 4px }
+  :root[data-look="limewash"] .house q { margin-top: 6px }
+  :root[data-look="limewash"] .lp-notices { padding-top: 44px }
+  :root[data-look="limewash"] .lp-nudges { gap: 12px; margin-top: 26px }
+  :root[data-look="limewash"] .nudge { padding: 24px 20px 16px; gap: 14px }
+  :root[data-look="limewash"] .lp-quiet { margin-top: 36px; padding: 30px 0 32px; gap: 30px; grid-template-columns: 150px minmax(0, 1fr) }
+  :root[data-look="limewash"] .lp-rest::before { left: -22px; right: -30px; top: -30px; bottom: -32px }
+  :root[data-look="limewash"] .lp-rest svg { margin-left: 10px; height: 96px }
+  :root[data-look="limewash"] .lp-quiet h3 { font-size: 32px }
+  :root[data-look="limewash"] .lp-trust { padding-top: 44px }
+  :root[data-look="limewash"] .lp-trust ul { gap: 14px; margin-top: 26px }
+  :root[data-look="limewash"] .lp-trust li { padding-top: 20px }
+  :root[data-look="limewash"] .lp-trust b { font-size: 27px; margin-bottom: 4px }
+  :root[data-look="limewash"] .lp-foot { grid-template-columns: 118px minmax(0, 1fr); column-gap: 22px; padding-top: 44px }
+  :root[data-look="limewash"] .lp-strike { padding: 0 }
+  :root[data-look="limewash"] .lp-strike svg { height: 132px }
+  :root[data-look="limewash"] .lp-foot h2 { font-size: 42px }
+  :root[data-look="limewash"] .lp-small { padding-bottom: 28px }
+  :root[data-look="limewash"] .lp-foot::after { height: 44px }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-look="limewash"] .lp-lamp::before, :root[data-look="limewash"] .lp-lamp::after { transition: none } }

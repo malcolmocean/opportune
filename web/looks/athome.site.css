@@ -1,0 +1,68 @@
+/* At Home, the landing page. The page is the front door; the pitch is the card in its frame. */
+:root[data-look="athome"] { --door: #274a44; --door-2: #21433d; --cream: #f6f0e2; --ink: #2b2a32; --ochre: #d99a31; --vermilion: #c44930; --enamel: #1b3b6b; --brass: #c9a24a;
+  --bg: var(--door); --fg: #f1e9d6; --muted: #b9c4b3; --line: rgba(241,233,214,.24); --card: var(--cream); --accent: var(--cream); --accent-ink: var(--ink); --on: var(--ochre);
+  --display: "Newsreader", Georgia, serif; --body: "Newsreader", Georgia, serif; --caps: "Josefin Sans", "Avenir Next", sans-serif; --hand: "Cormorant Garamond", Georgia, serif; --drop: 5px 7px 0 rgba(8,24,21,.38) }
+:root[data-look="athome"] body { background: repeating-linear-gradient(90deg, rgba(0,0,0,.17) 0 2px, rgba(255,255,255,.035) 2px 4px, transparent 4px 172px), linear-gradient(var(--door), var(--door-2)); background-attachment: fixed }
+:root[data-look="athome"] .brand { font: italic 500 27px var(--hand) }
+:root[data-look="athome"] .lp-top nav a { font: 600 11.5px var(--caps); letter-spacing: .18em; text-transform: uppercase }
+:root[data-look="athome"] .lp-btn { border-radius: 0; font: 600 13px var(--caps); letter-spacing: .18em; text-transform: uppercase; padding-top: 15px; box-shadow: var(--drop) }
+:root[data-look="athome"] .lp-btn.small { box-shadow: 3px 4px 0 rgba(8,24,21,.38); padding-top: 9px }
+:root[data-look="athome"] h2 { font: 600 clamp(19px, 2.4vw, 25px)/1.3 var(--caps); letter-spacing: .2em; text-transform: uppercase; display: flex; align-items: center; gap: 18px }
+:root[data-look="athome"] h2::after { content: ""; flex: 1; height: 1px; background: var(--line) }
+:root[data-look="athome"] h3 { font: 600 14px/1.3 var(--caps); letter-spacing: .2em; text-transform: uppercase }
+:root[data-look="athome"] .lp-hint { font: 600 10.5px var(--caps); letter-spacing: .22em; text-transform: uppercase }
+/* anything cream: ink on it */
+:root[data-look="athome"] :is(.lp-pitch, .lp-try, .step, .house, .nudge) { --fg: var(--ink); --muted: #5f5b54; --line: rgba(43,42,50,.22); --accent: var(--ink); --accent-ink: var(--cream); background: var(--cream); color: var(--ink); box-shadow: var(--drop); border: 0; border-radius: 0 }
+
+/* hero: the card, the slip with the lamp on it, and the door furniture */
+:root[data-look="athome"] .lp-art { display: none }
+:root[data-look="athome"] .lp-hero { position: relative; grid-template-areas: "pitch try"; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 34px; padding-top: 96px; padding-bottom: 60px; align-items: center }
+:root[data-look="athome"] .lp-pitch { position: relative; padding: 46px 44px 42px; transform: rotate(-1deg); text-align: center }
+:root[data-look="athome"] .lp-pitch::after { content: ""; position: absolute; inset: 10px; border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 4px; pointer-events: none }
+:root[data-look="athome"] .lp-kicker { font: 600 11px var(--caps); letter-spacing: .24em; text-transform: uppercase; color: var(--vermilion) }
+:root[data-look="athome"] h1 { font: 600 clamp(30px, 4.6vw, 54px)/1.12 var(--caps); letter-spacing: .16em; text-transform: uppercase; margin-left: .16em }
+:root[data-look="athome"] h1 em { display: block; font: italic 500 clamp(30px, 4.4vw, 52px)/1.1 var(--hand); letter-spacing: 0; text-transform: none; margin: 14px 0 0 -.16em; padding-top: 14px; background: linear-gradient(var(--ink), var(--ink)) top center / 190px 1px no-repeat }
+:root[data-look="athome"] .lp-lede { margin: 18px auto 0; font-size: 19px }
+:root[data-look="athome"] .lp-pitch .lp-cta { justify-content: center } :root[data-look="athome"] .lp-pitch .lp-btn { box-shadow: none }
+:root[data-look="athome"] .lp-link { font: italic 500 20px var(--hand) }
+:root[data-look="athome"] .lp-try { position: relative; padding: 26px 22px 20px; transform: rotate(1.6deg); overflow: hidden }
+:root[data-look="athome"] .lp-try::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 16px; background: var(--ochre); opacity: 0; transition: opacity .35s }
+:root[data-look="athome"] .lp-hero[data-state="open"] .lp-try::before { opacity: 1 }
+:root[data-look="athome"] .lp-try::after { content: ""; position: absolute; top: 0; right: 0; border: 20px solid; border-color: var(--door) var(--door) var(--vermilion) var(--vermilion); opacity: 0; transition: opacity .35s }
+:root[data-look="athome"] .lp-hero[data-strength="last-call"] .lp-try::after { opacity: 1 }
+:root[data-look="athome"] .lp-lamp svg { width: min(170px, 44vw) }
+:root[data-look="athome"] .lp-state b { font: 600 19px/1.2 var(--caps); letter-spacing: .2em; text-transform: uppercase } :root[data-look="athome"] .lp-state span { font: italic 500 19px/1.3 var(--hand); color: var(--ink) }
+:root[data-look="athome"] .ah-plate { position: absolute; left: 22px; top: 6px; width: 132px; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at 40% 25%, #2a5596, var(--enamel) 70%); border: 7px solid #f4efe2; box-shadow: var(--drop); display: grid; place-items: center; transform: rotate(-3deg); z-index: 2 }
+:root[data-look="athome"] .ah-plate span { font: 600 46px/1 var(--caps); color: #f7f3e8; padding-top: 8px }
+:root[data-look="athome"] .ah-bell { position: absolute; right: 40px; top: 4px; text-align: center } 
+:root[data-look="athome"] .ah-bell i { display: block; width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(circle, #f4efe2 0 17px, #9a7630 18px 19px, #e6c877 20px 30px, #9a7630 31px 32px, #d9b55e 33px); box-shadow: var(--drop) }
+:root[data-look="athome"] .ah-bell small { display: block; margin-top: 12px; font: 600 10px var(--caps); letter-spacing: .3em; text-transform: uppercase; color: #d9c48a }
+@media (max-width: 800px) { :root[data-look="athome"] .lp-hero { grid-template-areas: "pitch" "try"; grid-template-columns: 1fr } :root[data-look="athome"] .lp-pitch { padding: 40px 26px 34px } :root[data-look="athome"] .ah-bell { right: 22px; top: 0 } :root[data-look="athome"] .ah-bell i { width: 54px; height: 54px; background: radial-gradient(circle, #f4efe2 0 12px, #9a7630 13px 14px, #e6c877 15px 21px, #9a7630 22px 23px, #d9b55e 24px) } :root[data-look="athome"] .ah-bell small { display: none } :root[data-look="athome"] .ah-plate { left: 16px; top: 0; width: 92px; height: 64px; border-width: 5px } :root[data-look="athome"] .ah-plate span { font-size: 32px; padding-top: 5px } :root[data-look="athome"] .lp-hero { padding-top: 78px } :root[data-look="athome"] .lp-try { max-width: 330px; margin: 0 auto; width: 100% } }
+
+/* steps: three cards, numbered in italic */
+:root[data-look="athome"] .step { padding: 22px 22px 24px; position: relative }
+:root[data-look="athome"] .step:nth-child(1) { transform: rotate(-.7deg) } :root[data-look="athome"] .step:nth-child(3) { transform: rotate(.8deg) }
+:root[data-look="athome"] .step::before { content: counter(step) "."; position: absolute; right: 20px; top: 12px; font: italic 500 44px/1 var(--hand); color: var(--vermilion) }
+:root[data-look="athome"] .step p { font-size: 18px }
+
+/* the street: one slip for each friend; a light that is on puts ochre down the edge */
+:root[data-look="athome"] .house { position: relative; padding: 16px 14px 16px 30px; overflow: hidden }
+:root[data-look="athome"] .house::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: #e9dfc8 }
+:root[data-look="athome"] .house[data-state="open"]::before { background: var(--ochre) }
+:root[data-look="athome"] .house[data-strength="fading"]::before { background: repeating-linear-gradient(0deg, var(--ochre) 0 10px, #e9dfc8 10px 16px) }
+:root[data-look="athome"] .house[data-strength="last-call"]::before { background: linear-gradient(#e9dfc8 42%, var(--ochre) 42% 58%, #e9dfc8 58%) }
+:root[data-look="athome"] .house b { font: 600 23px var(--display) } :root[data-look="athome"] .house .st { font: 600 10.5px/1.5 var(--caps); letter-spacing: .14em; text-transform: uppercase } :root[data-look="athome"] .house q { font: italic 500 19px/1.25 var(--hand); margin-top: 4px }
+:root[data-look="athome"] .house:nth-child(odd) { transform: rotate(-.6deg) } :root[data-look="athome"] .house:nth-child(even) { transform: rotate(.7deg) }
+
+/* nudges: cards; the third shows a turned corner (answered "not now") */
+:root[data-look="athome"] .nudge { position: relative; padding: 22px 22px 20px } :root[data-look="athome"] .nudge p { font: 500 21px/1.3 var(--display) }
+:root[data-look="athome"] .nudge footer span { border-radius: 0; font: 600 11px var(--caps); letter-spacing: .16em; text-transform: uppercase; padding: 10px 13px 7px; border-color: var(--ink) }
+:root[data-look="athome"] .nudge:nth-child(3)::before { content: ""; position: absolute; top: 0; right: 0; border: 18px solid; border-color: var(--door) var(--door) var(--vermilion) var(--vermilion) }
+:root[data-look="athome"] .nudge:nth-child(2) { transform: rotate(.6deg) }
+:root[data-look="athome"] .lp-rest { color: var(--fg) }
+:root[data-look="athome"] .lp-sub, :root[data-look="athome"] .lp-quiet p { font: italic 500 21px/1.35 var(--hand) }
+:root[data-look="athome"] .lp-quiet h3 { font: italic 500 30px/1.15 var(--hand); letter-spacing: 0; text-transform: none } :root[data-look="athome"] .lp-quiet li { font-size: 18px }
+:root[data-look="athome"] .lp-trust b { font: 600 13px var(--caps); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 8px; padding-top: 14px; border-top: 3px double var(--brass) } :root[data-look="athome"] .lp-trust li { font-size: 18px } :root[data-look="athome"] .lp-trust a { color: #f3c96a }
+:root[data-look="athome"] .lp-foot h2 { display: block; font: italic 500 clamp(30px, 4vw, 44px)/1.15 var(--hand); letter-spacing: 0; text-transform: none } :root[data-look="athome"] .lp-foot h2::after { display: none }
+:root[data-look="athome"] .lp-strike { background: var(--cream); color: var(--vermilion); border-radius: 50%; width: 190px; height: 190px; padding: 0; box-shadow: var(--drop) } :root[data-look="athome"] .lp-strike svg { height: 112px }
+:root[data-look="athome"] .lp-foot .lp-hint { margin-top: 16px }

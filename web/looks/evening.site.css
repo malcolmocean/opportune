@@ -1,0 +1,124 @@
+/* Evening print, the landing page. The page is one tall print: the sky at the head, wiped from indigo down to the last
+   peach of the day, and the street at the foot. The study is a sheet laid on that sky, with the pitch in its margin;
+   the lantern you can try hangs from the sheet's lower edge. Ground text is light only where the ground is dark. */
+:root[data-look="evening"] {
+  --washi: #eadfc6; --washi-2: #dfd2b5; --sheet: #e7dcc3; --indigo: #1d2d52; --key: #141c33; --blue: #3d5f86; --lit: #f4a94a; --lit-2: #ffd98a; --seal: #c23a26; --seal-ink: #a5301f; --last-sky: #f1c59a;
+  --grain-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='360'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .38' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.7 0 0 0 -.74'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.12'/%3E%3C/svg%3E");
+  --grain-d: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='360'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .38' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 1.7 0 0 0 -.74'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.075'/%3E%3C/svg%3E");
+  --ground: linear-gradient(#131c40 0%, #1d2d52 24%, #2c4670 66%, #3d5f86 100%); --grain: var(--grain-l); --foot: linear-gradient(rgba(201,164,143,0) 0, #c9a48f 190px, #f1c59a 370px); --foot-fg: var(--indigo); --foot-muted: #3d4d73;
+  --bg: var(--indigo); --fg: #f6eedb; --muted: #dbe2ee; --line: rgba(246,238,219,.28); --card: var(--washi); --accent: var(--washi); --accent-ink: var(--indigo); --on: var(--lit); --link: var(--lit-2);
+  --display: "Shippori Mincho", "Hiragino Mincho ProN", "Iowan Old Style", Georgia, serif; --body: "DM Sans", "Helvetica Neue", system-ui, sans-serif; --wide: 1120px; --drop: 5px 6px 0 rgba(9,14,34,.4);
+  --ev-near: #141c33; --ev-far: #2b406a; --ev-cord: #0d1430; --lamp-edge: #7d93bd }
+:root[data-look="evening"][data-hour="night"] { --ground: linear-gradient(#0c1229 0%, #131c40 30%, #1d2d52 70%, #25396a 100%); --foot: linear-gradient(rgba(44,70,112,0) 0, #2c4670 300px, #3d5f86 100%); --foot-fg: #f6eedb; --foot-muted: #dbe2ee; --ev-near: #0c1229; --ev-far: #1d2d52; --ev-win: #1d2d52; --ev-cord: #080d22 }
+:root[data-look="evening"][data-hour="day"] { --ground: linear-gradient(rgba(61,95,134,.5) 0, rgba(61,95,134,.12) 420px, rgba(61,95,134,0) 760px), linear-gradient(var(--washi), var(--washi)); --grain: var(--grain-d); --foot: linear-gradient(rgba(241,197,154,0) 0, rgba(241,197,154,.75) 100%);
+  --bg: var(--washi); --fg: var(--indigo); --muted: #3d4d73; --line: rgba(29,45,82,.3); --card: #f6f0de; --accent: var(--indigo); --accent-ink: #f6eedb; --link: #27467a; --drop: 5px 6px 0 rgba(29,45,82,.17);
+  --ev-near: #3d5f86; --ev-far: #a9b4b6; --ev-win: #dfd2b5; --ev-lit: #f6f0de; --ev-glow: 0; --ev-cord: #1d2d52; --lamp-edge: #141c33 }
+:root[data-look="evening"] { background: var(--ev-near) }
+:root[data-look="evening"] body { background: var(--grain), var(--ground); overflow-x: clip }
+:root[data-look="evening"] .lp-top { max-width: 1236px; padding-top: 18px }
+:root[data-look="evening"] .brand { font: 700 23px var(--display); letter-spacing: .05em; gap: 11px }
+:root[data-look="evening"] .lp-top nav a { font: 500 15px var(--body) }
+:root[data-look="evening"] .lp-btn { border-radius: 2px; font: 600 16px var(--body); border: 1px solid var(--key) }
+:root[data-look="evening"] .lp-btn.small { font-size: 14px }
+:root[data-look="evening"] h2 { font: 700 clamp(26px, 3.3vw, 40px)/1.25 var(--display); letter-spacing: .01em }
+:root[data-look="evening"] h3 { font: 700 22px/1.3 var(--display) }
+/* anything paper: indigo ink on it */
+:root[data-look="evening"] :is(.lp-pitch, .step, .house, .nudge, .lp-quiet) { --fg: var(--indigo); --muted: #44557a; --line: rgba(29,45,82,.24); --accent: var(--indigo); --accent-ink: #f6eedb; color: var(--fg) }
+
+/* hero: the sheet (the study and, in its wide margin, the title); under it the lantern, hanging from the sheet's edge */
+:root[data-look="evening"] .lp-hero { max-width: 1236px; grid-template-columns: minmax(0, 1.66fr) minmax(0, 1fr); grid-template-areas: "art pitch" "try try"; gap: 0; align-items: center; padding-top: 22px; padding-bottom: 6px }
+:root[data-look="evening"] .lp-hero::before { content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; background: var(--grain-d), var(--sheet); border: 1px solid var(--key); box-shadow: var(--drop) }
+:root[data-look="evening"] .lp-hero::after { content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; pointer-events: none; background: radial-gradient(360px 250px at calc(100% - 150px) 100%, rgba(255,217,138,.6), rgba(244,169,74,0)); opacity: 0; transition: opacity .5s }
+:root[data-look="evening"] .lp-hero[data-state="open"]::after { opacity: 1 }
+:root[data-look="evening"] .lp-hero[data-strength="fading"]::after { opacity: .5 }
+:root[data-look="evening"] .lp-hero[data-strength="last-call"]::after { opacity: .14 }
+:root[data-look="evening"] .lp-art { border-radius: 0; max-height: none; margin: 1px; width: auto; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent calc(100% - 2px)); mask-image: linear-gradient(to right, #000 calc(100% - 46px), transparent calc(100% - 2px)) }
+:root[data-look="evening"] .lp-pitch { position: relative; z-index: 1; padding: 40px 44px 36px 14px }
+:root[data-look="evening"] .lp-kicker { font: 600 13.5px var(--body); letter-spacing: .02em; color: var(--seal-ink); margin-bottom: 16px }
+:root[data-look="evening"] h1 { font: 800 clamp(31px, 3.1vw, 40px)/1.22 var(--display); letter-spacing: .005em }
+:root[data-look="evening"] h1 em { display: block }
+:root[data-look="evening"] .lp-lede { font-size: 17.5px; line-height: 1.55; margin-top: 18px }
+:root[data-look="evening"] .lp-link { font: 600 16px var(--body) }
+:root[data-look="evening"] .lp-try { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto; column-gap: 34px; justify-items: end; text-align: right; padding-right: 64px; margin-top: -1px }
+:root[data-look="evening"] .lp-lamp { grid-column: 2; grid-row: 1 / span 3; position: relative; margin: 0 }
+:root[data-look="evening"] .lp-lamp svg { width: min(176px, 42vw); --ev-edge: var(--lamp-edge); --ev-cap: var(--ev-cord) }
+:root[data-look="evening"] .lp-lamp::before { content: ""; position: absolute; left: 50%; top: 50%; width: 620px; height: 620px; transform: translate(-50%, -50%); z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(255,217,138,.3), rgba(244,169,74,.1) 50%, transparent); opacity: 0; transition: opacity .5s }
+:root[data-look="evening"] .lp-hero[data-state="open"] .lp-lamp::before { opacity: 1 }
+:root[data-look="evening"] .lp-hero[data-strength="fading"] .lp-lamp::before { opacity: .5 }
+:root[data-look="evening"] .lp-hero[data-strength="last-call"] .lp-lamp::before { opacity: .15 }
+:root[data-look="evening"] .lp-state { grid-column: 1; grid-row: 2; margin: 0; min-height: 0 }
+:root[data-look="evening"] .lp-state b { font: 700 28px/1.2 var(--display) }
+:root[data-look="evening"] .lp-state span { font-size: 16px; color: var(--muted) }
+:root[data-look="evening"] .lp-try .lp-hint { grid-column: 1; grid-row: 3; margin: 10px 0 38px; font: 500 13.5px var(--body); color: var(--muted) }
+@media (max-width: 800px) {
+  :root[data-look="evening"] .lp-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "art" "pitch" "try"; padding-top: 10px }
+  :root[data-look="evening"] .lp-hero::before, :root[data-look="evening"] .lp-hero::after { grid-area: 1 / 1 / 3 / -1 }
+  :root[data-look="evening"] .lp-hero::after { background: radial-gradient(300px 200px at 50% 100%, rgba(255,217,138,.6), rgba(244,169,74,0)) }
+  :root[data-look="evening"] .lp-art { -webkit-mask-image: none; mask-image: none }
+  :root[data-look="evening"] .lp-pitch { padding: 14px 24px 34px }
+  :root[data-look="evening"] .lp-try { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; justify-items: center; text-align: center; padding-right: 0 }
+  :root[data-look="evening"] .lp-lamp, :root[data-look="evening"] .lp-state, :root[data-look="evening"] .lp-try .lp-hint { grid-column: 1; grid-row: auto }
+  :root[data-look="evening"] .lp-state { margin-top: 10px }
+  :root[data-look="evening"] .lp-try .lp-hint { margin-bottom: 0 }
+}
+
+/* how it works: a triptych. Three sheets side by side; in each the lantern hangs in its own piece of evening, and the evening gets later. */
+:root[data-look="evening"] .lp-steps { gap: 4px; margin-top: 30px; filter: drop-shadow(5px 6px 0 rgba(9,14,34,.4)) }
+:root[data-look="evening"][data-hour="day"] .lp-steps { filter: drop-shadow(5px 6px 0 rgba(29,45,82,.17)) }
+:root[data-look="evening"] .step { position: relative; background: var(--grain-d), var(--card); border: 1px solid var(--key); padding: 0 0 24px }
+:root[data-look="evening"] .step .pic { height: 196px; display: grid; justify-items: center; align-items: start; overflow: hidden; border-bottom: 1px solid var(--key); background: var(--grain-l), linear-gradient(#1d2d52 0%, #3d5f86 52%, #c9a48f 86%, #f1c59a 100%) }
+:root[data-look="evening"] .step:nth-child(2) .pic { background: var(--grain-l), linear-gradient(#17234a 0%, #1d2d52 38%, #3d5f86 100%) }
+:root[data-look="evening"] .step:nth-child(3) .pic { background: var(--grain-l), linear-gradient(#0e1531 0%, #17234a 55%, #1d2d52 100%) }
+:root[data-look="evening"] .lp-steps .step .pic svg { height: 158px; --ev-edge: #7d93bd; --ev-cap: #0b1128 }
+:root[data-look="evening"] .step::before { content: counter(step); position: absolute; top: 177px; right: 18px; display: grid; place-items: center; width: 38px; height: 38px; background: var(--seal); color: #f8f1df; font: 700 17px/1 var(--display); border-radius: 3px 2px 4px 2px / 2px 4px 2px 3px; transform: rotate(4deg) }
+:root[data-look="evening"] .lp-steps h3 { margin: 22px 24px 8px }
+:root[data-look="evening"] .lp-steps p { margin: 0 24px; font-size: 16.5px }
+
+/* the street: one beam across the page, and a lantern hanging from it for each friend, over a slip with their name */
+:root[data-look="evening"] .lp-houses { gap: 0 14px; margin-top: 34px }
+:root[data-look="evening"] .house { position: relative; margin-top: 150px; padding: 13px 14px 15px; background: var(--grain-d), var(--card); border: 1px solid var(--key); box-shadow: 3px 4px 0 rgba(9,14,34,.4); align-content: start; min-height: 104px }
+:root[data-look="evening"] .house::before { content: ""; position: absolute; left: -8px; right: -8px; top: -151px; height: 3px; background: var(--ev-cord) }
+:root[data-look="evening"] .house .pic { position: absolute; left: 0; right: 0; bottom: 100%; height: 148px; display: grid; justify-items: center; align-items: start; pointer-events: none }
+:root[data-look="evening"] .house .pic svg { height: 140px; margin: 0; --ev-edge: var(--lamp-edge); --ev-cap: var(--ev-cord) }
+:root[data-look="evening"] .house[data-state="open"] { background: radial-gradient(190px 84px at 50% 0, rgba(255,217,138,.9), rgba(244,169,74,.16) 60%, rgba(244,169,74,0)), var(--grain-d), var(--card) }
+:root[data-look="evening"] .house[data-strength="fading"] { background: radial-gradient(150px 62px at 50% 0, rgba(255,217,138,.75), rgba(244,169,74,0)), var(--grain-d), var(--card) }
+:root[data-look="evening"] .house[data-strength="last-call"] { background: radial-gradient(90px 30px at 50% 0, rgba(238,106,44,.4), rgba(238,106,44,0)), var(--grain-d), var(--card) }
+:root[data-look="evening"] .house b { font: 700 21px/1.25 var(--display) }
+:root[data-look="evening"] .house .st { font: 500 14px/1.4 var(--body) }
+:root[data-look="evening"] .house q { font: 500 15.5px/1.4 var(--display); font-style: normal; margin-top: 5px }
+:root[data-look="evening"] .house .ev-stamp { position: absolute; top: -15px; right: -9px }
+@media (max-width: 800px) { :root[data-look="evening"] .house:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 7px) } }
+
+/* nudges: paper cards, with the walk stamped on the one that has a walk in it */
+:root[data-look="evening"] .lp-sub { font-size: 17.5px; color: var(--muted) }
+:root[data-look="evening"] .nudge { position: relative; background: var(--grain-d), var(--card); border: 1px solid var(--key); border-radius: 2px; box-shadow: var(--drop); padding: 20px 20px 18px }
+:root[data-look="evening"] .nudge p { font: 600 18.5px/1.5 var(--display) }
+:root[data-look="evening"] .nudge:has(.ev-stamp) p { padding-right: 44px }
+:root[data-look="evening"] .nudge .ev-stamp { position: absolute; top: 14px; right: 14px }
+:root[data-look="evening"] .nudge footer span { border-radius: 2px; border-color: var(--indigo); font: 600 14px var(--body) }
+:root[data-look="evening"] .lp-quiet { background: var(--grain-d), var(--washi-2); border: 1px solid var(--key); box-shadow: var(--drop); padding: 28px 34px 28px 30px; gap: 34px }
+:root[data-look="evening"] .lp-rest svg { height: 92px; transform: none; margin: 0 }
+:root[data-look="evening"] .lp-rest .ev-fork { transform: translate(-.6px, 13.4px) rotate(90deg) }
+:root[data-look="evening"] .lp-quiet h3 { font: 700 27px/1.25 var(--display) }
+:root[data-look="evening"] .lp-quiet p { font-size: 17px }
+:root[data-look="evening"] .lp-quiet li { font-size: 16.5px }
+
+/* trust: plain text on the sky, where the sky is still dark */
+:root[data-look="evening"] .lp-trust ul { gap: 0 }
+:root[data-look="evening"] .lp-trust li { color: var(--muted); padding: 4px 26px 6px; border-left: 1px solid var(--line); font-size: 16.5px }
+:root[data-look="evening"] .lp-trust li:first-child { padding-left: 0; border-left: 0 }
+:root[data-look="evening"] .lp-trust b { font: 700 21px/1.3 var(--display); margin-bottom: 8px }
+:root[data-look="evening"] .lp-trust a { color: var(--link) }
+@media (max-width: 800px) { :root[data-look="evening"] .lp-trust li { padding: 16px 0 14px; border-left: 0; border-top: 1px solid var(--line) } :root[data-look="evening"] .lp-trust li:first-child { border-top: 0; padding-top: 0 } }
+
+/* the foot: the last of the sky, the seal on a square of paper, and the street */
+:root[data-look="evening"] .lp-foot { position: relative; max-width: none; margin-top: 56px; padding: 44px 22px 206px; background: var(--grain), var(--foot); color: var(--foot-fg); overflow: hidden }
+:root[data-look="evening"] .lp-strike { width: 144px; height: 144px; padding: 0; background: var(--grain-d), var(--washi); border: 1px solid var(--key); box-shadow: var(--drop) }
+:root[data-look="evening"] .lp-strike svg { height: 96px }
+:root[data-look="evening"] .lp-foot .lp-hint { margin-top: 26px; font: 600 13.5px var(--body); color: var(--foot-fg) }
+:root[data-look="evening"] .lp-foot h2 { margin-top: 10px; color: var(--foot-fg) }
+:root[data-look="evening"] .lp-foot .lp-btn { background: var(--indigo); color: #f6eedb }
+:root[data-look="evening"][data-hour="night"] .lp-foot .lp-btn { background: var(--washi); color: var(--indigo) }
+:root[data-look="evening"] .lp-foot .ev-street { position: absolute; left: 0; right: 0; bottom: 44px; height: 132px; pointer-events: none }
+:root[data-look="evening"] .lp-foot .lp-small { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; height: 45px; display: grid; place-content: center; grid-auto-flow: column; gap: 6px; background: var(--ev-near); color: #c9d3e6; font-size: 14px }
+:root[data-look="evening"][data-hour="day"] .lp-foot .lp-small { color: #f6eedb }

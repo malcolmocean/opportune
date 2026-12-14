@@ -1,11 +1,13 @@
-// Comments that visitors leave on the looks pages (site/looks.html, site/look.html; the page side is
-// web/looks/comments.js). Anyone who has the page may leave one: a name, a few words, and which part of
-// which look they mean. Only the admin reads them (GET /looks/comments?token=…). Kept in kv, like the
-// flow-page comments in server.js.
+// Comments that visitors leave on the looks pages (site/looks.html, site/look.html, and the app demo at
+// /app?demo=1; the page side is web/looks/comments.js). Anyone who has the page may leave one: a name, a few
+// words, and which part of which look they mean. Everyone who has the page sees the comments on it, as in a
+// shared document. The admin has one page with all of them (GET /looks/comments?token=…) and may delete.
+// Kept in kv, like the flow-page comments in server.js.
 const KEY = 'lookComments'
 const MAX_KEPT = 3000                    // the route is open, so the list has a ceiling
 const PER_ADDRESS = [20, 10 * 60e3]      // 20 comments per 10 minutes from one address
 const PAGE = /^\/[\w.\/-]{0,79}$/, LOOK = /^[a-z]{1,24}$/
+const open = ({ id, at, name, text, path, label, quote, view }) => ({ id, at, name, text, path, label, quote, view: view || '' })   // what other visitors get
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -32,16 +34,22 @@ export function mountLookComments(app, ctx, admin) {
     const c = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), name, text,
       page: PAGE.test(String(b.page)) ? String(b.page) : '', look: LOOK.test(String(b.look)) ? String(b.look) : '',   // which page, in which look (the reading page links to it, so only plain paths)
+      view: LOOK.test(String(b.view)) ? String(b.view) : '',       // in the app: which screen (home, nudges, …)
       path: clean(b.path, 300), label: clean(b.label, 140),        // which part: a CSS path, and its first words
       quote: clean(b.quote, 400),                                  // the text they had selected, if any
       vw: Number.isFinite(+b.vw) ? Math.round(+b.vw) : null,       // window width: phone or desktop
     }
     list.push(c); ctx.db.kvSet(KEY, list)
     L.info(`${name} on ${c.look || 'no look'} ${c.page}: ${text.slice(0, 80)}`)
-    res.json({ ok: true, id: c.id, at: c.at })
+    res.json({ ok: true, comment: open(c) })
   })
 
-  app.get('/api/look-comments', admin, (_req, res) => res.json(all()))
+  // with ?page= (and ?look=): the comments on that page, for anyone. Without: all of them, for the admin.
+  app.get('/api/look-comments', (req, res) => {
+    if (req.query.page == null) return admin(req, res, () => res.json(all()))
+    const page = String(req.query.page), look = String(req.query.look || '')
+    res.json(all().filter(c => c.page === page && c.look === look).map(open))
+  })
   app.delete('/api/look-comments/:id', admin, (req, res) => { ctx.db.kvSet(KEY, all().filter(c => c.id !== req.params.id)); res.json({ ok: true }) })
 
   // the reading page: newest first, grouped by look
@@ -51,7 +59,7 @@ export function mountLookComments(app, ctx, admin) {
     for (const c of list) { const k = c.look || '(chooser)'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c) }
     const card = c => `<article data-id="${esc(c.id)}">
       <header><b>${esc(c.name)}</b><button type="button" title="delete">×</button><small><time datetime="${esc(c.at)}">${esc(c.at.slice(0, 16).replace('T', ' '))}</time>${c.vw ? ' · ' + (c.vw < 700 ? 'phone' : 'desktop') + ', ' + c.vw + ' px wide' : ''}</small></header>
-      <p class="on">on <a href="${esc(c.page || '/')}${c.look ? '?look=' + esc(c.look) : ''}" target="_blank" rel="noopener">${esc(c.label || c.path || 'the page')}</a></p>
+      <p class="on">on <a href="${esc(c.page || '/')}?${c.page === '/app' ? 'demo=1&' : ''}look=${esc(c.look || 'none')}${c.view ? '#' + esc(c.view) : ''}" target="_blank" rel="noopener">${c.view ? esc(c.view) + ': ' : ''}${esc(c.label || c.path || 'the page')}</a></p>
       ${c.quote ? `<blockquote>${esc(c.quote)}</blockquote>` : ''}
       <p class="text">${esc(c.text)}</p>
     </article>`

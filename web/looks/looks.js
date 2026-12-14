@@ -26,6 +26,8 @@
     // go to another look (null = the shipped style), keeping the page and its hash
     go(next) { const n = new URL(location.href); n.searchParams.set('look', next || 'none'); location.href = n.toString() },
   }
+  // /app?demo=1: sample data answered in the browser (demo.js). It must load here, before the app starts.
+  if (page === 'app' && u.searchParams.has('demo')) document.write(`<script src="/web/looks/demo.js?v=${Date.now()}"><\/script>`)
   if (!api.current) return
   const root = document.documentElement
   root.dataset.look = api.current

@@ -1,0 +1,109 @@
+// The open demo of the app: /app?demo=1 (web/looks/looks.js loads this before the app starts). Sample data
+// (demo-data.json: "Alex" and six friends), answered here in the browser. Nothing reaches the node: every call the
+// app would make is answered from memory, and the app's storage is a throwaway copy, so a real sign-in on this
+// device is neither read nor changed. Reload, and the demo starts again.
+(() => {
+  const MIN = 60e3, SAY = 'This is a demo. That part is switched off here.'
+
+  // ---- storage: in memory, so the demo never sees or touches a real sign-in. The look choice still goes to the real one. ----
+  const real = (() => { try { return window.localStorage } catch { return null } })()
+  const mem = new Map([['opportune.token', 'demo']])
+  const through = k => /^opportune\.look/.test(k)
+  const fake = {
+    getItem: k => (through(k) ? real?.getItem(k) ?? null : mem.has(String(k)) ? mem.get(String(k)) : null),
+    setItem: (k, v) => { through(k) ? real?.setItem(k, v) : mem.set(String(k), String(v)) },
+    removeItem: k => { through(k) ? real?.removeItem(k) : mem.delete(String(k)) },
+    clear: () => mem.clear(), key: i => [...mem.keys()][i] ?? null, get length() { return mem.size },
+  }
+  try { Object.defineProperty(window, 'localStorage', { configurable: true, get: () => fake }) } catch {}
+
+  // ---- the sample data, with its times moved to now ----
+  const realFetch = window.fetch.bind(window)
+  const data = realFetch('/web/looks/demo-data.json').then(r => r.json()).then(d => {
+    d = JSON.parse(JSON.stringify(d).replaceAll('__ORIGIN__', location.origin))
+    const shift = Date.now() - Date.parse(d.recordedAt), iso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/
+    const walk = v => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const k in v) { if (typeof v[k] === 'string' && iso.test(v[k])) v[k] = new Date(Date.parse(v[k]) + shift).toISOString(); else walk(v[k]) } }
+    walk(d)
+    return d
+  })
+  let mine = null        // my porchlight, when I set one: { state, until (ms) | null, note }
+  const corrections = []
+  const strength = (state, left) => (state !== 'open' ? null : left == null ? 'steady' : left > 45 ? 'strong' : left > 10 ? 'fading' : 'last-call')   // as server.js
+  const myLight = d => {
+    if (mine?.until && mine.until <= Date.now()) mine = null
+    if (!mine) return { state: 'ask', source: 'default', until: null, then: null, remainingMin: null, strength: null, note: null }
+    const left = mine.until ? Math.max(0, Math.ceil((mine.until - Date.now()) / MIN)) : null
+    return { state: mine.state, source: 'status', until: mine.until ? new Date(mine.until).toISOString() : null, then: mine.until ? 'ask' : null, remainingMin: left, strength: strength(mine.state, left), note: mine.note || d.state.me.defaultNote || null }
+  }
+  const stateNow = d => {
+    d.state.now = new Date().toISOString(); d.state.me.porchlight = myLight(d)
+    // the friends' lights do not run down: each keeps the time it had left
+    for (const f of d.state.friends) if (f.porchlight?.remainingMin != null) f.porchlight.until = new Date(Date.now() + f.porchlight.remainingMin * MIN).toISOString()
+    return d.state
+  }
+  const untilOf = s => {
+    if (s.hours) return Date.now() + s.hours * 60 * MIN
+    if (s.until === 'morning') { const t = new Date(); t.setHours(8, 0, 0, 0); if (t <= Date.now()) t.setDate(t.getDate() + 1); return +t }
+    const t = Date.parse(s.until); return Number.isFinite(t) ? t : null
+  }
+
+  // ---- the calls ----
+  const no = { status: 403, body: { error: SAY } }
+  async function answer(method, path, body) {
+    const d = await data, m = (re) => path.match(re)
+    let x
+    if (path === '/api/app/session') return { body: d.session }
+    if (path === '/api/app/state') return { body: stateNow(d) }
+    if (path === '/api/manage/me') return { body: d.manage }
+    if (path === '/api/manage/map') return { body: d.map }
+    if (path === '/api/app/corrections') { if (method === 'POST') corrections.unshift({ ...body, at: new Date().toISOString() }); return { body: method === 'POST' ? { ok: true } : corrections } }
+    if (path === '/api/app/party-links' && method === 'GET') return { body: { links: [] } }
+    if (path === '/api/app/me' && method === 'PATCH') { d.session.declinedSources = body.declinedSources || []; return { body: { declinedSources: d.session.declinedSources } } }
+    if (path === '/api/manage/policy' && method === 'PATCH') { Object.assign(d.manage.policy, body); return { body: { policy: d.manage.policy } } }
+    if ((x = m(/^\/api\/manage\/decisions\/([\w-]+)\/rate$/))) {
+      const dec = d.manage.decisions.find(c => c.id === x[1]); if (!dec) return { status: 404, body: { error: 'not found' } }
+      Object.assign(dec, { rating: body.rating, ratingNote: body.note || null, ratedAt: new Date().toISOString() }); return { body: { decision: dec } }
+    }
+    if ((x = m(/^\/api\/manage\/friends\/([\w-]+)$/)) && method === 'PATCH') {
+      const f = d.manage.friends.find(c => c.id === x[1]); if (!f) return { status: 404, body: { error: 'not found' } }
+      const { grants, ...rest } = body || {}
+      Object.assign(f.rel, rest); if (grants) { f.rel.grants = { ...f.rel.grants, ...grants }; f.rel.effectiveGrants = { ...f.rel.effectiveGrants, ...grants } }
+      const sf = d.state.friends.find(c => c.id === f.id); if (sf && 'wantMore' in rest) sf.wantMore = !!rest.wantMore
+      return { body: { friend: f } }
+    }
+    if ((x = m(/^\/api\/app\/friends\/([\w-]+)\/dropin$/))) {
+      const f = d.state.friends.find(c => c.id === x[1]), pl = f?.porchlight?.state
+      return { body: { ...d.dropin, friend: { id: f?.id, name: f?.name }, answer: pl === 'open' ? 'yes' : pl === 'closed' ? 'no' : 'likely', reason: pl === 'open' ? 'porchlight is open' : pl === 'closed' ? 'porchlight is off' : 'they get a yes-or-veto nudge', revealed: {} } }
+    }
+    if (path.startsWith('/ingest/')) {
+      const b = body || {}
+      if (b.status) mine = { state: b.status.porchlight, until: untilOf(b.status), note: b.status.note || null }
+      if (b.nudgeResponse) for (const list of [d.state.nudges, d.manage.nudges]) { const n = list.find(c => c.id === b.nudgeResponse.nudgeId); if (n) Object.assign(n, { response: b.nudgeResponse.key, responded_at: new Date().toISOString() }) }
+      if ('defaultNote' in b) d.state.me.defaultNote = b.defaultNote || ''
+      if ('story' in b) d.state.me.story = b.story || ''
+      return { body: { ok: true } }
+    }
+    return method === 'GET' ? { status: 404, body: { error: 'not in the demo' } } : no
+  }
+  // Everything the app could send to the node is answered here. Only files (/web, /site pages) and the comment tool go out.
+  const ours = u => u.origin === location.origin && !u.pathname.startsWith('/web/') && !u.pathname.startsWith('/api/look-comments') && (/^\/(api|app|ingest|i|q|friend|nudge|suggest)(\/|$)/.test(u.pathname))
+  window.fetch = async (input, init = {}) => {
+    const u = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href)
+    const method = String(init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase()
+    if (!ours(u)) { if (u.origin === location.origin && method !== 'GET' && !u.pathname.startsWith('/api/look-comments')) return new Response(JSON.stringify({ error: SAY }), { status: 403, headers: { 'content-type': 'application/json' } }); return realFetch(input, init) }
+    let body = null; try { body = init.body ? JSON.parse(init.body) : null } catch {}
+    await new Promise(r => setTimeout(r, 90))
+    const a = await answer(method, u.pathname, body)
+    return new Response(JSON.stringify(a.body), { status: a.status || 200, headers: { 'content-type': 'application/json' } })
+  }
+  navigator.sendBeacon = () => false
+
+  // ---- on the page: say that it is a demo, drop the app's own feedback mark, bring the comment tool ----
+  document.documentElement.dataset.demo = ''
+  document.addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style')
+    st.textContent = '.fb-mark { display: none !important } #who::after { content: " · demo"; opacity: .75 }'
+    document.head.append(st)
+    const s = document.createElement('script'); s.src = '/web/looks/comments.js'; document.body.append(s)
+  })
+})()

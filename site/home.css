@@ -1,0 +1,79 @@
+/* The homepage's own blocks (site/index.html), in the cut paper look. The shared blocks (lp-*) are dressed by
+   web/looks/cutpaper.site.css; its tokens (--paper, --ink, --window, --brick, --leaf, --plum, --pink, --drop) are
+   used here. Status colours: now = window yellow, plugin = leaf green, soon = plum. */
+:root { --st-now: var(--window, #ffd257); --st-now-ink: var(--ink, #1f3a5c); --st-plugin: var(--leaf, #3f7a63); --st-plugin-ink: var(--paper, #f4efe2); --st-soon: var(--plum, #c98aa0); --st-soon-ink: var(--ink, #1f3a5c) }
+.cut { clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)) }
+
+/* before and after */
+.hm-cases { padding-top: 72px }
+.hm-filter { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px }
+.hm-filter button { border: 0; padding: 8px 15px 9px; font-size: 14.5px; font-weight: 600; background: var(--paper); color: var(--ink); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)); filter: none; transition: transform .1s steps(2) }
+.hm-filter button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.hm-filter button:active { transform: translate(1px, 2px) }
+.hm-filter button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 34px 28px; margin-top: 34px; align-items: start }
+.case { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px; padding: 30px 22px 22px; filter: var(--drop) }
+.case[hidden] { display: none }
+.case::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); clip-path: polygon(0 4px, 62% 0, 100% 5px, calc(100% - 4px) 100%, 4px calc(100% - 3px)) }
+.case:nth-child(3n+2) { transform: rotate(.5deg) } .case:nth-child(3n) { transform: rotate(-.4deg) }
+.case:nth-child(2n)::before { clip-path: polygon(3px 0, 100% 4px, calc(100% - 2px) calc(100% - 5px), 0 100%) }
+.case .tag { position: absolute; left: -8px; top: -12px; padding: 4px 11px 5px; font-size: 13px; font-weight: 700; background: var(--st-now); color: var(--st-now-ink); transform: rotate(-2deg); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)) }
+.case[data-status="plugin"] .tag { background: var(--st-plugin); color: var(--st-plugin-ink) }
+.case[data-status="soon"] .tag { background: var(--st-soon); color: var(--st-soon-ink) }
+.case h3 { font-size: 22px; line-height: 1.2 }
+.case .today { position: relative; padding-left: 16px; color: var(--muted); font-size: 16px; line-height: 1.45 }
+.case .today::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 6px; background: var(--brick); clip-path: polygon(0 2px, 100% 0, calc(100% - 1px) 100%, 1px calc(100% - 2px)) }
+.case .today b { color: var(--ink) }
+.case .fix { position: relative; isolation: isolate; margin: 6px -6px 0 4px; padding: 16px 18px 15px; color: var(--paper); display: flex; flex-direction: column; gap: 12px; transform: rotate(-.6deg) }
+.case .fix::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink); clip-path: polygon(0 4px, 100% 0, calc(100% - 3px) 100%, 4px calc(100% - 3px)) }
+.case .fix.quiet::before { background: var(--shut); opacity: .85 }
+.case .fix p { font: 400 18px/1.3 var(--display) }
+.case .fix p i { font-style: italic }
+.case .fix footer { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13.5px; font-weight: 600 }
+.case .fix footer span { padding: 6px 12px; background: var(--paper); color: var(--ink); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)) }
+.case .fix footer .yes { background: var(--window); color: var(--ink) }
+.case[data-status="soon"] .fix { opacity: .93 }
+
+/* and mostly it stays quiet: now a short section of its own */
+.lp-notices { padding-top: 40px }
+
+/* make it yours */
+.hm-yours { padding-top: 72px }
+.hm-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; margin: 34px 0 0; align-items: start }
+.way { position: relative; isolation: isolate; margin: 0; padding: 20px 20px 18px; filter: var(--drop) }
+.way::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); clip-path: polygon(0 3px, 100% 0, calc(100% - 4px) 100%, 3px calc(100% - 4px)) }
+.way:nth-child(2) { transform: rotate(.8deg) } .way:nth-child(3) { transform: rotate(-.7deg) }
+.way figcaption { font: 400 21px var(--display); margin-bottom: 10px }
+.way ul { list-style: none; padding: 0; margin: 0 }
+.way li { padding: 8px 0 8px 22px; border-top: 1px solid var(--line); font-weight: 600; position: relative }
+.way li::before { content: ""; position: absolute; left: 0; top: 13px; width: 12px; height: 12px; background: var(--brick); clip-path: polygon(10% 0, 100% 12%, 88% 100%, 0 86%) }
+.way li:nth-child(2)::before { background: var(--leaf) } .way li:nth-child(3)::before { background: var(--plum) } .way li:nth-child(4)::before { background: var(--window) }
+.way li i { display: block; font-weight: 400; font-size: 14.5px; color: var(--muted) }
+.hm-agent { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; margin-top: 58px }
+.hm-agent h3 { font-size: 28px; margin-bottom: 10px }
+.hm-agent p { color: var(--muted); margin-top: 10px; font-size: 17px } .hm-agent p i { color: var(--ink); font-style: normal; font-weight: 600; white-space: nowrap }
+.hm-talk { position: relative; isolation: isolate; padding: 30px 26px 24px; display: grid; gap: 14px; filter: var(--drop-l) }
+.hm-talk::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pink); clip-path: polygon(0 8px, 55% 0, 100% 10px, calc(100% - 6px) calc(100% - 4px), 8px 100%) }
+.hm-talk p { position: relative; isolation: isolate; padding: 12px 15px; font: 400 18px/1.3 var(--display); max-width: 88% }
+.hm-talk p::before { content: ""; position: absolute; inset: 0; z-index: -1; clip-path: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 3px calc(100% - 3px)) }
+.hm-talk .from { color: var(--paper) } .hm-talk .from::before { background: var(--ink) }
+.hm-talk .to { justify-self: end; color: var(--ink) } .hm-talk .to::before { background: var(--paper) }
+.hm-talk b { font: 600 13px var(--body); display: block; margin-bottom: 3px; opacity: .8 }
+.hm-talk .note { font: 600 14px/1.4 var(--body); color: var(--ink); max-width: none; padding: 4px 0 0 } .hm-talk .note::before { display: none }
+.hm-plugh { margin-top: 56px; font-size: 26px }
+.hm-plugins { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 12px }
+.hm-plugins li { padding: 8px 14px 9px; font-weight: 600; font-size: 15px; background: var(--st-plugin); color: var(--st-plugin-ink); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)) }
+.hm-plugins li i { font-weight: 400; opacity: .85; margin-left: 4px }
+.hm-plugins li[data-status="soon"] { background: var(--st-soon); color: var(--st-soon-ink) }
+.hm-plugins li.own { background: var(--ink); color: var(--paper) }
+.hm-key { margin-top: 14px; font-size: 14px; color: var(--muted) }
+.hm-key .k { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; background: var(--st-plugin) } .hm-key .k.soon { background: var(--st-soon) }
+
+@media (max-width: 800px) {
+  .hm-cases, .hm-yours { padding-top: 44px }
+  .hm-grid { gap: 30px; margin-top: 28px }
+  .hm-ways { grid-template-columns: 1fr; gap: 20px; margin-top: 26px }
+  .hm-agent { grid-template-columns: 1fr; gap: 28px; margin-top: 40px }
+  .hm-talk p { max-width: 96% }
+}
+@media (prefers-reduced-motion: reduce) { .hm-filter button { transition: none } }

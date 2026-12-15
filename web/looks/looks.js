@@ -1,4 +1,4 @@
-// Looks: alternative visual styles for the app (/app) and the landing page (/look.html), tried side by side.
+// Looks: visual styles for the app (/app) and the landing page (/look.html), tried side by side.
 // A look is three files in this folder: <id>.js (the lamp and the fork, registered below), <id>.css (the app),
 // <id>.site.css (the landing page). Pick one with ?look=<id>; it is remembered on this device. ?look=none
 // goes back to the shipped style. With no look chosen this script changes nothing.
@@ -9,9 +9,15 @@
   const KEY = 'opportune.look'
   const get = k => { try { return localStorage.getItem(k) } catch { return null } }
   const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} }
+  // Cut paper is the main look (2026-12-15): it is what you get when you have not chosen. ?look=none, kept as
+  // 'none', still gives the old shipped style. A page with <html data-look-fixed="<id>"> (the homepage) always
+  // wears that look, whatever this device chose.
+  const DEFAULT = 'cutpaper'
   const u = new URL(location.href), asked = u.searchParams.get('look')
-  if (asked != null) { set(KEY, IDS.includes(asked) ? asked : null); set(KEY + '.picker', '1') }
-  const id = IDS.includes(asked) ? asked : asked != null ? null : get(KEY)
+  if (asked != null) { set(KEY, IDS.includes(asked) || asked === 'none' ? asked : null); set(KEY + '.picker', '1') }
+  const fixed = document.documentElement.dataset.lookFixed
+  const stored = get(KEY)
+  const id = IDS.includes(fixed) ? fixed : IDS.includes(asked) ? asked : asked === 'none' || stored === 'none' ? null : IDS.includes(stored) ? stored : DEFAULT
   const page = document.documentElement.dataset.page || 'app'
   const registry = {}
   const api = window.opportuneLooks = {
@@ -50,7 +56,7 @@
       f.classList.remove('struck'); void f.offsetWidth; f.classList.add('struck')
     })
     // a picker, for whoever has asked for a look once on this device
-    if (get(KEY + '.picker')) {
+    if (get(KEY + '.picker') && !IDS.includes(fixed)) {
       const sel = document.createElement('select'); sel.className = 'look-pick'; sel.setAttribute('aria-label', 'look')
       sel.innerHTML = IDS.map(i => `<option value="${i}"${i === api.current ? ' selected' : ''}>${LABELS[i]}</option>`).join('') + '<option value="none">(shipped style)</option>'
       sel.onchange = () => api.go(sel.value)

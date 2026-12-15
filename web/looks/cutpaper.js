@@ -2,6 +2,8 @@
 // The lamp is a paper house. off = shutters of dark blue paper, door shut · on = the windows are holes with yellow behind,
 // the door stands open and a wedge of yellow lies on the street · fading = a shorter wedge · last call = only the windows
 // · ask = the door ajar, one window lit, a sliver of light.
+// last call was "only the windows" (door shut); friends read a lit house with a shut door as "go away", so since
+// 2026-12-15 the door stays open at last call, with only a stub of light on the step.
 // A house is its household's avatar: wall, roof and door colours and the roof's shape come from CSS variables
 // (--lk-wall, --lk-roof, --lk-door; --lk-gable / --lk-flat / --lk-hip: inline or none), set per card by the stylesheets.
 (() => {
@@ -16,6 +18,7 @@
   <g class="street">${pc('st', '0,75.5 79,74 80,96.5 1.5,98')}</g>
   <polygon class="wedge full" points="21,77 33.5,77 58,95.5 5,97"/>
   <polygon class="wedge half" points="21,77 33.5,77 45,86.5 13,87.5"/>
+  <polygon class="wedge stub" points="21,77 33.5,77 37.5,81.5 17.5,82"/>
   <polygon class="wedge sliver" points="29.5,77 33.5,77 44,95 36,95.8"/>
   <g class="v-gable">${pc('wall', '53,17 60.5,16.5 61,34 53,34')}${pc('wall', '14,38 65.5,37 66.5,77 13.5,77.5')}${pc('roof', '6.5,40 39.5,10.5 73.5,39')}</g>
   <g class="v-hip">${pc('wall', '14,38 65.5,37 66.5,77 13.5,77.5')}${pc('roof', '7,40 19,18 61,17 73.5,39')}</g>
@@ -53,8 +56,8 @@
 .lk-cutpaper[data-state="open"] .is-open, .lk-cutpaper[data-state="open"] .wedge.full { display: inline }
 .lk-cutpaper[data-state="open"][data-strength="fading"] .wedge.full { display: none }
 .lk-cutpaper[data-state="open"][data-strength="fading"] .wedge.half { display: inline }
-.lk-cutpaper[data-state="open"][data-strength="last-call"] :is(.wedge, .is-open) { display: none }
-.lk-cutpaper[data-state="open"][data-strength="last-call"] .is-shut { display: inline }
+.lk-cutpaper[data-state="open"][data-strength="last-call"] .wedge.full { display: none }
+.lk-cutpaper[data-state="open"][data-strength="last-call"] .wedge.stub { display: inline }
 .lk-cutpaper[data-state="ask"] .w1 .shut, .lk-cutpaper[data-state="ask"] .is-shut { display: none }
 .lk-cutpaper[data-state="ask"] .is-ajar, .lk-cutpaper[data-state="ask"] .wedge.sliver { display: inline }
 .fk-cutpaper { overflow: visible }

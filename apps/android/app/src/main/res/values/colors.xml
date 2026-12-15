@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#2b3fd8</color>
-    <color name="brand_dark">#1f2fa6</color>
-    <color name="accent">#f28c28</color>
-    <color name="ic_launcher_background">#2b3fd8</color>
+    <color name="brand">#1f3a5c</color>
+    <color name="brand_dark">#16304f</color>
+    <color name="accent">#d9683f</color>
+    <color name="ic_launcher_background">#f2b79a</color>
     <!-- the web app's page background; shown behind the WebView while it loads and under the system bars -->
-    <color name="bg">#090b22</color>
-    <color name="fg">#f2f3fa</color>
-    <color name="fg_muted">#a4a8c7</color>
+    <color name="bg">#efe2c8</color>
+    <color name="fg">#1f3a5c</color>
+    <color name="fg_muted">#3d5672</color>
 </resources>

@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8>
+<!-- Renders the cut paper app icon. ?v=fork|house &mode=full|fg (fg = transparent Android foreground, 108dp canvas)
+     &s=<px>. Uses the lamp and fork from web/looks/cutpaper.js. Screenshot with headless Chrome at s×s. -->
+<style>html,body{margin:0;background:transparent}svg{display:block}</style>
+<script>window.opportuneLooks={register(n,d){window.L=d}}</script>
+<script src="../../web/looks/cutpaper.js"></script>
+<body><script>
+const q=new URLSearchParams(location.search), v=q.get('v')||'fork', mode=q.get('mode')||'full', s=+q.get('s')||512
+const css=`<style>${L.css}.fk-cutpaper .ring-arc{opacity:1}</style>`
+const fork=L.fork({size:66}).replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'')
+const house=L.lantern('open',{strength:'strong',size:80}).replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'')
+// art in a 64-unit box centred on 0,0
+const art = v==='fork'
+  ? `<g transform="scale(.72) translate(0,-2.6)" style="color:#1f3a5c;--fk-ring2:#f4efe2" class="fk-cutpaper">${fork}</g>`
+  : `<g transform="scale(.62) translate(-40,-52)" class="lantern lk-cutpaper" data-state="open" data-strength="strong" style="--lk-street:#2f4763">${house}</g>`
+const vb = mode==='fg' ? '-48 -48 96 96' : '-32 -32 64 64'
+const bg = mode==='fg' ? '' : `<rect x="-32" y="-32" width="64" height="64" fill="#f2b79a"/>`
+document.body.innerHTML=`${css}<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${s}" height="${s}">${bg}${art}</svg>`
+</script>

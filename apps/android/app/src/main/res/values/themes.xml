@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Always dark, no action bar: the window is the WebView. Bars are painted the page colour so the
+    <!-- Cut paper cream (was always dark), no action bar: the window is the WebView. Bars are painted the page colour so the
          edge-to-edge root (same colour, padded by the insets) reads as one surface. -->
     <style name="Theme.Opportune" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
@@ -9,7 +9,7 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <!-- The widget menu: nothing of its own on screen, just its dialog over the home screen. -->

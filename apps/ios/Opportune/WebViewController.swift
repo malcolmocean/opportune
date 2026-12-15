@@ -11,7 +11,7 @@ import WebKit
 /// The Android bridge is synchronous (addJavascriptInterface). WKWebView's isn't, so the getters read a state
 /// object injected at document start, which the shell patches whenever it changes; the actions postMessage here.
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-    static let background = UIColor(red: 0x09 / 255.0, green: 0x0b / 255.0, blue: 0x22 / 255.0, alpha: 1)
+    static let background = UIColor(red: 0xef / 255.0, green: 0xe2 / 255.0, blue: 0xc8 / 255.0, alpha: 1)   // cut paper ground
     private static let nudgesHash = "#nudges"
 
     private var webView: WKWebView!
@@ -29,7 +29,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var step: Step?
     private var resignedDuringPrompt = false
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
     // ---- lifecycle ----
     override func viewDidLoad() {
@@ -283,7 +283,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         fallbackMessage.font = .systemFont(ofSize: 16)
         let label = UILabel()
         label.text = "Change node"
-        label.textColor = UIColor(white: 1, alpha: 0.6)
+        label.textColor = UIColor(red: 0x1f / 255.0, green: 0x3a / 255.0, blue: 0x5c / 255.0, alpha: 0.75)
         label.font = .systemFont(ofSize: 13)
         nodeInput.placeholder = Prefs.defaultNodeUrl
         nodeInput.keyboardType = .URL
@@ -295,7 +295,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let button = UIButton(type: .system)
         button.setTitle("Retry", for: .normal)
         button.titleLabel?.font = .boldSystemFont(ofSize: 17)
-        button.backgroundColor = UIColor(red: 0.85, green: 1, blue: 0.3, alpha: 1)
+        button.backgroundColor = UIColor(red: 0x1f / 255.0, green: 0x3a / 255.0, blue: 0x5c / 255.0, alpha: 1)   // cut paper ink
         button.setTitleColor(Self.background, for: .normal)
         button.layer.cornerRadius = 12
         button.heightAnchor.constraint(equalToConstant: 48).isActive = true

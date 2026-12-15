@@ -63,7 +63,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
-        private const val BG_COLOR = 0xFF090B22.toInt()
+        private const val BG_COLOR = 0xFFEFE2C8.toInt()   // cut paper ground; same as @color/bg
         private const val NUDGES_HASH = "#nudges"
     }
 
@@ -128,7 +128,9 @@ class MainActivity : AppCompatActivity() {
 
         val root = findViewById<View>(R.id.root)
         root.setBackgroundColor(BG_COLOR)
-        // Edge-to-edge: the root draws the dark background under the bars and pads the content past them
+        // The ground is light (cut paper cream), so the status and navigation bar icons are dark.
+        WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
+        // Edge-to-edge: the root draws the page background under the bars and pads the content past them
         // (plus the keyboard), so the web page never has to know about safe areas.
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())

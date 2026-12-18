@@ -4,28 +4,34 @@ const L = log('nudges')
 
 export function makeNudges(db, ctx) {
   const N = {
-    // Deliver through the person's channels in preference order: native push, telegram, anything else.
+    // Deliver through the person's channels in their order (core/channels.js): app push, Web Push, WhatsApp, Telegram,
+    // (SMS later), email. Stops at the first channel that delivers; urgent: true goes to the first two when the person
+    // has urgentTwo on. A channel that throws (not set up, dead token) passes the nudge on to the next.
     // opts.from: the local person this nudge is on behalf of (signs the federation request when the target is remote)
-    async send(personId, { text, actions = [], decisionId = null, expiresAt = null }, { from = null } = {}) {
+    async send(personId, { text, actions = [], decisionId = null, expiresAt = null, urgent = false }, { from = null } = {}) {
       const person = ctx.people.get(personId)
       if (person?.remote) return ctx.federation.deliverNudge(person, { text, actions, decisionId, expiresAt }, { from })
       const row = { id: uid(), person_id: personId, decision_id: decisionId, text, actions, channel: null, external_id: null, expires_at: expiresAt, created_at: now() }
       db.insert('nudges', row)
-      const ids = ctx.people.identities(personId)
-      const order = ['fcm', 'telegram', 'email']
-      for (const ch of order) {
-        const plugin = ctx.plugins.channels[ch]
-        const ident = ids.find(i => i.channel === ch)
-        if (!plugin?.send || !ident) continue
-        try {
-          const r = await plugin.send(ctx, person, ident, { ...row, actions: ensureBad(actions) })
-          db.run('update nudges set channel = ?, external_id = ? where id = ?', ch, r?.externalId || null, row.id)
-          L.info(`→ ${person.display_name} via ${ch}: ${text.slice(0, 80)}`)
-          return row
-        } catch (e) { L.warn(`channel ${ch} failed:`, e.message) }
+      const want = urgent && ctx.channels.prefs(personId).urgentTwo ? 2 : 1
+      const used = [], extIds = []
+      for (const { id: ch, plugin, identities } of ctx.channels.targets(personId)) {
+        let ok = false
+        for (const ident of identities) {
+          try {
+            const r = await plugin.send(ctx, person, ident, { ...row, urgent, actions: ensureBad(actions) })
+            ok = true
+            if (r?.externalId) extIds.push(r.externalId)
+          } catch (e) { L.warn(`channel ${ch} failed:`, e.message) }
+        }
+        if (!ok) continue
+        used.push(ch)
+        L.info(`→ ${person.display_name} via ${ch}: ${text.slice(0, 80)}`)
+        if (used.length >= want) break
       }
-      L.warn(`no channel delivered nudge to ${personId}`)
-      return row
+      if (!used.length) { L.warn(`no channel delivered nudge to ${personId}`); return row }
+      db.run('update nudges set channel = ?, external_id = ? where id = ?', used.join(','), extIds[0] || null, row.id)
+      return { ...row, channel: used.join(',') }
     },
     get(id) { return parseRow(db.get('select * from nudges where id = ?', id), ['actions']) },
     // Called by channels when the human taps an action.

@@ -1442,7 +1442,7 @@ async function renderSettings() {
     permCard.append(
       row('Location (this browser)', 'one-off fixes for "set home" and "heading over"', perms?.location ? status(true) : h('button', { class: 'btn small ghost', onclick: async () => { try { await currentLocation(); renderSettings() } catch (e) { fail(e) } } }, 'Allow'), 'pin'),
       row('Background location', 'browsers can\'t. The Android app does it; on iPhone, Overland posts to your node. Both are under Sources.', goBtn('Sources', 'sources'), 'pocket'),
-      row('Push', 'nudges arrive in the Android app (or Telegram, if linked)', status(session.pushBound || session.telegramLinked, session.pushBound ? 'app registered' : 'via Telegram', 'nowhere yet'), 'push'))
+      row('Push', 'notifications from this browser, or from opportune on your Home Screen', h('button', { class: 'btn small ghost', onclick: () => $('#channels')?.scrollIntoView({ behavior: 'smooth' }) }, 'Set up'), 'push'))
   }
   root.append(h('h2', {}, isNative ? 'Permissions' : 'This device'), permCard)
 
@@ -1461,12 +1461,10 @@ async function renderSettings() {
     row('Drop-in windows & quiet hours', 'when "open" applies by default; max nudges a day; digest time', goBtn('Open', 'windows')),
     row('The judge\'s calls', 'every nudge and every time it stayed quiet; rate them', goBtn('Review', 'review'))))
 
-  // telegram: optional, never the default
-  root.append(h('h2', {}, 'Optional'), h('div', { class: 'card' },
-    row('Telegram', session.telegramLinked ? 'linked: nudges and chat with your agent reach you there too' : 'chat with your agent in Telegram ("who\'s around tonight?"). Everything else is here in the app.',
-      session.telegramLinked ? status(true, 'linked') : (session.telegramLink || ls.get('opportune.telegramLink'))
-        ? h('button', { class: 'btn small ghost', onclick: () => bridge.openExternal(session.telegramLink || ls.get('opportune.telegramLink')) }, 'Link')
-        : h('span', { class: 'small muted' }, 'no bot on this node'))))
+  // where nudges reach you (core/channels.js): order, on/off, link each channel. Filled in once /api/app/channels answers.
+  const chCard = h('div', { class: 'card', 'data-pid': 'channels' }, h('span', { class: 'small muted' }, 'loading…'))
+  root.append(h('h2', { id: 'channels' }, 'Where nudges reach you'), chCard)
+  channelsCard(chCard, row).catch(e => chCard.replaceChildren(h('span', { class: 'small muted' }, `couldn't load: ${e.message}`)))
 
   // appearance
   const seg = h('div', { class: 'seg' }, ['system', 'dark', 'light'].map(v => h('button', { 'aria-pressed': String(themePref() === v), onclick: () => { ls.set('opportune.theme', v === 'system' ? null : v); applyTheme(); renderSettings() } }, v)))
@@ -1476,6 +1474,142 @@ async function renderSettings() {
   root.append(h('div', { class: 'card', style: 'margin-top:20px' },
     row('Sign out', isNative ? 'forgets this sign-in and stops sharing location from this phone' : 'forgets the token in this browser', h('button', { class: 'btn small ghost', onclick: signOut }, 'Sign out'))))
 }
+// ---------- Settings → Where nudges reach you ----------
+// GET/PUT /api/app/channels. Nudges go to the first channel that works, in this order; an urgent one also goes to the next.
+const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
+const iosVersion = () => { const m = navigator.userAgent.match(/OS (\d+)_(\d+)/); return m ? Number(m[1]) + Number(m[2]) / 100 : null }
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)) }
+async function currentPushSub() {
+  if (!pushSupported()) return null
+  const reg = await navigator.serviceWorker.getRegistration('/')
+  return reg ? reg.pushManager.getSubscription() : null
+}
+// Ask for permission, subscribe this browser, and tell the node. Throws with a plain message.
+async function enableWebPush(publicKey) {
+  if (!pushSupported()) throw new Error(isIos() ? 'add opportune to your Home Screen first' : 'this browser can\'t do push notifications')
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+  await navigator.serviceWorker.ready
+  const perm = await Notification.requestPermission()
+  if (perm !== 'granted') throw new Error('notifications are blocked for this site; allow them in the browser\'s site settings')
+  let sub = await reg.pushManager.getSubscription()
+  const key = b64u(publicKey)
+  if (sub && sub.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() !== key.join()) { await sub.unsubscribe(); sub = null }
+  sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  await req('/api/app/webpush', { method: 'POST', body: { subscription: sub.toJSON() } })
+}
+async function disableWebPush() {
+  const sub = await currentPushSub()
+  if (!sub) return
+  await req('/api/app/webpush', { method: 'DELETE', body: { endpoint: sub.endpoint } }).catch(() => {})
+  await sub.unsubscribe().catch(() => {})
+}
+// On start: a browser that already has a subscription tells the node again (the node may have dropped a stale copy).
+async function refreshWebPush() {
+  try { const sub = await currentPushSub(); if (sub && Notification.permission === 'granted') await req('/api/app/webpush', { method: 'POST', body: { subscription: sub.toJSON() } }) } catch {}
+}
+// /app?nudge=<id>&act=<key>: a tap on a Web Push action button (web/sw.js). Answer it, then clean the address bar.
+async function answerNudgeParam() {
+  const u = new URL(location.href), id = u.searchParams.get('nudge'), act = u.searchParams.get('act')
+  if (!id) return
+  u.searchParams.delete('nudge'); u.searchParams.delete('act'); history.replaceState(null, '', u.pathname + u.search + u.hash)
+  if (!act) return
+  try { await ingest({ nudgeResponse: { nudgeId: id, key: act } }); toast('sent'); await refresh() } catch (e) { fail(e) }
+}
+
+async function channelsCard(card, row) {
+  let data = await req('/api/app/channels')
+  const pushSub = await currentPushSub().catch(() => null)
+  const redraw = d => { data = d || data; draw() }
+  const save = async body => { try { redraw(await req('/api/app/channels', { method: 'PUT', body })) } catch (e) { fail(e) } }
+  const muted = t => h('span', { class: 'small muted' }, t)
+  const btn = (label, fn, ghost = true) => h('button', { class: `btn small${ghost ? ' ghost' : ''}`, onclick: async e => { e.target.disabled = true; try { await fn() } catch (err) { fail(err) } finally { e.target.disabled = false } } }, label)
+  const notSetUp = c => `not set up on this node yet${c.missing?.length ? ` (missing ${c.missing.join(', ')})` : ''}`
+  const test = id => btn('Test', async () => { await req(`/api/app/channels/${id}/test`, { method: 'POST' }); toast('sent a test') })
+  const unlink = (id, what) => btn('Unlink', async () => { if (!confirm(`Stop nudges in ${what}?`)) return; redraw(await req(`/api/app/channels/${id}`, { method: 'DELETE' })); toast(`${what} unlinked`) })
+
+  function controls(c) {
+    if (c.id === 'fcm') return c.linked ? [muted(c.detail || 'linked')] : [muted(platform === 'ios' ? 'Android only' : 'install the Android app')]
+    if (c.id === 'webpush') {
+      if (!c.ready) return [muted(notSetUp(c))]
+      if (isNative) return [muted(c.linked ? c.detail : 'from a browser, not in the app')]
+      if (isIos() && !isStandalone()) return [btn('How', openHomeScreenGuide, false)]
+      if (!pushSupported()) return [muted('this browser can\'t')]
+      if (pushSub) return [test('webpush'), btn('Turn off here', async () => { await disableWebPush(); toast('off on this device'); redraw(await req('/api/app/channels')) })]
+      return [btn('Turn on here', async () => { await enableWebPush(data.webpush.publicKey); toast('on for this device'); renderSettings() }, false)]
+    }
+    if (c.id === 'whatsapp') {
+      if (!c.ready) return [muted(notSetUp(c))]
+      if (c.linked) return [test('whatsapp'), unlink('whatsapp', 'WhatsApp')]
+      return [btn('Link', openWhatsAppLink, false)]
+    }
+    if (c.id === 'telegram') {
+      if (!c.ready) return [muted('no bot on this node')]
+      if (c.linked) return [test('telegram'), unlink('telegram', 'Telegram')]
+      const link = data.telegramLink || session.telegramLink || ls.get('opportune.telegramLink')
+      return link ? [btn('Link', () => bridge.openExternal(link), false)] : [muted('not linked')]
+    }
+    if (c.id === 'email') return [muted(c.linked ? c.detail : c.ready ? 'add your email under You' : 'email is off on this node')]
+    return [muted(c.ready ? (c.linked ? 'linked' : 'not linked') : notSetUp(c))]
+  }
+  function sub(c) {
+    if (c.id === 'webpush') {
+      if (isIos() && !isStandalone() && !isNative) return iosVersion() && iosVersion() < 16.4 ? 'on iPhone this needs iOS 16.4 or later, from the Home Screen' : 'on iPhone: add opportune to your Home Screen, then turn it on there'
+      return c.linked ? `${c.detail}${pushSub ? ', this one included' : ''}` : 'no app needed'
+    }
+    if (c.id === 'whatsapp') return c.linked ? `${c.detail}: buttons to answer; send "stop" to turn off` : 'nudges with buttons to answer'
+    if (c.id === 'telegram') return c.linked ? `${c.detail ? `${c.detail}: ` : ''}nudges, and chat with your agent` : 'nudges, and chat with your agent'
+    if (c.id === 'email') return 'the last resort: plain mail, answer in the app'
+    if (c.id === 'fcm') return 'heads-up notifications with buttons'
+    return null
+  }
+  function draw() {
+    const list = data.channels.filter(c => !c.absent)
+    const move = (i, d) => { const ids = list.map(c => c.id); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; save({ order: ids }) }
+    const toggle = c => h('button', { class: 'toggle', role: 'switch', 'aria-checked': String(c.on), 'aria-label': `nudges by ${c.name}`, onclick: () => save({ off: c.on ? [...data.channels.filter(x => !x.on).map(x => x.id), c.id] : data.channels.filter(x => !x.on && x.id !== c.id).map(x => x.id) }) })
+    const arrows = i => h('span', { class: 'ch-move' },
+      h('button', { class: 'btn small ghost', 'aria-label': 'earlier', disabled: i === 0 || null, onclick: () => move(i, -1) }, '↑'),
+      h('button', { class: 'btn small ghost', 'aria-label': 'later', disabled: i === list.length - 1 || null, onclick: () => move(i, 1) }, '↓'))
+    card.replaceChildren(
+      h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'A nudge goes to the first one here that works. Turn one off to skip it.'),
+      ...list.map((c, i) => h('div', { class: `ch-row${c.on ? '' : ' off'}`, 'data-pid': `channel-${c.id}` },
+        h('span', { class: 'ch-n' }, String(i + 1)),
+        h('div', { class: 'lbl' }, h('b', {}, c.name), sub(c) && h('span', {}, sub(c))),
+        toggle(c),
+        h('div', { class: 'ch-ctl' }, ...controls(c), h('span', { class: 'grow' }), arrows(i)))),
+      row('Urgent nudges', 'also go to the next channel in the list', h('button', { class: 'toggle', role: 'switch', 'aria-checked': String(data.urgentTwo), 'aria-label': 'urgent nudges to two channels', onclick: () => save({ urgentTwo: !data.urgentTwo }) })))
+  }
+  async function openWhatsAppLink() {
+    const r = await req('/api/app/whatsapp/link', { method: 'POST' })
+    const msg = `link ${r.code}`
+    openSheet(h('h3', {}, 'Link WhatsApp'),
+      h('p', { class: 'small muted', style: 'margin:0' }, 'Send one message from your WhatsApp. It proves the number is yours. You can send "stop" at any time to turn it off.'),
+      r.url ? h('a', { class: 'btn block', href: r.url, target: '_blank', rel: 'noopener', onclick: e => { if (isNative) { e.preventDefault(); bridge.openExternal(r.url) } } }, 'Open WhatsApp and send') : null,
+      h('div', { class: 'lbl' }, r.url ? 'Or send this message' : `Send this message to opportune on WhatsApp${r.number ? ` (${r.number})` : ''}`), copyRow(msg),
+      h('p', { class: 'small muted' }, 'The code works for 30 minutes. When it arrives, WhatsApp shows up here as linked.'),
+      h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: async () => { closeSheet(); redraw(await req('/api/app/channels')) } }, 'Done')))
+  }
+  draw()
+}
+
+// iPhone: Web Push works only from a Home Screen install (iOS 16.4+). A short guide with the Share icon drawn in.
+function openHomeScreenGuide() {
+  const share = '<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>'
+  const v = iosVersion()
+  const step = (n, html) => h('li', { html: `<b>${n}.</b> ${html}` })
+  openSheet(h('h3', {}, 'Get notifications on iPhone'),
+    h('p', { class: 'small muted', style: 'margin:0' }, 'iPhone shows notifications from a website only after you add it to your Home Screen.'),
+    v && v < 16.4 ? h('p', { class: 'small', style: 'color:var(--ember)' }, `This iPhone has iOS ${Math.floor(v)}.${Math.round((v % 1) * 100)}. You need iOS 16.4 or later: update in Settings → General → Software Update.`) : null,
+    h('ol', { class: 'guide' },
+      step(1, 'Open this page in <b>Safari</b>.'),
+      step(2, `Tap the Share button ${share} in the toolbar.`),
+      step(3, 'Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.'),
+      step(4, 'Open <b>opportune</b> from your Home Screen. It has its own sign-in: ask for an email sign-in link, then type the code from the email.'),
+      step(5, 'In opportune, go to Settings → Where nudges reach you, and tap <b>Turn on here</b>. Tap <b>Allow</b>.')),
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Got it')))
+}
+
 // Settings → You → "What you're generally up for": state.me.story, plain text friends and agents read. ingest({ story }); '' clears.
 const STORY_HINT = 'Usually free weeknights after 8, love a walk, hate phone calls…'
 function storyRow() {
@@ -1560,6 +1694,7 @@ async function start() {
   show(tabFromHash())
   clearInterval(refreshT); refreshT = setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}) }, 60e3)
   await finishOpjack()
+  refreshWebPush()
 }
 
 // Signed in and opened someone's invite (a party QR, a link a friend sent): connect us instead of showing onboarding.
@@ -1596,7 +1731,7 @@ if (claimCode) {
   token = readToken()
   if (!token) renderOnboard()
   else {
-    try { await start(); await acceptInviteParam() } catch (e) {
+    try { await start(); await acceptInviteParam(); await answerNudgeParam() } catch (e) {
       if (e.status === 401) signOut('That link isn\'t valid any more. Sign in again.')
       else { $('#s-onboard').hidden = false; $('#s-onboard').replaceChildren(h('div', { class: 'gate' }, h('h1', {}, 'Couldn\'t reach your node'), h('p', { class: 'muted' }, e.message), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again'))) }
     }

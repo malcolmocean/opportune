@@ -30,6 +30,8 @@ export default {
   description: 'Sign in with a one-time link sent to your email; nudges arrive as plain-text mail when nothing else is set up.',
   repo: 'https://github.com/malcolmocean/opportune/tree/main/channels/email',
   setup: [{ key: 'email', type: 'text', label: 'Your email address' }],
+  ready: ctx => ({ ready: enabled(ctx), missing: enabled(ctx) ? [] : ['RESEND_API_KEY'] }),
+  describe: (_ctx, ids) => ids[0]?.external_id || null,
 
   async start(ctx) {
     const L = ctx.log('email')
@@ -38,7 +40,7 @@ export default {
   },
 
   // Nudge as a short plain-text email. Actions can't be taken from the mail itself (no signed action links yet);
-  // the person opens the app to answer. nudges.js tries fcm and telegram first, so this is the fallback.
+  // the person opens the app to answer. Email is last in the default channel order (core/channels.js), so it is the fallback.
   async send(ctx, person, identity, nudge) {
     if (!enabled(ctx)) throw new Error('email channel not configured')
     const actions = (nudge.actions || []).filter(a => a.key !== 'bad').map(a => a.label).filter(Boolean)

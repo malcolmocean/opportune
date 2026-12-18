@@ -187,10 +187,19 @@ into a "want to add this?" nudge on their side.
 export default {
   id: 'fcm', name: '...', setup: [...],
   async start(ctx) {},                                   // boot: start bot, load creds
-  async send(ctx, person, identity, nudge) → { externalId },   // nudge.actions: [{key,label}]
+  async send(ctx, person, identity, nudge) → { externalId },   // nudge.actions: [{key,label}]; nudge.urgent; throw = try the next channel
+  ready?(ctx) → { ready, missing: ['ENV_NAME', ...] },   // for Settings: is it set up on this node, and what is missing
+  describe?(ctx, identities) → 'short text',             // for Settings: e.g. "+15551234567", "2 devices"
+  fanout?: true,                                         // send to every identity of this kind (webpush: one per device), not only the newest
   deepLink?(ctx, inviteCode) → url,                      // for /i/:code landing page
 }
 ```
+**Order.** `ctx.channels` (`core/channels.js`) decides where a nudge goes: the person's own order (Settings → "Where
+nudges reach you"), else `DEFAULT_ORDER` = `fcm, webpush, whatsapp, telegram, sms, email`; channels they turned off are
+skipped; the first channel whose `send` returns wins, and an urgent nudge goes to two when the person allows it.
+`ctx.channels`: `prefs(id)`, `setPrefs(id, {order, off, urgentTwo})`, `order(id)`, `targets(id)`, `status(channelId)`,
+`overview(id)`. A new channel id outside `DEFAULT_ORDER` is placed after it; add it there (and to `LABELS`) to place it.
+**SMS** has its slot already: a `channels/sms` plugin sending to the person's `sms` identity is all it needs.
 When the human taps an action, call `ctx.nudges.respond(nudge.id, actionKey)`. Action
 keys `yes`/`no`/`bad` have built-in meaning (bad = rate decision bad). `wish:<decisionId>`
 means "should have told me": rate that suppress decision **bad** (a bad rating on a suppress

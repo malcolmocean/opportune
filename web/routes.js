@@ -9,6 +9,7 @@ import { isValidTz } from '../core/geo.js'
 import { TOOLS, toolUrl } from '../core/tools.js'
 import { SERVICES as GOOGLE_SERVICES } from '../core/google.js'
 import QRCode from 'qrcode'
+import { mountChannelsApi } from './channels.js'
 
 // Web surface: /app (web/app.js) is the whole UI: porchlight, nudges, people, sources, review, map, settings.
 // /api/manage/* and /api/app/* are its JSON, authenticated by one token (a manage token or the app's own ingest token).
@@ -57,6 +58,8 @@ export async function mountWeb(app, ctx) {
   const L = ctx.log('web')
   const page = name => (_req, res) => res.type('html').send(readFileSync(join(here, name), 'utf8'))
   app.get('/web/map', page('map.html'))
+  // the Web Push service worker (web/sw.js), at the root so its scope covers /app
+  app.get('/sw.js', (_req, res) => res.type('application/javascript').set('cache-control', 'no-cache').send(readFileSync(join(here, 'sw.js'), 'utf8')))
   app.get('/app', page('app.html'))   // the user-facing app (web/app.js); see docs/APP-BRIDGE.md
   app.get('/app/opjack', page('app.html'))   // one-click opjack: opjack's account page lands here as /app/opjack/#token=<read token>; web/app.js takes it from there
   app.get('/app/print', page('print.html'))   // party flyer + business cards for my party link (web/print.js); signed in with the app's token
@@ -512,6 +515,8 @@ export async function mountWeb(app, ctx) {
   appApi.get('/corrections', (req, res) => {
     res.json(ctx.observations.recent(req.me.id, { kinds: ['correction'], limit: 20 }).map(r => ({ id: r.id, ...r.data, at: r.at })))
   })
+
+  mountChannelsApi(appApi, ctx)   // Settings → where nudges reach you (web/channels.js)
 
   appApi.use(onError)
   app.use('/api/app', appApi)

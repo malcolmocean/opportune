@@ -421,3 +421,21 @@ input[type=number] { width: 88px; min-height: 40px; padding: 6px 12px; border-ra
 .src .endpoint .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px }
 .src .deliveries .delivery { font-size: 13px; color: var(--muted); padding: 6px 0; border-bottom: 1px dashed var(--line) }
 .src .deliveries pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 200px; overflow: auto; margin: 4px 0 }
+
+/* Settings → Where nudges reach you: number · name · switch, then the actions and ↑↓ on a line below */
+.ch-row { display: grid; grid-template-columns: 1.6em 1fr auto; grid-template-areas: "n lbl sw" ". ctl ctl"; align-items: center; column-gap: 10px; row-gap: 8px; padding: 12px 0; border-top: 1px solid var(--line) }
+.card > p + .ch-row { border-top: 0 }
+.ch-row .ch-n { grid-area: n; align-self: start; padding-top: 1px; font-weight: 700; color: var(--muted) }
+.ch-row .lbl { grid-area: lbl; min-width: 0 }
+.ch-row .lbl b { display: block; font-weight: 600 }
+.ch-row .lbl span { display: block; font-size: 13px; color: var(--muted) }
+.ch-row > .toggle { grid-area: sw; align-self: start }
+.ch-row .ch-ctl { grid-area: ctl; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0 }
+.ch-row .ch-ctl > .small.muted { overflow-wrap: anywhere }
+.ch-row .ch-ctl .grow { flex: 1 }
+.ch-row.off .lbl, .ch-row.off .ch-n { opacity: .5 }
+.ch-move { display: inline-flex; gap: 2px }
+.ch-move .btn { min-width: 34px; padding-left: 6px; padding-right: 6px }
+.ch-move .btn[disabled] { opacity: .3 }
+ol.guide { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 10px }
+ol.guide li { line-height: 1.45 }

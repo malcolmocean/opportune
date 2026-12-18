@@ -1,4 +1,5 @@
 import { uid, now } from './db.js'
+import { isUrgent } from './channels.js'
 import { localHour } from './geo.js'
 import { llmClock, localizeDates, nextLocalHour } from './time.js'
 import { log } from './log.js'
@@ -37,13 +38,13 @@ export function makeJudge(db, ctx) {
         }
         const d = J.record(personId, opp, verdict.verdict, verdict.reasoning)
         if (verdict.verdict === 'nudge') {
-          await ctx.nudges.send(personId, { text: verdict.text, actions: verdict.actions || [], decisionId: d.id, expiresAt: opp.expires_at }, { from: other })
+          await ctx.nudges.send(personId, { text: verdict.text, actions: verdict.actions || [], decisionId: d.id, expiresAt: opp.expires_at, urgent: isUrgent(opp) }, { from: other })
         } else if (verdict.verdict === 'ask' && verdict.ask) {
           // ask the other participant's agent first, then nudge with the answer
           const ans = await ctx.query.ask({ from: personId, to: other, kind: verdict.ask.kind || 'availability', text: verdict.ask.text, context: opp.summary })
           const follow = await J.decide(person, opp, { circlePolicy: policy, askedKind: verdict.ask.kind, answer: ans })
           const d2 = J.record(personId, opp, follow.verdict, `after asking ${J.nameOf(other)} (${ans.answer}): ${follow.reasoning}`)
-          if (follow.verdict === 'nudge') await ctx.nudges.send(personId, { text: follow.text, actions: follow.actions || [], decisionId: d2.id, expiresAt: opp.expires_at }, { from: other })
+          if (follow.verdict === 'nudge') await ctx.nudges.send(personId, { text: follow.text, actions: follow.actions || [], decisionId: d2.id, expiresAt: opp.expires_at, urgent: isUrgent(opp) }, { from: other })
         }
       }
     },

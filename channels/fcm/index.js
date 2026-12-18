@@ -13,6 +13,8 @@ export default {
   id: 'fcm', name: 'opportune Android app (push)', description: 'Nudges as native Android notifications with yes/veto buttons.',
   repo: 'https://github.com/malcolmocean/opportune/tree/main/channels/fcm',
   setup: [],
+  ready: ctx => ({ ready: !!ctx.env?.FIREBASE_SERVICE_ACCOUNT_JSON && !startError, missing: ctx.env?.FIREBASE_SERVICE_ACCOUNT_JSON ? [] : ['FIREBASE_SERVICE_ACCOUNT_JSON'] }),
+  describe: (_ctx, ids) => ids.length ? `${ids.length} ${ids.length === 1 ? 'phone' : 'phones'}` : null,
 
   async start(ctx) {
     const L = ctx.log('fcm')

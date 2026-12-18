@@ -6,6 +6,7 @@ import { startCron } from './core/cron.js'
 import { log } from './core/log.js'
 import { isValidTz } from './core/geo.js'
 import { mountEmail } from './channels/email/index.js'
+import { mountWhatsApp } from './channels/whatsapp/index.js'
 import { mountGoogle } from './web/google.js'
 import { mountLookComments } from './core/lookComments.js'
 
@@ -95,6 +96,9 @@ app.post('/app/claim', async (req, res) => {
 
 // ---- email magic-link sign-in and address verification (channels/email): /app/email/request, /app/email/verify/:code, /api/app/email ----
 mountEmail(app, ctx)
+
+// ---- WhatsApp Cloud API webhook (channels/whatsapp): GET verify handshake, POST inbound messages (signed) ----
+mountWhatsApp(app, ctx)
 
 // ---- Google: sign-in and the Google sources (web/google.js, core/google.js): /app/google/*, /api/app/google/*, /auth/google/callback ----
 mountGoogle(app, ctx)

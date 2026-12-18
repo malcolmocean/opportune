@@ -409,8 +409,25 @@ LLM with tools, two faces:
 
 ### Nudge / Channel
 `Nudge { to, text, actions: [{label, cb}], decisionId, expiresAt }`.
-Channels are plugins: native push (FCM) and Telegram from day one, email fallback.
+Channels are plugins (`channels/*`): native push (FCM, the Android app), Web Push (browser or Home Screen app),
+WhatsApp (Meta's Cloud API), Telegram, email. Each reaches a person through own identities of its kind.
 Every nudge records yes/veto/ignore → feeds trust graduation and dedupe.
+
+**Channel order** (`core/channels.js`, 2026-12-18). Default: app push → Web Push → WhatsApp → Telegram → (SMS) → email.
+A nudge goes to the first channel that delivers; a channel that throws (not set up, dead token, closed window with no
+template) passes it on. Each person can reorder, turn channels off, and choose whether an **urgent** nudge also goes to
+the next channel (`urgentTwo`, on by default). Urgent = the opportunity kind is in `URGENT_KINDS` (`messageElevation`)
+or an evidence item says `urgent: true`. Prefs live in kv `channels:<personId>`; Settings → "Where nudges reach you".
+- **No SMS for now** (Malcolm 2026-12-18: the Twilio number is not carrier-registered). `sms` already has its place in
+  the order and a label; a `channels/sms` plugin is all it takes.
+- **Web Push**: the service worker (`web/sw.js`, served at `/sw.js`) only shows pushes and opens the app on a tap; an
+  action button opens `/app?nudge=<id>&act=<key>` and the app answers with its own token. The worker holds no token.
+  One subscription per device (`webpush` identities), all of them get each nudge. iPhone needs a Home Screen install
+  (iOS 16.4+): the app shows a guide.
+- **WhatsApp**: linking is a message from the person ("link CODE" via a wa.me link), so WhatsApp proves the number;
+  the number also becomes their verified phone if no one holds it. Inside 24 hours of their last message: reply buttons.
+  Outside: the one approved utility template (`opportune_nudge`, `channels/whatsapp/README.md`); a reply opens the
+  window and the nudge comes back with buttons. "stop" unlinks.
 
 ### Decision + Review (day one, non-negotiable)
 Every Judge output is a `Decision { personId, opportunityId, verdict:

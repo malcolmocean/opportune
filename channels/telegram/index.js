@@ -86,6 +86,8 @@ export const HELP_TEXT = [
 export default {
   id: 'telegram', name: 'Telegram', description: 'Chat with your agent and get nudges in Telegram.',
   setup: [],
+  ready: ctx => ({ ready: !!ctx.env?.TELEGRAM_BOT_TOKEN, missing: ctx.env?.TELEGRAM_BOT_TOKEN ? [] : ['TELEGRAM_BOT_TOKEN'] }),
+  describe: (_ctx, ids) => ids[0]?.meta?.username ? `@${ids[0].meta.username}` : null,
   deepLink: (_ctx, code) => (me ? `https://t.me/${me.username}?start=${code}` : null),
 
   async start(ctx) {

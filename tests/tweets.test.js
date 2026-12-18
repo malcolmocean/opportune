@@ -115,10 +115,10 @@ describe('triggers/inTown', () => {
     ctx.people.addPlace(alex.id, { name: 'home', ...AUSTIN })
     ctx.people.addPlace(jess.id, { name: 'home', ...SF })
     ctx.people.addPlace(sam.id, { name: 'home', ...SF })
-    ctx.people.setRel(jess.id, alex.id, { wantMore: true })
-    ctx.people.setRel(alex.id, jess.id, { wantMore: false })
-    ctx.people.setRel(sam.id, alex.id, { wantMore: false })   // Sam is a friend but nobody wants more
-    ctx.people.setRel(alex.id, sam.id, { wantMore: false })
+    ctx.people.setRel(jess.id, alex.id, { circles: ['seek'] })
+    ctx.people.setRel(alex.id, jess.id, { circles: ['happy'] })
+    ctx.people.setRel(sam.id, alex.id, { circles: ['happy'], policy: { kinds: { inTown: 'never' } } })   // Sam is a friend but never wants to hear Alex is in town
+    ctx.people.setRel(alex.id, sam.id, { circles: ['happy'] })
   })
   const mention = (text, place, window, id = String(Math.random())) => ({
     kind: 'mention', at: new Date().toISOString(), dedupeKey: id, data: { text, provider: 'twitter', url: `https://x.com/alex/status/${id}`, inferredPlace: place, inferredWindow: window },
@@ -136,17 +136,18 @@ describe('triggers/inTown', () => {
     assert.ok(matchesCity('LA', la))
     assert.ok(!matchesCity('Austin', sf))
   })
-  test('emits inTown to the local friend who wants more, with window and dedupe', async () => {
+  test('emits inTown to the local friend whose circle policy allows it, with window and dedupe', async () => {
     const window = { start: inDays(2), end: inDays(6) }
     await ctx.observations.ingest(alex.id, 'tweets', [mention('in SF next week for a conf', 'San Francisco', window, 't1')])
     const rows = opps()
-    assert.equal(rows.length, 1, 'only Jess (Sam: nobody wants more)')
+    assert.equal(rows.length, 1, 'only Jess (Sam: inTown is never)')
     const o = rows[0]
     assert.equal(o.primary_id, jess.id)
     assert.deepEqual(o.participants, [alex.id, jess.id])
     assert.match(o.summary, /^Alex tweeted they're in SF /)
     assert.match(o.summary, new RegExp(`${day(window.start)}–${day(window.end).replace(/^\w+ /, '')}|${day(window.start)}–${day(window.end)}`))
-    assert.match(o.summary, /Jess \(SF\) wants to see more of Alex\./)
+    assert.match(o.summary, /Jess lives in SF\./)
+    assert.doesNotMatch(o.summary, /Seek out|Happy to see/, 'circle names stay out of the summary')
     assert.equal(o.expires_at, new Date(window.end).toISOString())
     assert.equal(o.dedupe_key, `intown:${alex.id}:${jess.id}:san-francisco:${isoWeek(window.start)}`)
     assert.equal(o.evidence[0].tweetUrl, 'https://x.com/alex/status/t1')
@@ -162,19 +163,21 @@ describe('triggers/inTown', () => {
     const ctx2 = await buildContext(env, { dbPath: ':memory:' })
     const a = ctx2.people.create({ displayName: 'Alex' }), j = ctx2.people.create({ displayName: 'Jess' })
     ctx2.people.addPlace(j.id, { name: 'home', ...SF })
-    ctx2.people.setRel(a.id, j.id, { wantMore: true })   // only A wants more; still fine
+    ctx2.people.setRel(j.id, a.id, {})   // Jess's edge, in her default circle (Happy to see): inTown is cheap, so allowed
     const [opp] = inTown.run(ctx2, { observation: { ...mention('in SF!', 'San Francisco', null), person_id: a.id }, person: a })
     assert.ok(opp)
     const ttl = new Date(opp.expiresAt) - Date.now()
     assert.ok(ttl > 6.9 * 864e5 && ttl < 7.1 * 864e5)
-    assert.match(opp.summary, /Alex wants to see more of Jess \(SF\)\./)
+    assert.match(opp.summary, /Jess lives in SF\./)
+    ctx2.people.setRel(j.id, a.id, { policy: { kinds: { inTown: 'never' } } })
+    assert.deepEqual(inTown.run(ctx2, { observation: { ...mention('in SF again!', 'San Francisco', null), person_id: a.id }, person: a }), [], 'never: no opportunity')
   })
   test('a local who lives in the same city as the tweeter is not told', async () => {
     const ctx2 = await buildContext(env, { dbPath: ':memory:' })
     const a = ctx2.people.create({ displayName: 'Alex' }), j = ctx2.people.create({ displayName: 'Jess' })
     ctx2.people.addPlace(a.id, { name: 'home', lat: 37.79, lng: -122.41 })
     ctx2.people.addPlace(j.id, { name: 'home', ...SF })
-    ctx2.people.setRel(j.id, a.id, { wantMore: true })
+    ctx2.people.setRel(j.id, a.id, { circles: ['seek'] })
     assert.deepEqual(inTown.run(ctx2, { observation: mention('back in SF', 'San Francisco', null), person: a }), [])
   })
   test('bonus: mentions a party the local is hosting in the window', async () => {

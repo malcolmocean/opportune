@@ -12,7 +12,7 @@ async function setup() {
   ctx.people.update(mal.id, { onboarding: { step: 'done' } })
   ctx.people.addPlace(mal.id, { name: 'home', ...HOME, radiusM: 120 })
   const jess = ctx.people.create({ displayName: 'Jess' })
-  ctx.people.setRel(mal.id, jess.id, { tier: 'friend', wantMore: true })
+  ctx.people.setRel(mal.id, jess.id, { tier: 'friend', circles: ['seek'] })
   const sc = ctx.sources.connect(mal.id, SOURCE_ID, {})
   return { ctx, mal, jess, sc }
 }

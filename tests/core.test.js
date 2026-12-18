@@ -6,7 +6,7 @@ const mk = async () => {
   const ctx = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '' }, { dbPath: ':memory:' })
   const jess = ctx.people.create({ displayName: 'Jess' }), eileen = ctx.people.create({ displayName: 'Eileen' })
   for (const p of [jess, eileen]) ctx.people.update(p.id, { onboarding: { step: 'done' }, policy: { quietHours: { start: 99, end: 99 } } })
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: true }); ctx.people.setRel(eileen.id, jess.id, { wantMore: false })
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['seek'] }); ctx.people.setRel(eileen.id, jess.id, { circles: ['happy'] })
   ctx.people.addPlace(eileen.id, { name: 'home', lat: 37.7745, lng: -122.4365 })
   return { ctx, jess, eileen }
 }
@@ -54,13 +54,14 @@ test('coAttendance: same url on two calendars', async () => {
   assert.equal(ctx.db.all(`select * from decisions where opportunity_id = ?`, opp.id).length, 2)
 })
 
-test('judge gate: no wantMore either side → suppress, logged', async () => {
+test('judge gate: circle policy says never → suppress, logged', async () => {
   const { ctx, jess, eileen } = await mk()
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: false })
+  ctx.people.setRel(jess.id, eileen.id, { policy: { kinds: { nearby: 'never' } } })
+  ctx.people.setRel(eileen.id, jess.id, { policy: { kinds: { nearby: 'never' } } })
   await ctx.observations.ingest(eileen.id, 'manual', [{ kind: 'location', data: { lat: 37.7745, lng: -122.4365, placeName: 'Duboce Park' } }])
   await ctx.observations.ingest(jess.id, 'manual', [{ kind: 'location', data: { lat: 37.7738, lng: -122.4372 } }])
   const d = ctx.db.get(`select * from decisions`)
-  assert.equal(d.verdict, 'suppress'); assert.match(d.reasoning, /wantMore for (Jess|Eileen)$/, 'names, not ids')
+  assert.equal(d.verdict, 'suppress'); assert.match(d.reasoning, /^gate: never: nearby \(very-cheap\); your setting for (Jess|Eileen)$/, 'names, not ids')
   assert.ok(!d.reasoning.includes(jess.id) && !d.reasoning.includes(eileen.id))
 })
 
@@ -79,12 +80,12 @@ test('query: availability respects grants and rate limit; plans needs trusted', 
   assert.match(rl.reason, /rate limited/)
 })
 
-test('invite: one-time, creates both edges with wantMore on inviter side', async () => {
+test('invite: one-time, creates both edges; each side lands in its own default circle', async () => {
   const { ctx, jess } = await mk()
   const { code } = ctx.people.invite(jess.id, { inviteeName: 'Sam' })
   const sam = ctx.people.create({ displayName: 'Sam' })
   assert.equal(ctx.people.acceptInvite(code, sam.id).id, jess.id)
-  assert.equal(ctx.people.rel(jess.id, sam.id).want_more, 1)
-  assert.equal(ctx.people.rel(sam.id, jess.id).want_more, 0)
+  assert.deepEqual(ctx.circles.of(jess.id, sam.id).map(c => c.key), ['happy'])
+  assert.deepEqual(ctx.circles.of(sam.id, jess.id).map(c => c.key), ['happy'])
   assert.equal(ctx.people.acceptInvite(code, sam.id), null)
 })

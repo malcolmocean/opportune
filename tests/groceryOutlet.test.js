@@ -8,7 +8,7 @@ test('grocery outlet chain with veto', async () => {
   const ctx = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '', JUDGE_STUB: 'ask' }, { dbPath: ':memory:' })
   const jess = ctx.people.create({ displayName: 'Jess' }), eileen = ctx.people.create({ displayName: 'Eileen' })
   for (const p of [jess, eileen]) ctx.people.update(p.id, { onboarding: { step: 'done' }, policy: { quietHours: { start: 99, end: 99 }, dropinDefault: 'ask' } })
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: true }); ctx.people.setRel(eileen.id, jess.id, { wantMore: true })
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['seek'] }); ctx.people.setRel(eileen.id, jess.id, { circles: ['seek'] })
   ctx.people.addPlace(eileen.id, { name: 'home', lat: 37.7745, lng: -122.4365 })
   ctx.sources.connect(eileen.id, 'locationPost', {})
   await ctx.observations.ingest(eileen.id, 'manual', [{ kind: 'location', data: { lat: 37.7745, lng: -122.4365, placeName: 'home' } }])

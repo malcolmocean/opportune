@@ -13,7 +13,7 @@ const mk = async (extra = {}) => {
   const ctx = await buildContext({ ...env, ...extra }, { dbPath: ':memory:' })
   const jess = ctx.people.create({ displayName: 'Jess' }), eileen = ctx.people.create({ displayName: 'Eileen' })
   for (const p of [jess, eileen]) ctx.people.update(p.id, { onboarding: { step: 'done' }, policy: { quietHours: { start: 99, end: 99 } } })
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: true }); ctx.people.setRel(eileen.id, jess.id, { wantMore: true })
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['seek'] }); ctx.people.setRel(eileen.id, jess.id, { circles: ['seek'] })
   return { ctx, jess, eileen }
 }
 const fakeReq = (query = {}, headers = {}) => ({ query, get: h => headers[h.toLowerCase()] })
@@ -51,11 +51,12 @@ test('7. admin.html is served from core/ only through the token check, not the /
   } finally { server.close() }
 })
 
-test('2. reviewable/suppressedSince exclude relationship gates (no relationship, neither side wantMore); admin counts match', async () => {
+test('2. reviewable/suppressedSince exclude relationship gates (no relationship, old wantMore gates, never); admin counts match', async () => {
   const { ctx, jess, eileen } = await mk()
   const o = opp(ctx, [jess.id, eileen.id], jess.id, 'Jess and Eileen are near')
   ctx.judge.record(jess.id, o, 'suppress', 'gate: neither side marked wantMore for Eileen')
   ctx.judge.record(jess.id, o, 'suppress', 'gate: no relationship with Eileen')
+  ctx.judge.record(jess.id, o, 'suppress', 'gate: never: nearby (very-cheap); your setting for Eileen')
   const keep = ctx.judge.record(jess.id, o, 'suppress', 'gate: quiet hours')
   const nudge = ctx.judge.record(jess.id, o, 'nudge', 'worth it')
   const since = new Date(Date.now() - 3600e3).toISOString()
@@ -69,8 +70,9 @@ test('3. gate reasons name people, never ids', async () => {
   const { ctx, jess, eileen } = await mk()
   const stranger = ctx.people.create({ displayName: 'Sam' })
   assert.equal(ctx.judge.gate(ctx.people.get(jess.id), { kind: 'nearby', participants: [jess.id, stranger.id] }), 'no relationship with Sam')
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: false }); ctx.people.setRel(eileen.id, jess.id, { wantMore: false })
-  assert.equal(ctx.judge.gate(ctx.people.get(jess.id), { kind: 'nearby', participants: [jess.id, eileen.id] }), 'neither side marked wantMore for Eileen')
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['maybe'] })
+  ctx.circles.update(jess.id, ctx.circles.byKey(jess.id, 'maybe').id, { policy: { kinds: { nearby: 'never' } } })
+  assert.equal(ctx.judge.gate(ctx.people.get(jess.id), { kind: 'nearby', participants: [jess.id, eileen.id] }), 'never: nearby (very-cheap); Eileen is in If it comes up')
 })
 
 test('18. daily cap counts only Judge nudges (decision_id set)', async () => {
@@ -133,13 +135,16 @@ test('12. deliverNudge signs as the local `from` when given, else falls back to 
 test('9. setRel only updates whitelisted columns; the agent tool keeps working for them', async () => {
   const { ctx, jess, eileen } = await mk()
   const before = ctx.db.get('select * from relationships where from_id = ? and to_id = ?', jess.id, eileen.id)
-  const r = ctx.people.setRel(jess.id, eileen.id, { tier: 'trusted', wantMore: false, travel: 2, note: 'n', grants: { seePlans: false }, via: { tier: 'friend' }, vouch: true, created_at: 'hacked', from_id: eileen.id, 'tier = 1; --': 'x' })
-  assert.equal(r.tier, 'trusted'); assert.equal(r.want_more, 0); assert.equal(r.travel, 2); assert.equal(r.note, 'n'); assert.equal(r.vouch, 1)
+  const r = ctx.people.setRel(jess.id, eileen.id, { tier: 'trusted', circles: ['happy'], travel: 2, note: 'n', grants: { seePlans: false }, via: { tier: 'friend' }, vouch: true, created_at: 'hacked', from_id: eileen.id, 'tier = 1; --': 'x' })
+  assert.equal(r.tier, 'trusted'); assert.equal(r.travel, 2); assert.equal(r.note, 'n'); assert.equal(r.vouch, 1)
+  assert.deepEqual(ctx.circles.of(jess.id, eileen.id).map(c => c.key), ['happy'])
   assert.deepEqual(r.grants, { seePlans: false }); assert.deepEqual(r.via, { tier: 'friend' })
   assert.equal(r.created_at, before.created_at); assert.equal(r.from_id, jess.id)
   const tool = ctx.agent.tools(ctx.people.get(jess.id)).find(t => t.name === 'update_relationship')
-  const r2 = tool.run({ friendId: eileen.id, wantMore: true, note: 'via llm', bogus: 1 })
-  assert.equal(r2.want_more, 1); assert.equal(r2.note, 'via llm')
+  const r2 = tool.run({ friendId: eileen.id, circles: ['Seek out'], note: 'via llm', bogus: 1 })
+  assert.deepEqual(r2.circles, ['Seek out']); assert.equal(r2.note, 'via llm')
+  assert.deepEqual(tool.run({ friendId: eileen.id, travel: 9 }), { error: 'travel is 0..3' })
+  assert.deepEqual(tool.run({ friendId: 'nobody', note: 'x' }), { error: 'not a friend' })
 })
 
 test('13. fanout skips shadow people and remote people with no edge back', async () => {
@@ -147,7 +152,7 @@ test('13. fanout skips shadow people and remote people with no edge back', async
   const shadow = ctx.people.create({ displayName: 'Maps Person' }); ctx.people.update(shadow.id, { onboarding: { step: 'shadow' } })
   const remoteNoBack = ctx.people.create({ id: 'r1', displayName: 'R1', remote: true, nodeUrl: 'http://r.test', pubkey: 'K' })
   const remoteBack = ctx.people.create({ id: 'r2', displayName: 'R2', remote: true, nodeUrl: 'http://r.test', pubkey: 'K' })
-  for (const p of [shadow, remoteNoBack, remoteBack]) ctx.people.setRel(jess.id, p.id, { wantMore: true })
+  for (const p of [shadow, remoteNoBack, remoteBack]) ctx.people.setRel(jess.id, p.id, { circles: ['seek'] })
   ctx.people.setRel(remoteBack.id, jess.id, {})
   const asked = []
   ctx.federation.ask = async (target) => { asked.push(target.id); return { answer: 'likely' } }

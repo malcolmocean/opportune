@@ -141,8 +141,8 @@ test('GET /api/admin/usage returns the raw aggregation with since/groupBy', asyn
 })
 
 test('judge passes meta { personId, process: "judge" } to ctx.llm.json', async () => {
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: true })
-  ctx.people.setRel(eileen.id, jess.id, { wantMore: true })
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['seek'] })
+  ctx.people.setRel(eileen.id, jess.id, { circles: ['seek'] })
   const calls = []
   const real = ctx.llm
   ctx.llm = {

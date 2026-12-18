@@ -21,27 +21,22 @@ export default {
     const out = []
     for (const f of ctx.people.all()) {
       if (f.id === a.id) continue
-      const af = ctx.people.rel(a.id, f.id), fa = ctx.people.rel(f.id, a.id)
-      if (!af && !fa) continue
-      if (!(af?.want_more || fa?.want_more)) continue
+      // F is the one told, so F's own circle policy toward A decides (it needs F's edge to A)
+      if (!ctx.circles.allows(f.id, a.id, 'inTown')) continue
       const city = cityFor(homeOf(ctx, f), ctx.geo.distanceM)
       if (!city || !matchesCity(place, city)) continue
       if (myCity && myCity.slug === city.slug) continue   // A lives there too; not news
-      out.push(opp(ctx, { a, f, af, fa, city, o, window, now }))
+      out.push(opp(ctx, { a, f, city, o, window, now }))
     }
     return out
   },
 }
 
-function opp(ctx, { a, f, af, fa, city, o, window, now }) {
+function opp(ctx, { a, f, city, o, window, now }) {
   const label = city.short || city.name
   const expiresAt = window?.end || new Date(now + DEFAULT_TTL_MS).toISOString()
   const when = window ? fmtWindow(window, f.tz) : ''
-  const wants = af?.want_more && fa?.want_more
-    ? `${f.display_name} (${label}) and ${a.display_name} both want to see more of each other.`
-    : fa?.want_more ? `${f.display_name} (${label}) wants to see more of ${a.display_name}.`
-    : `${a.display_name} wants to see more of ${f.display_name} (${label}).`
-  let summary = `${a.display_name} tweeted they're in ${label}${when ? ' ' + when : ''}. ${wants}`
+  let summary = `${a.display_name} tweeted they're in ${label}${when ? ' ' + when : ''}. ${f.display_name} lives in ${label}.`
   const evidence = [{ kind: 'mention', who: a.id, tweetUrl: o.data.url, text: o.data.text, place: o.data.inferredPlace, window, at: o.at }]
   const [ws, we] = window ? [window.start, window.end] : [new Date(now).toISOString(), expiresAt]
   const hosted = ctx.observations.eventsIn(f.id, ws, we).find(e => (e.data?.attendees?.length || 0) >= 3 || HOSTING.test(e.data?.title || ''))

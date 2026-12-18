@@ -27,8 +27,8 @@ async function setup() {
   ctx.people.addPlace(mal.id, { name: 'office', ...OFFICE, radiusM: 150 })
   const jess = ctx.people.create({ displayName: 'Jess' })
   ctx.people.update(jess.id, { onboarding: { step: 'done' } })
-  ctx.people.setRel(mal.id, jess.id, { tier: 'friend', wantMore: true })
-  ctx.people.setRel(jess.id, mal.id, { tier: 'friend', wantMore: true })
+  ctx.people.setRel(mal.id, jess.id, { tier: 'friend', circles: ['seek'] })
+  ctx.people.setRel(jess.id, mal.id, { tier: 'friend', circles: ['seek'] })
   ctx.sources.connect(mal.id, SOURCE_ID, { email: 'malcolm@example.com', cookies: normalizeCookies(COOKIES) })
   return { ctx, mal, jess }
 }
@@ -87,14 +87,14 @@ test('poll: matches existing friends by name, creates shadow people, ingests und
   assert.equal(jl[0].data.battery, 77)
   assert.equal(jl[0].data.address, '1 Some St')
   assert.equal(jl[0].data.placeName, "Malcolm's office")
-  // Eileen became a shadow person, friend of Malcolm, wantMore false
+  // Eileen became a shadow person, friend of Malcolm, in none of his circles (feed-only)
   assert.equal(ctx.people.all().length, peopleBefore + 1)
   const eileen = ctx.people.all().find(p => p.display_name === 'Eileen Kim')
   assert.ok(eileen)
   assert.deepEqual({ step: eileen.onboarding.step, via: eileen.onboarding.via, ownerId: eileen.onboarding.ownerId }, { step: 'shadow', via: SOURCE_ID, ownerId: mal.id })
   const rel = ctx.people.rel(mal.id, eileen.id)
   assert.equal(rel.tier, 'friend')
-  assert.equal(rel.want_more, 0)
+  assert.deepEqual(ctx.circles.of(mal.id, eileen.id), [])
   assert.equal(ctx.people.rel(eileen.id, mal.id), null, 'no reverse edge invented for a shadow')
   const el = locs(ctx, eileen.id)
   assert.equal(el.length, 1)
@@ -104,7 +104,7 @@ test('poll: matches existing friends by name, creates shadow people, ingests und
   const ml = locs(ctx, mal.id)
   assert.equal(ml.length, 1)
   assert.equal(ml[0].data.placeName, 'office')
-  // the nearby trigger saw Malcolm + Jess (both wantMore) 100m apart, neither at home
+  // the nearby trigger saw Malcolm + Jess (each in the other's Seek out) 100m apart, neither at home
   const opp = ctx.db.all(`select * from opportunities where kind = 'nearby'`)
   assert.ok(opp.some(o => o.participants.includes(jess.id) && o.participants.includes(mal.id)), 'nearby opportunity for Malcolm+Jess')
 

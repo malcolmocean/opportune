@@ -73,7 +73,7 @@ test('guest list: a shadow person (Maps sharing) is matched as off-system, not a
   // what sources/mapsSharing resolveContact() does
   const shadow = ctx.people.create({ displayName: 'Eileen Kane', tz: TZ })
   ctx.people.update(shadow.id, { onboarding: { step: 'shadow', via: 'mapsSharing', ownerId: me.id } })
-  ctx.people.setRel(me.id, shadow.id, { tier: 'friend', wantMore: false, note: 'shares Google Maps location with you' })
+  ctx.people.setRel(me.id, shadow.id, { tier: 'friend', circles: ['happy'], note: 'shares Google Maps location with you' })
   await ctx.observations.ingest(me.id, 'gmailRsvp', [event([{ name: 'Eileen Kane', role: 'host' }])])
   await settle()
   const all = opps(ctx)
@@ -114,7 +114,7 @@ test('both on the system: each side\'s own guest list tells that side; the share
   const { ctx, me } = await mk()
   const jess = ctx.people.create({ displayName: 'Jess', tz: TZ })
   ctx.people.update(jess.id, { onboarding: { step: 'done' }, policy: { quietHours: { start: 99, end: 99 } } })
-  ctx.people.setRel(me.id, jess.id, { wantMore: true }); ctx.people.setRel(jess.id, me.id, { wantMore: false })
+  ctx.people.setRel(me.id, jess.id, { circles: ['seek'] }); ctx.people.setRel(jess.id, me.id, { circles: ['happy'] })
   // my event lists Jess → tell me (the match came from my list)
   await ctx.observations.ingest(me.id, 'gmailRsvp', [event([{ name: 'Jess' }])])
   let all = opps(ctx)
@@ -138,7 +138,7 @@ test('both on the system: each side\'s own guest list tells that side; the share
 test('both on the system: friend matched by name is not also emitted as a contacts match', async () => {
   const { ctx, me } = await mk()
   const jess = ctx.people.create({ displayName: 'Jess Lee', tz: TZ })
-  ctx.people.setRel(me.id, jess.id, { wantMore: true })
+  ctx.people.setRel(me.id, jess.id, { circles: ['seek'] })
   ctx.people.addContacts(me.id, [{ name: 'Jess Lee', emails: ['jess@example.com'] }])
   await ctx.observations.ingest(me.id, 'gmailRsvp', [event([{ name: 'Jess Lee', email: 'jess@example.com' }])])
   const all = opps(ctx)

@@ -33,13 +33,13 @@ export default {
   },
 }
 
-// A moved: for each wantMore friend F with a home within RADIUS_M of A, who is home → opportunity (primary A).
+// A moved: for each friend F (A's circle policy for 'dropin' is not 'never') with a home within RADIUS_M of A, who is home → opportunity (primary A).
 function onLocation(ctx, a, o) {
   const here = o.data
   if (here?.lat == null) return []
   if (atHome(ctx, a.id, o)) return []          // A at their own home is not a drop-in
   const out = []
-  for (const f of wantMoreFriends(ctx, a.id)) {
+  for (const f of ctx.circles.friendsFor(a.id, 'dropin', ctx.people.friendsOf(a.id))) {
     const home = homePlace(ctx, f.id)
     if (!home) continue
     const d = ctx.geo.distanceM(here, home)
@@ -52,14 +52,14 @@ function onLocation(ctx, a, o) {
   return out
 }
 
-// F flipped porchlight (not to closed): which wantMore friends are within RADIUS_M of F's home right now?
+// F flipped porchlight (not to closed): which friends (whose own policy toward F allows 'dropin') are within RADIUS_M of F's home right now?
 function onStatus(ctx, f, o) {
   if (!o.data?.porchlight || o.data.porchlight === 'closed') return []
   if (o.until && o.until < new Date().toISOString()) return []
   const home = homePlace(ctx, f.id)
   if (!home) return []
   const out = []
-  for (const a of wantMoreFriends(ctx, f.id)) {
+  for (const a of dropinCandidates(ctx, f.id)) {
     const aLoc = ctx.observations.latest(a.id, 'location', { within: HOME_FRESH_MS })
     if (aLoc?.data?.lat == null) continue
     if (atHome(ctx, a.id, aLoc)) continue
@@ -77,7 +77,7 @@ function onStatus(ctx, f, o) {
 function arrival(ctx, { a, aLoc, f, home }) {
   const h = history(ctx, a.id, aLoc)
   if (inVehicle(aLoc, h.motions)) {
-    const travel = ctx.people.rel(a.id, f.id)?.travel ?? 1    // A's own number, never shown to F; it only decides whether we fire
+    const travel = ctx.circles.travel(a.id, f.id)    // A's own number (per person, else A's circles), never shown to F; it only decides whether we fire
     return travel >= TRAVEL_WOULD_DRIVE ? { ok: true, arrivedBy: 'car', moving: true } : { ok: false }
   }
   const parkedAt = lastVehicleAt(h, aLoc)
@@ -111,15 +111,9 @@ function build(ctx, { a, aLoc, f, home, distanceM, arrival: { arrivedBy, moving 
   }
 }
 
-// Friends in either direction where at least one side marked wantMore.
-function wantMoreFriends(ctx, personId) {
-  const seen = new Map()
-  for (const f of ctx.people.friendsOf(personId)) {
-    if (f.want_more || ctx.people.rel(f.id, personId)?.want_more) seen.set(f.id, f)
-  }
-  // edges pointing at us where we have no edge back (they want more of us; still a drop-in candidate)
-  for (const r of ctx.db.all('select from_id from relationships where to_id = ? and want_more = 1', personId)) {
-    if (!seen.has(r.from_id)) { const p = ctx.people.get(r.from_id); if (p) seen.set(p.id, p) }
-  }
-  return [...seen.values()]
+// People with an edge to F whose own circle policy toward F allows a 'dropin' (A is the one nudged, so A's policy decides).
+function dropinCandidates(ctx, fId) {
+  return ctx.db.all('select from_id from relationships where to_id = ?', fId)
+    .filter(r => ctx.circles.allows(r.from_id, fId, 'dropin'))
+    .map(r => ctx.people.get(r.from_id)).filter(Boolean)
 }

@@ -66,7 +66,7 @@ app.post('/app/register', async (req, res) => {
   const sc = ctx.sources.connect(p.id, 'opportuneApp', { device: device || {} })
   const { appUrl } = await import('./web/routes.js')
   const tg = ctx.plugins.channels.telegram?.deepLink?.(ctx, `link-${sc.token}`)
-  res.json({ personId: p.id, ingestUrl: ctx.sources.ingestUrl(sc), manageUrl: appUrl(ctx, p.id), telegramLink: tg, inviter: inv ? ctx.people.get(inv.inviter_id)?.display_name : null, wantMore: inv ? !!inv.want_more : null })
+  res.json({ personId: p.id, ingestUrl: ctx.sources.ingestUrl(sc), manageUrl: appUrl(ctx, p.id), telegramLink: tg, inviter: inv ? ctx.people.get(inv.inviter_id)?.display_name : null })
 })
 
 // ---- app state for the web app: my porchlight (with remaining time) and my friends' porchlights, strong vs fading.
@@ -89,7 +89,8 @@ app.get('/api/app/state', async (req, res) => {
     if (!rel?.effectiveGrants?.askDropin) return null
     const l = porchlight(ctx, f), pres = presence(ctx, f.id), call = callMe(ctx, f)
     const d = myPres.loc && pres.home ? ctx.geo.distanceM(myPres.loc.data, pres.home) : null
-    return { d, row: { id: f.id, name: f.display_name, wantMore: !!f.outgoing?.want_more, theyWantMore: !!f.incoming?.want_more, story: f.story || null,
+    // circles: MY circles for them (private to me); never anything about how they rate me
+    return { d, row: { id: f.id, name: f.display_name, circles: ctx.circles.of(me.id, f.id).map(c => c.name), story: f.story || null,
       porchlight: { state: l.state, source: l.source, until: l.until || null, remainingMin: remaining(l), strength: strength(l), note: l.note || null },
       callme: callView(call, f.id, true),
       home: pres.isHome ? 'home' : pres.loc ? 'out' : 'unknown', hasHome: !!pres.home,
@@ -148,7 +149,7 @@ app.get('/i/:code', (req, res) => {
   const inviter = ctx.people.get(inv.inviter_id)
   const tg = ctx.plugins.channels.telegram?.deepLink?.(ctx, req.params.code)
   const who = esc(inviter.display_name || 'A friend')
-  const headline = inv.want_more ? `${who} wants to see more of you.` : `${who} would like to stay in touch.`
+  const headline = `${who} invited you to opportune.`
   res.type('html').send(readFileSync('web/invite.html', 'utf8')
     .replaceAll('{{headline}}', headline).replaceAll('{{inviter}}', who)
     .replaceAll('{{app}}', `/app?invite=${encodeURIComponent(req.params.code)}`).replaceAll('{{tgDisplay}}', tg ? '' : 'display:none')

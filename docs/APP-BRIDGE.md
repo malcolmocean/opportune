@@ -17,7 +17,7 @@ buttons, contacts, and keeping the token.
 | `GET /api/app/state?token=` | token | me + my porchlight (with `remainingMin`, `strength`) + friends' porchlights + recent nudges |
 | `POST /api/app/session {device?, tz?}` | token | ingest URL, `manageUrl`, Telegram/push state, `declinedSources`, `me.email` |
 | `PATCH /api/app/me {declinedSources: [sourceId]}` | token | sources the person said "not for me" to (hidden, out of the progress denominator) |
-| `POST /api/app/invites {name, wantMore?}` | token | one-time invite link for someone new → `{ name, wantMore, code, url }` (what Telegram's `/invite` does) |
+| `POST /api/app/invites {name, circle?}` | token | one-time invite link for someone new → `{ name, circle: {id, name}, code, url }` (what Telegram's `/invite` does). `circle` is one of my circle ids; default: my default circle. The link never says which. |
 | `POST /api/app/email {email}` | token | Settings → You → Email: sends a verification link, `{ ok: true }` |
 | `POST /ingest/opportuneApp/<token>` | token in URL | `[locations]`, `{ fcmToken, device }`, `{ nudgeResponse: {nudgeId, key} }`, `{ status: { porchlight, hours?, until?, note? } }`, `{ home: {lat, lng} }`, `{ contacts: [...] }` |
 | `GET /api/manage/*` | token | friends/grants/sources/review/policy/map (see web/routes.js); the same token works. `POST /api/manage/sources` keeps a stored secret when the form leaves it blank |

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { openDb } from './db.js'
 import { loadPlugins } from './plugins.js'
 import { makePeople } from './people.js'
+import { makeCircles } from './circles.js'
 import { makeObservations } from './observations.js'
 import { makeOpportunities } from './opportunities.js'
 import { makeJudge } from './judge.js'
@@ -21,7 +22,9 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   const ctx = { db, env, events: new EventEmitter(), log, geo }
   ctx.plugins = await loadPlugins()
   ctx.llm = makeLlm(env, db)
-  ctx.people = makePeople(db, env, ctx.events)
+  ctx.circles = makeCircles(db)
+  ctx.circles.migrate()   // once: want_more → Seek out / Happy to see
+  ctx.people = makePeople(db, env, ctx.events, ctx.circles)
   ctx.observations = makeObservations(db, ctx)
   ctx.opportunities = makeOpportunities(db, ctx)
   ctx.judge = makeJudge(db, ctx)

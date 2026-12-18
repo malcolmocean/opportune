@@ -147,7 +147,7 @@ function renderOnboard(msg) {
     const name = h('input', { type: 'text', name: 'name', placeholder: 'What should friends call you?', autocomplete: 'name' })
     const form = h('form', {}, code, name, e, h('button', { type: 'submit', class: 'btn block' }, 'Join'))
     form.addEventListener('submit', submit(form, e, () => register({ inviteCode: code.value.trim(), displayName: name.value.trim() })))
-    way('invite', 'I have an invite code', 'Someone wants to see more of you.', form) }
+    way('invite', 'I have an invite code', 'A friend invited you. Joining connects you two.', form) }
   // 2. fresh
   { const e = err(), name = h('input', { type: 'text', name: 'name', placeholder: 'What should friends call you?', autocomplete: 'name' })
     const form = h('form', {}, name, e, h('button', { type: 'submit', class: 'btn block' }, 'Start'))
@@ -200,7 +200,7 @@ async function finishOnboarding(bundle) {
   token = bundle.ingestUrl.split('/').pop()
   ls.set(KEY, token); ls.set('opportune.signedOut', null)
   ls.set('opportune.telegramLink', bundle.telegramLink || null)
-  ls.set('opportune.hello', bundle.inviter ? `${bundle.wantMore === false ? `You and ${bundle.inviter} are connected.` : `${bundle.inviter} wants to see more of you.`} Flip your porchlight on when you're around.`
+  ls.set('opportune.hello', bundle.inviter ? `You and ${bundle.inviter} are connected. Flip your porchlight on when you're around.`
     : bundle.displayName ? null : 'You\'re in. Set your porchlight, then invite someone from People.')   // a returning sign-in needs no banner; the name is in the header
   bridge.setIngestUrl(bundle.ingestUrl)   // the shell starts its services; location only if already granted, so we ask next
   const u = new URL(location.href); for (const k of ['invite', 'token', 'claim']) u.searchParams.delete(k); history.replaceState(null, '', u.pathname + u.search + '#home')
@@ -334,7 +334,7 @@ function friendCard(f) {
   const call = f.callme || { on: false }
   const card = h('div', { class: 'card friend', 'data-state': pl.state, 'data-call': call.on ? 'on' : 'off', 'data-id': f.id },
     lanternEl(pl.state, { strength: pl.strength, size: 52 }),
-    h('div', {}, h('div', { class: 'name' }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name), f.wantMore && h('span', { class: 'star', title: 'you want to see more of them' }, '★'), f.theyWantMore && !f.wantMore && h('span', { class: 'small muted' }, 'wants more of you')),
+    h('div', {}, h('div', { class: 'name' }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name), f.circles?.length ? h('span', { class: 'tag', title: 'your circles for them (private)' }, f.circles.join(' · ')) : null),
       call.on && h('div', { class: 'callme-line' }, `Call me on${call.remainingMin != null ? ` · ${fmtMin(call.remainingMin)} left` : ''}`, call.note && h('span', { class: 'note' }, ` “${call.note}”`)),
       h('div', { class: 'state' }, stateLine), where && h('div', { class: 'where' }, where), pl.note && h('div', { class: 'note' }, `“${pl.note}”`), f.story && storyEl(f.story)))
   const act = h('div', { class: 'act' })
@@ -589,14 +589,34 @@ const TIERS = ['acquaintance', 'friend', 'trusted']
 const TRAVEL = ['not out of my way', 'a few blocks', 'across town', 'a real trip']
 const THEIRS = { askAvailability: 'I can ask if they\'re free', askDropin: 'I can ask to drop by', autoYesDropin: 'auto-yes to my drop-ins', askWhereabouts: 'I can ask where they are', seeLocationLive: 'they share live location', seePlans: 'I can see their plans' }
 
+// Circles (core/circles.js): my private groups of friends, each with a nudge policy. Friends never see them.
+const LEVEL_WORDS = { some: 'anything worth it', cheap: 'cheap things', 'very-cheap': 'very cheap things only', none: 'nothing (feed only)' }
+const EFFORT_WORDS = { 'very-cheap': 'very cheap', cheap: 'cheap', some: 'some effort' }
+const VERDICT_WORDS = { nudge: 'nudge me', 'feed-only': 'feed only', never: 'never' }
+let circleFilter = null   // a circle id: People shows only its members
+const circleName = id => manage.circles?.find(c => c.id === id)?.name
+function recountCircles() {
+  for (const c of manage.circles || []) c.members = manage.friends.filter(f => f.rel.circles?.includes(c.id)).length
+}
+
 function renderPeople() {
   const root = $('#s-people'); root.replaceChildren()
   const fs = manage.friends
-  const on = fs.filter(f => !f.shadow), shadow = fs.filter(f => f.shadow)
-  const stars = on.filter(f => f.rel.wantMore).length
-  root.append(h('div', { class: 'screen-head' }, h('h2', {}, `People${on.length ? ` · ${on.length}${stars ? ` · ★ ${stars}` : ''}` : ''}`),
+  if (circleFilter && !circleName(circleFilter)) circleFilter = null
+  const inFilter = f => !circleFilter || f.rel.circles?.includes(circleFilter)
+  const on = fs.filter(f => !f.shadow && inFilter(f)), shadow = fs.filter(f => f.shadow && inFilter(f))
+  root.append(h('div', { class: 'screen-head' }, h('h2', {}, `People${fs.length ? ` · ${fs.filter(f => !f.shadow).length}` : ''}`),
     h('span', { style: 'display:flex;gap:8px' }, qrPicker(), h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite'))))
-  if (!fs.length) root.append(h('div', { class: 'card empty' }, 'No one yet. An invite is a one-time link that says you want to see more of them.', h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: openInviteSheet }, 'Invite a friend'))))
+  if (fs.length) {
+    recountCircles()
+    const noCircle = fs.filter(f => !f.rel.circles?.length).length
+    root.append(h('div', { class: 'chips small', role: 'group', 'aria-label': 'circles', 'data-pid': 'people-circles', style: 'margin:0 0 12px' },
+      (manage.circles || []).map(c => h('button', { class: `chip${circleFilter === c.id ? ' on' : ''}`, 'aria-pressed': String(circleFilter === c.id), title: `show only ${c.name}`, onclick: () => { circleFilter = circleFilter === c.id ? null : c.id; renderPeople() } }, `${c.name} · ${c.members}`)),
+      noCircle ? h('span', { class: 'chip', style: 'opacity:.7', title: 'in no circle: they show in your feed and never nudge you' }, `no circle · ${noCircle}`) : null,
+      h('button', { class: 'chip', 'data-pid': 'edit-circles', onclick: openCircleEditor }, 'Edit circles…')),
+      h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px' }, 'Circles are yours only. Each one says what is worth a nudge; a friend can be in several, and the most eager one wins.'))
+  }
+  if (!fs.length) root.append(h('div', { class: 'card empty' }, 'No one yet. An invite is a one-time link; when they accept, you two are connected.', h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: openInviteSheet }, 'Invite a friend'))))
   for (const f of on) root.append(personCard(f))
   if (shadow.length) {
     root.append(h('h2', {}, 'Not on opportune yet'), h('p', { class: 'small muted', style: 'margin:-4px 0 10px' }, 'They share their location with you in Google Maps. An invite brings them in.'))
@@ -610,18 +630,17 @@ function personCard(f, openState = []) {
     try {
       const { friend } = await api(`/friends/${f.id}`, { method: 'PATCH', body })
       Object.assign(f, friend)
+      if ('circles' in body) { renderPeople(); return }   // the circle counts and filter at the top change too
       card.replaceWith(personCard(f, [...card.querySelectorAll('details')].map(d => d.open)))   // keep whichever sections were expanded
       if (okMsg) toast(okMsg)
     } catch (e) { fail(e) }
   }
-  const star = h('button', { class: 'star', 'aria-pressed': String(f.rel.wantMore), title: 'I want to see more of them', 'aria-label': 'I want to see more of them', onclick: () => patch({ wantMore: !f.rel.wantMore }) }, '★')
   const tags = h('div', { class: 'tags' })
   if (f.shadow) tags.append(h('span', { class: 'tag' }, 'not on opportune'))
   if (f.remote) tags.append(h('span', { class: 'tag' }, 'other node'))
   if (f.lastLocationAgeMin != null) tags.append(h('span', { class: 'tag on' }, `● seen ${ago(f.lastLocationAgeMin)}`))
-  if (f.theirs?.wantMore) tags.append(h('span', { class: 'tag' }, 'wants more of you'))
   if (f.rel.joined?.label) tags.append(h('span', { class: 'tag', title: f.rel.joined.at ? `joined ${when(f.rel.joined.at)}` : '' }, `via "${f.rel.joined.label}"`))
-  card.append(h('div', { class: 'head' }, h('div', { class: 'name' }, f.displayName || '(unnamed)', tags.childElementCount ? tags : null), star))
+  card.append(h('div', { class: 'head' }, h('div', { class: 'name' }, f.displayName || '(unnamed)', tags.childElementCount ? tags : null)))
 
   if (f.shadow) {
     const out = h('div')
@@ -631,6 +650,23 @@ function personCard(f, openState = []) {
     } }, 'Make invite link'), out)
   }
 
+  // circles: mine only. Tap to put them in or take them out; several at once is fine.
+  const mine = new Set(f.rel.circles || [])
+  const toggle = id => { const next = new Set(mine); next.has(id) ? next.delete(id) : next.add(id); patch({ circles: (manage.circles || []).map(c => c.id).filter(x => next.has(x)) }) }
+  card.append(h('div', { class: 'row', style: 'display:block' },
+    h('div', { class: 'lbl' }, h('b', {}, 'Circles'), h('span', {}, mine.size ? 'private: they never see this' : 'in no circle: they show in your feed, never in a nudge')),
+    h('div', { class: 'chips small', role: 'group', 'aria-label': 'circles', 'data-pid': 'friend-circles', style: 'padding-top:6px' },
+      (manage.circles || []).map(c => h('button', { class: `chip${mine.has(c.id) ? ' on' : ''}`, 'aria-pressed': String(mine.has(c.id)), onclick: () => toggle(c.id) }, c.name)))))
+
+  // per-person override of what the circles say
+  const pol = f.rel.policy || {}
+  const own = h('details', {}, h('summary', {}, `Nudges about ${f.displayName || 'them'}${pol.nudgeUpTo || Object.keys(pol.kinds || {}).length ? ' · custom' : ''}`))
+  const level = h('select', { 'aria-label': 'nudge me about', 'data-pid': 'friend-nudge-level', onchange: e => patch({ policy: { nudgeUpTo: e.target.value || null } }) },
+    h('option', { value: '' }, 'what their circles say'), Object.entries(LEVEL_WORDS).map(([v, t]) => h('option', { value: v, selected: pol.nudgeUpTo === v }, t)))
+  own.append(h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, 'Nudge me about'), h('span', {}, 'this beats their circles')), level))
+  own.append(kindOverrides(pol.kinds || {}, kinds => patch({ policy: { kinds } }), 'what their circles say'))
+  card.append(own)
+
   // tier
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'tier' }, TIERS.map(t => h('button', { 'aria-pressed': String(f.rel.tier === t), onclick: () => f.rel.tier !== t && patch({ tier: t }) }, t)))
   card.append(h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, 'Tier'), h('span', {}, 'sets the default grants below')), seg))
@@ -638,7 +674,8 @@ function personCard(f, openState = []) {
   // travel
   const out = h('output', {}, TRAVEL[f.rel.travel ?? 1])
   const range = h('input', { type: 'range', min: 0, max: 3, step: 1, value: f.rel.travel ?? 1, 'aria-label': 'how far out of my way', oninput: e => { out.textContent = TRAVEL[e.target.value] }, onchange: e => patch({ travel: Number(e.target.value) }) })
-  card.append(h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, 'How far out of my way'), h('span', {}, 'private: they never see this')), h('div', { class: 'slider' }, range, out)))
+  const ownTravel = Number.isInteger(f.rel.policy?.travel)
+  card.append(h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, 'How far out of my way', ownTravel && h('button', { class: 'custom', title: 'back to what their circles say', onclick: () => patch({ travel: null }) }, 'custom · reset')), h('span', {}, ownTravel ? 'private: they never see this' : 'private; from their circles until you move it')), h('div', { class: 'slider' }, range, out)))
 
   // grants
   const grants = h('details', {}, h('summary', {}, 'What they may do with my data'))
@@ -678,25 +715,26 @@ function personCard(f, openState = []) {
   return card
 }
 
-// "+ Invite a friend": a name, whether you want more of them, then a one-time link to share however you like.
+// "+ Invite a friend": a name, which of my circles they land in, then a one-time link to share however you like.
 function openInviteSheet() {
   const name = h('input', { type: 'text', placeholder: 'Their name', autocomplete: 'off', maxlength: 40 })
-  const want = h('button', { class: 'toggle', role: 'switch', 'aria-checked': 'true', 'aria-label': 'I want to see more of them', onclick: () => want.setAttribute('aria-checked', String(want.getAttribute('aria-checked') !== 'true')) })
+  const circles = manage?.circles || []
+  const circle = h('select', { 'aria-label': 'their circle', 'data-pid': 'invite-circle' }, circles.map(c => h('option', { value: c.id, selected: c.isDefault }, c.name)))
   const out = h('div'), err = h('div', { class: 'err small', style: 'color:var(--ember)' })
   const btn = h('button', { class: 'btn block', onclick: async () => {
     err.textContent = ''
     const n = name.value.trim(); if (!n) { err.textContent = 'a name, so the link can say who it\'s for'; name.focus(); return }
     btn.disabled = true
     try {
-      const inv = await req('/api/app/invites', { method: 'POST', body: { name: n, wantMore: want.getAttribute('aria-checked') === 'true' } })
-      out.replaceChildren(h('p', { class: 'small muted', style: 'margin:12px 0 0' }, `One-time link for ${inv.name}. It lasts two weeks and says ${inv.wantMore ? 'you want to see more of them' : 'you\'re on opportune'}.`), shareRow(inv.url, inv.name))
+      const inv = await req('/api/app/invites', { method: 'POST', body: { name: n, ...(circle.value ? { circle: circle.value } : {}) } })
+      out.replaceChildren(h('p', { class: 'small muted', style: 'margin:12px 0 0' }, `One-time link for ${inv.name}. It lasts two weeks. When they accept, you're connected${inv.circle ? ` and they're in ${inv.circle.name}` : ''}.`), shareRow(inv.url, inv.name))
       btn.textContent = 'Another'; name.value = ''
       if (manage) loadManage().catch(() => {})
     } catch (e) { err.textContent = e.message } finally { btn.disabled = false }
   } }, 'Make the link')
   openSheet(h('h3', {}, 'Invite a friend'), h('p', { class: 'small muted', style: 'margin:0' }, 'They get a link that brings them in and connects you two. Nothing public, no directory.'),
     h('div', { class: 'lbl' }, 'Name'), name,
-    h('div', { class: 'row' }, h('div', { style: 'flex:1' }, h('b', {}, 'I want to see more of them'), h('div', { class: 'small muted' }, 'the whole filter: it only nudges about people you\'ve said this about')), want),
+    circles.length ? h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { style: 'flex:1' }, h('b', {}, 'Their circle'), h('div', { class: 'small muted' }, 'private: the link never says which')), circle) : null,
     err, btn, out,
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
   setTimeout(() => name.focus(), 50)
@@ -720,14 +758,63 @@ async function openQrSheet(tier) {
   try {
     const { links } = await req('/api/app/party-links?kind=phone')
     let l = links.find(x => x.tier === tier && x.uses < x.maxUses)
-    if (!l) l = await req('/api/app/party-links', { method: 'POST', body: { label: 'phone', kind: 'phone', days: 365, tier, wantMore: false } })
+    if (!l) l = await req('/api/app/party-links', { method: 'POST', body: { label: 'phone', kind: 'phone', days: 365, tier } })
     box.replaceChildren(h('div', { html: l.qrSvg }))
     line.replaceChildren(h('code', {}, l.url.replace(/^https?:\/\//, '')))   // the url and nothing else: no tier on screen
   } catch (e) { box.replaceChildren(h('div', { class: 'err small', style: 'color:var(--ember)' }, e.message)) }
 }
+// Per-kind overrides, for a circle or for one friend: each opportunity kind with its effort, and a choice of
+// nudge me / feed only / never, or nothing (inherit). onChange gets { kind: value | null }.
+function kindOverrides(kinds, onChange, inheritLabel) {
+  const box = h('details', {}, h('summary', {}, `By kind${Object.keys(kinds).length ? ` · ${Object.keys(kinds).length} set` : ''}`))
+  for (const k of manage?.circleSchema?.kinds || []) {
+    const sel = h('select', { 'aria-label': k.label, onchange: e => onChange({ [k.kind]: e.target.value || null }) },
+      h('option', { value: '' }, inheritLabel), Object.entries(VERDICT_WORDS).reverse().map(([v, t]) => h('option', { value: v, selected: kinds[k.kind] === v }, t)))
+    box.append(h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, k.label), h('span', {}, EFFORT_WORDS[k.effort] || k.effort)), sel))
+  }
+  return box
+}
+
+// The circle editor: rename, what each circle nudges about, per-kind overrides, the default for new friends, delete, add.
+function openCircleEditor() {
+  const list = h('div', { 'data-pid': 'circle-editor' })
+  const refresh = async () => {
+    const r = await api('/circles')
+    manage.circles = r.circles; manage.circleSchema = r.schema
+    draw()
+    if (!$('#s-people').hidden) renderPeople()
+  }
+  const call = async (path, opts) => { try { await api(path, opts); await refresh() } catch (e) { fail(e) } }
+  const draw = () => list.replaceChildren(...(manage.circles || []).map(c => {
+    const open = list.querySelector(`[data-circle="${c.id}"] details`)?.open
+    const name = h('input', { type: 'text', value: c.name, maxlength: 40, 'aria-label': 'circle name', style: 'flex:1;min-width:0', onchange: e => e.target.value.trim() && call(`/circles/${c.id}`, { method: 'PATCH', body: { name: e.target.value } }) })
+    const level = h('select', { 'aria-label': `${c.name}: nudge me about`, onchange: e => call(`/circles/${c.id}`, { method: 'PATCH', body: { policy: { nudgeUpTo: e.target.value } } }) },
+      Object.entries(LEVEL_WORDS).map(([v, t]) => h('option', { value: v, selected: (c.policy.nudgeUpTo || 'none') === v }, t)))
+    const kinds = kindOverrides(c.policy.kinds || {}, k => call(`/circles/${c.id}`, { method: 'PATCH', body: { policy: { kinds: k } } }), `as above (${LEVEL_WORDS[c.policy.nudgeUpTo || 'none']})`)
+    if (open) kinds.open = true
+    const del = h('button', { class: 'btn ghost small', onclick: () => confirm(`Delete "${c.name}"? ${c.members ? `Its ${c.members} ${c.members === 1 ? 'person stays' : 'people stay'} your friends; they just leave this circle.` : ''}`) && call(`/circles/${c.id}`, { method: 'DELETE' }) }, 'Delete')
+    const def = c.isDefault ? h('span', { class: 'tag on' }, 'new friends land here')
+      : h('button', { class: 'btn ghost small', onclick: () => call(`/circles/${c.id}`, { method: 'PATCH', body: { isDefault: true } }) }, 'Make default')
+    return h('div', { class: 'card', 'data-circle': c.id, style: 'margin:10px 0;padding:12px' },
+      h('div', { class: 'row', style: 'gap:8px' }, name, h('span', { class: 'small muted' }, `${c.members} ${c.members === 1 ? 'person' : 'people'}`)),
+      h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, 'Nudge me about'), h('span', {}, 'the rest shows in the feed')), level),
+      kinds, h('div', { class: 'row', style: 'gap:8px;justify-content:flex-end' }, def, del))
+  }))
+  const newName = h('input', { type: 'text', placeholder: 'New circle: neighbours, SF events…', maxlength: 40, style: 'flex:1;min-width:0' })
+  const add = h('button', { class: 'btn small', onclick: async () => {
+    if (!newName.value.trim()) { newName.focus(); return }
+    await call('/circles', { method: 'POST', body: { name: newName.value, policy: { nudgeUpTo: 'cheap' } } }); newName.value = ''
+  } }, 'Add')
+  draw()
+  openSheet(h('h3', {}, 'Circles'),
+    h('p', { class: 'small muted', style: 'margin:0' }, 'Your own groups of friends. Use them as levels (seek out, happy to see) or as groups (neighbours, SF events). Each says what is worth a nudge: very cheap (they\'re a block away), cheap (same party), or some effort (a plan). A friend in several circles gets the most eager one. Only you see them.'),
+    list, h('div', { class: 'row', style: 'gap:8px' }, newName, add),
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
+}
+
 // A link with Share (where the OS has a share sheet) and Copy.
 function shareRow(url, forName) {
-  const text = `${session?.me?.displayName || 'A friend'} wants to see more of you on opportune: ${url}`
+  const text = `${session?.me?.displayName || 'A friend'} invited you to opportune: ${url}`
   const copy = async () => { try { await navigator.clipboard.writeText(url); toast('copied') } catch { toast('long-press to copy') } }
   const share = navigator.share ? h('button', { class: 'btn small', onclick: () => navigator.share({ title: `An invite for ${forName || 'you'}`, text, url }).catch(() => {}) }, 'Share') : null
   return h('div', { class: 'copy', style: 'flex-wrap:wrap' }, h('code', {}, url), share, h('button', { class: 'btn small ghost', onclick: copy }, 'Copy'))
@@ -951,8 +1038,9 @@ async function renderSettings() {
   // people
   const fs = manage?.friends || [], onF = fs.filter(f => !f.shadow)
   root.append(h('h2', {}, 'People'), h('div', { class: 'card' },
-    row(onF.length ? `${onF.length} ${onF.length === 1 ? 'person' : 'people'}` : 'No one yet', onF.length ? `★ ${onF.filter(f => f.rel.wantMore).length} you want more of · tiers, grants and notes` : 'invite someone to get started', goBtn('People', 'people')),
-    row('Invite a friend', 'a one-time link that says you want to see more of them', h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite')),
+    row(onF.length ? `${onF.length} ${onF.length === 1 ? 'person' : 'people'}` : 'No one yet', onF.length ? 'circles, tiers, grants and notes' : 'invite someone to get started', goBtn('People', 'people')),
+    row('Circles', (manage?.circles || []).map(c => c.name).join(' · ') || 'none yet', h('button', { class: 'btn small ghost', onclick: openCircleEditor }, 'Edit')),
+    row('Invite a friend', 'a one-time link; when they accept, you two are connected', h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite')),
     row('Party flyer & cards', 'one QR for a room full of people; everyone who scans it becomes your friend', h('a', { class: 'btn small ghost', href: '/app/print', style: 'text-decoration:none' }, 'Print'))))
 
   // nudges

@@ -3,6 +3,7 @@
 - "I want to see more of them / the whole filter: it only nudges about people you've said this about"
   - .......this overindexed on Jess's original comment, for sure.
   - not sure how this should actually work but atm it's super confusing
+  - done (Dec 2026): circles replace it (`core/circles.js`, DESIGN.md "Circles")
 
 - the "what I think is going on" is lame - it should be an AI-powered gestalt, not just 4 sensor readouts
   - and should say "...going on for you"

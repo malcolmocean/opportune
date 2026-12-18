@@ -67,8 +67,8 @@ create table if not exists relationships (
   from_id text not null references people(id),
   to_id text not null references people(id),
   tier text not null default 'friend',   -- acquaintance|friend|trusted
-  want_more integer not null default 0,
-  travel integer not null default 1,     -- 0..3, never revealed to to_id
+  want_more integer not null default 0,  -- legacy: migrated into circles (core/circles.js); no longer read
+  travel integer not null default 1,     -- legacy mirror of policy.travel; read the resolved value from people.rel().travel
   note text default '',
   grants json not null default '{}',
   via json not null default '{}',
@@ -80,7 +80,7 @@ create table if not exists invites (
   code text primary key,
   inviter_id text not null references people(id),
   invitee_name text,
-  want_more integer not null default 1,
+  want_more integer not null default 1,  -- legacy: an open invite with no circle_id and want_more = 1 puts the joiner in Seek out
   tier text not null default 'friend',
   used_by text,
   expires_at text not null,
@@ -148,6 +148,24 @@ create table if not exists contacts (
   primary key (owner_id, kind, value)
 );
 create index if not exists contacts_value on contacts(kind, value);
+create table if not exists circles (      -- core/circles.js: a person's private groups of friends, each with a nudge policy
+  id text primary key,
+  owner_id text not null references people(id),
+  key text,                         -- 'seek' | 'happy' | 'maybe' for the starter circles (fixed across renames); null for ones the person made
+  name text not null,
+  position integer not null default 0,
+  is_default integer not null default 0,   -- new connections land here
+  policy json not null default '{}',       -- { nudgeUpTo, kinds: { kind: 'nudge'|'feed-only'|'never' }, travel }
+  created_at text not null
+);
+create index if not exists circles_owner on circles(owner_id);
+create table if not exists circle_members (
+  circle_id text not null references circles(id) on delete cascade,
+  person_id text not null references people(id),
+  created_at text not null,
+  primary key (circle_id, person_id)
+);
+create index if not exists circle_members_person on circle_members(person_id);
 create table if not exists kv (k text primary key, v json);
 create table if not exists llm_usage (
   id text primary key,
@@ -176,7 +194,10 @@ const MIGRATIONS = [
   ['invites', 'uses', `integer not null default 0`],       // rows from before this column count used_by as one use
   ['invites', 'label', 'text'],                            // what a party link is for ("Saturday's party", "cards")
   ['invites', 'kind', 'text'],
-  ['opportunities', 'not_before', 'text'],               // held until then (an ask about tomorrow waits for 5pm; quiet hours hold to their end); null = judge now                             // party links: 'print' (flyer, cards) or 'phone' (the QR sheet in the app); null for one-time invites
+  ['opportunities', 'not_before', 'text'],
+  ['opportunities', 'effort', 'text'],                    // very-cheap | cheap | some: the trigger's, else KIND_EFFORT (core/circles.js)
+  ['relationships', 'policy', `json not null default '{}'`],   // per-person override of circle policy: { nudgeUpTo, kinds, travel }
+  ['invites', 'circle_id', 'text'],                        // the inviter's circle for the joiner; null = their default circle               // held until then (an ask about tomorrow waits for 5pm; quiet hours hold to their end); null = judge now                             // party links: 'print' (flyer, cards) or 'phone' (the QR sheet in the app); null for one-time invites
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

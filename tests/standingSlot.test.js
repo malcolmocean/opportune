@@ -36,8 +36,8 @@ async function setup() {
   const eileen = ctx.people.create({ displayName: 'Eileen', tz: TZ })
   const bob = ctx.people.create({ displayName: 'Bob', tz: TZ })
   for (const p of [jess, eileen, bob]) ctx.people.update(p.id, { policy: { quietHours: null } })
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: true }); ctx.people.setRel(eileen.id, jess.id, { wantMore: true })
-  ctx.people.setRel(jess.id, bob.id, { wantMore: true }); ctx.people.setRel(bob.id, jess.id, { wantMore: false })
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['seek'] }); ctx.people.setRel(eileen.id, jess.id, { circles: ['seek'] })
+  ctx.people.setRel(jess.id, bob.id, { circles: ['seek'] }); ctx.people.setRel(bob.id, jess.id, { circles: ['happy'] })
   // Jess and Eileen have calendars; Bob only shares location → his evenings are unknown
   ctx.sources.connect(jess.id, 'icsCalendar', { urls: [] })
   ctx.sources.connect(eileen.id, 'icsCalendar', { urls: [] })

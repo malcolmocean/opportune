@@ -14,8 +14,8 @@ async function setup() {
   const jess = ctx.people.create({ displayName: 'Jess' })
   const eileen = ctx.people.create({ displayName: 'Eileen' })
   for (const p of [jess, eileen]) ctx.people.update(p.id, { policy: { quietHours: null } })   // tests run at any hour
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: true })
-  ctx.people.setRel(eileen.id, jess.id, { wantMore: false })
+  ctx.people.setRel(jess.id, eileen.id, { circles: ['seek'] })
+  ctx.people.setRel(eileen.id, jess.id, { circles: ['happy'] })
   return { ctx, jess, eileen, trigger: ctx.plugins.triggers.eventInterest }
 }
 
@@ -89,11 +89,11 @@ test('a stated intent sharing a token is worth +1 on its own', async () => {
   assert.match(opps[0].summary, /Eileen said "want to catch more funk shows this fall"/)
 })
 
-test('skips friends already going, friends without wantMore either way, and caps at 3 per person', async () => {
+test('skips friends already going, friends whose eventInterest policy is never, and caps at 3 per person', async () => {
   const { ctx, jess, eileen, trigger } = await setup()
   const bob = ctx.people.create({ displayName: 'Bob' })
-  ctx.people.setRel(jess.id, bob.id, { wantMore: false })
-  ctx.people.setRel(bob.id, jess.id, { wantMore: false })
+  ctx.people.setRel(jess.id, bob.id, { circles: ['happy'], policy: { kinds: { eventInterest: 'never' } } })
+  ctx.people.setRel(bob.id, jess.id, { circles: ['happy'] })
   const shared = d(2)
   await ctx.observations.ingest(jess.id, 'test', [
     ev('Climbing at Mission Cliffs', shared, 2, { url: 'https://example.com/climb' }),
@@ -106,7 +106,7 @@ test('skips friends already going, friends without wantMore either way, and caps
   await ctx.observations.ingest(bob.id, 'test', [ev('Climbing', d(-10)), ev('Bouldering', d(-20))])
   const opps = trigger.runCron(ctx).filter(o => o.participants[0] === jess.id)
   assert.equal(opps.length, 3, 'at most 3 per person')
-  assert.ok(opps.every(o => o.participants[1] === eileen.id), 'Bob has no wantMore on either side')
+  assert.ok(opps.every(o => o.participants[1] === eileen.id), 'Bob: never')
   assert.ok(!opps.some(o => o.evidence.event.url === 'https://example.com/climb'), 'friend already has that event')
 })
 

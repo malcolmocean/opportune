@@ -1,5 +1,6 @@
 import { uid, now, parseRow } from './db.js'
 import { log } from './log.js'
+import { EFFORTS, effortOf } from './circles.js'
 const L = log('opps')
 
 export function makeOpportunities(db, ctx) {
@@ -12,6 +13,7 @@ export function makeOpportunities(db, ctx) {
         summary: o.summary, evidence: o.evidence || [], dedupe_key: o.dedupeKey || null,
         expires_at: o.expiresAt || new Date(Date.now() + 3 * 3600e3).toISOString(), status: 'pending', created_at: now(),
         not_before: o.notBefore || null,
+        effort: EFFORTS.includes(o.effort) ? o.effort : effortOf(o.kind),   // what it costs the people in it; circle policy reads it
       }
       if (row.dedupe_key && db.get('select 1 from opportunities where dedupe_key = ?', row.dedupe_key)) return null
       db.insert('opportunities', row)

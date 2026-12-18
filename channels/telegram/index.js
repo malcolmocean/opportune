@@ -72,7 +72,7 @@ export const HELP_TEXT = [
   'Just talk to me. Or:',
   "/whosaround — who's plausibly free",
   '/porchlight — open/closed/ask for drop-ins',
-  '/invite Name — one-time link for someone you want more of',
+  '/invite Name — one-time link for a friend',
   '/accept <link> — accept an invite from a friend on another node',
   '/friends — your people',
   '/sources — connect calendar, location, …',
@@ -117,7 +117,7 @@ export default {
         const inviter = inv && ctx.people.get(inv.inviter_id)
         ctx.people.update(p.id, { onboarding: { step: 'name', pendingInvite: inv ? code : null } })
         let greeting = inviter
-          ? `Hi. ${inviter.display_name} wants to see more of you, and asked me to help make that cheap.\n\nI'm opportune: I notice when hanging out would be easy (same event, a block away, both free Thursday) and nudge you. Only people who opt in to each other. Nothing public.`
+          ? `Hi. ${inviter.display_name} invited you, so the two of you are connected once you're in.\n\nI'm opportune: I notice when hanging out would be easy (same event, a block away, both free Thursday) and nudge you. Only people who opt in to each other. Nothing public.`
           : `Hi. I'm opportune: I notice when hanging out with your people would be cheap, and nudge you.`
         if (code && !inv) greeting += `\n\nThat invite link has already been used or expired; carrying on without it.`
         return askName(c, ctx.people.get(p.id), greeting)
@@ -137,7 +137,8 @@ export default {
     bot.command('friends', async c => {
       const p = whoami(c); if (!p) return
       const fs = ctx.people.friendsOf(p.id)
-      c.reply(fs.length ? fs.map(f => `${f.want_more ? '★' : '·'} ${f.display_name} (${f.tier}${f.remote ? ', remote' : ''})${f.note ? ` — ${f.note}` : ''}`).join('\n') + `\n\n★ = you want more of them. Tell me to change any of this, or edit tiers and grants in the app (private link): ${appUrl(ctx, p.id, 'people')}` : 'No one yet. /invite Name to make a link.')
+      const circlesOf = f => ctx.circles.of(p.id, f.id).map(x => x.name).join(', ') || 'no circle'
+      c.reply(fs.length ? fs.map(f => `· ${f.display_name} (${circlesOf(f)}; ${f.tier}${f.remote ? ', remote' : ''})${f.note ? ` — ${f.note}` : ''}`).join('\n') + `\n\nCircles are yours only; friends never see them. Tell me to change any of this, or edit circles, tiers and grants in the app (private link): ${appUrl(ctx, p.id, 'people')}` : 'No one yet. /invite Name to make a link.')
     })
     bot.command('invite', async c => {
       const p = whoami(c); if (!p) return

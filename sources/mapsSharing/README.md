@@ -12,7 +12,7 @@ Google account, using [locationsharinglib](https://github.com/costastf/locations
    - finds an existing friend of yours whose `display_name` equals the contact's full name
      (case-insensitive; falls back to their Google nickname), or
    - creates a **shadow person**: `onboarding = { step: 'shadow', via: 'mapsSharing', ownerId }`
-     and a one-way relationship you → them (`tier: 'friend', wantMore: false`).
+     and a one-way relationship you → them (`tier: 'friend'`, in none of your circles).
    - remembers Google id → person id in `kv`, so renames on either side don't create duplicates.
 3. Ingests a `location` observation **under the contact's person id** (source `mapsSharing`):
    `{ lat, lng, acc, placeId, placeName, address, battery, charging }`. `placeName` matches
@@ -28,8 +28,8 @@ triggers twice.
 Because `nearby` runs when a location is inserted and looks at `friendsOf(thatPerson)`,
 a shadow moving next to you is noticed the next time **your** location arrives (your own
 Maps fix every 5 minutes, or your phone app). Shadows have no edge back to you, so their
-movement alone doesn't fire it. Nothing is nudged until you flip `wantMore` on your edge
-to them (the Judge's gate requires one side to want more).
+movement alone doesn't fire it. Nothing is nudged until you put them in one of your circles
+(a friend in no circle is feed-only; see `core/circles.js`).
 
 ## Setup (two steps in onboarding)
 

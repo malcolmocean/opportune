@@ -15,8 +15,8 @@ async function setup({ tier = 'friend', grants = {} } = {}) {
   const jess = ctx.people.create({ displayName: 'Jess' })
   const eileen = ctx.people.create({ displayName: 'Eileen' })
   for (const p of [jess, eileen]) ctx.people.update(p.id, { policy: { ...ctx.people.policy(p.id), quietHours: null } })   // tests run at any hour
-  ctx.people.setRel(jess.id, eileen.id, { tier, wantMore: true })
-  ctx.people.setRel(eileen.id, jess.id, { tier, wantMore: true, grants })
+  ctx.people.setRel(jess.id, eileen.id, { tier, circles: ['seek'] })
+  ctx.people.setRel(eileen.id, jess.id, { tier, circles: ['seek'], grants })
   ctx.people.addPlace(eileen.id, { name: 'home', ...HOME, radiusM: 120 })
   ctx.people.addPlace(jess.id, { name: 'home', ...FAR, radiusM: 120 })
   ctx.sources.connect(eileen.id, 'locationPost', { app: 'OwnTracks' })
@@ -118,10 +118,9 @@ test('status: Eileen flips porchlight open while Jess is already within 400m →
   assert.equal(o.evidence.find(e => e.kind === 'porchlight').state, 'open')
 })
 
-test('location: trigger only considers wantMore pairs', async () => {
+test('location: trigger skips a friend whose dropin policy is never', async () => {
   const { ctx, jess, eileen, eileenHome, jessAtGO } = await setup()
-  ctx.people.setRel(jess.id, eileen.id, { wantMore: false })
-  ctx.people.setRel(eileen.id, jess.id, { wantMore: false })
+  ctx.people.setRel(jess.id, eileen.id, { policy: { kinds: { dropin: 'never' } } })
   await eileenHome()
   await jessAtGO()
   await settle(ctx)

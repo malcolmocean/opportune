@@ -42,7 +42,7 @@ export function mountAdmin(app, ctx) {
         sources: ctx.sources.forPerson(p.id).map(s => ({ id: s.source_id, enabled: !!s.enabled, lastPoll: s.last_poll_at, error: s.last_error })),
         friendsOut: db.get('select count(*) c from relationships where from_id = ?', p.id).c,
         friendsIn: db.get('select count(*) c from relationships where to_id = ?', p.id).c,
-        wantMore: db.get('select count(*) c from relationships where from_id = ? and want_more = 1', p.id).c,
+        circles: db.get('select count(*) c from circles where owner_id = ?', p.id).c,
         home: !!ctx.people.home(p.id),
         observations: db.get('select count(*) c, max(at) last from observations where person_id = ?', p.id),
         nudges: db.get('select count(*) c, sum(case when response is not null then 1 else 0 end) answered from nudges where person_id = ?', p.id),

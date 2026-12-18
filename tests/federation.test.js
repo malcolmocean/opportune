@@ -72,7 +72,7 @@ test('both nodes are up and advertise capabilities at /.well-known/opportune', a
 })
 
 test('Alice (A) invites, Bob (B) accepts over HTTP: both nodes store the other as a remote person with pubkey', async () => {
-  const inv = ctxA.people.invite(alice.id, { inviteeName: 'Bob', wantMore: true })
+  const inv = ctxA.people.invite(alice.id, { inviteeName: 'Bob', circle: 'seek' })
   inviteCode = inv.code
   assert.ok(inv.url.startsWith(nodes.A.url + '/i/'))
 
@@ -96,13 +96,19 @@ test('Alice (A) invites, Bob (B) accepts over HTTP: both nodes store the other a
   assert.equal(bobOnA.node_url, nodes.B.url)
   assert.equal(bobOnA.privkey, null)
 
-  // relationships both ways on both nodes; wantMore only on Alice→Bob
+  // relationships both ways on both nodes; circles only for the local owner, and never across nodes
   for (const [name, ctx] of [['A', ctxA], ['B', ctxB]]) {
     const ab = ctx.people.rel(alice.id, bob.id), ba = ctx.people.rel(bob.id, alice.id)
     assert.ok(ab && ba, `${name}: edges both ways`)
     assert.equal(ab.tier, 'friend')
-    assert.equal(ab.want_more, 1, `${name}: Alice wants more of Bob`)
-    assert.equal(ba.want_more, 0, `${name}: Bob has not said so`)
+    assert.equal(ab.effectiveGrants.askAvailability, true)
+  }
+  assert.deepEqual(ctxA.circles.of(alice.id, bob.id).map(c => c.key), ['seek'], 'A: the invite put Bob in Alice\'s Seek out')
+  assert.deepEqual(ctxB.circles.of(bob.id, alice.id).map(c => c.key), ['happy'], 'B: Alice is in Bob\'s default circle')
+  assert.deepEqual(ctxB.circles.of(alice.id, bob.id), [], 'B knows nothing of Alice\'s circles')
+  assert.deepEqual(ctxA.circles.of(bob.id, alice.id), [], 'A knows nothing of Bob\'s circles')
+  for (const [, ctx] of [['A', ctxA], ['B', ctxB]]) {
+    const ab = ctx.people.rel(alice.id, bob.id)
     assert.equal(ab.effectiveGrants.askAvailability, true)
   }
 })

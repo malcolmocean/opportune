@@ -24,7 +24,7 @@ Access = what data the system needs, and from whom (me / friend / both).
 | 8 | **Porchlight**: declared drop-in windows / "home & open now" | 2 | irrelevant | friend's status + my location |
 | 9 | **Agent-answered drop-in**: "Jess is a block away, ok?" → default-yes w/ veto | 2 | critical (judging interruptibility) | my location; friend's location, calendar, policy |
 | 10 | **Both going to same event → carpool / sit together** | 2 | irrelevant | both calendars or RSVPs |
-| 11 | **"Person I want more of is going to X Saturday"** | 2 | helpful | friend's calendar/RSVPs; my wantMore list |
+| 11 | **"Person I want more of is going to X Saturday"** | 2 | helpful | friend's calendar/RSVPs; my circles |
 | 12 | **Standing-slot finder**: "Mon/Tue couples dinner", "Eileen's free Thursdays" | 2 | helpful (NL intent); matching is calendar math | both calendars + my stated intent |
 | 13 | **Friend nearby right now** (both on system) | 2 | helpful (worth a buzz?) | both locations |
 | 14 | **Friend at a known third place near me** (coworking, playground) + how long | 2 | helpful | friend's location + calendar; named places |
@@ -68,8 +68,8 @@ Everything else is an addon that plugs into the same core.
 Node ──hosts──▶ Person ──has──▶ Source* ──writes──▶ Observation (append-only)
                    │                                      │
                    ├──has──▶ Relationship ──▶ Person       ▼
-                   │         (tier, wantMore,        Trigger* ──▶ Opportunity
-                   │          grants, note)                        │
+                   │         (tier, circles,         Trigger* ──▶ Opportunity
+                   │          grants, note)              (kind, effort)│
                    ├──has──▶ Policy                                ▼
                    │                                           Judge (LLM)
                    └──has──▶ Agent ◀──Query (local or federated)   │
@@ -108,8 +108,8 @@ later). `{ id, ownerId?, name, lat, lng, radius, shared: bool }`.
 ### Relationship (directed)
 ```
 { from, to, tier: 'acquaintance'|'friend'|'trusted',
-  wantMore: bool,            // the whole filter for v1
-  travel: 0..3,              // how far out of my way for them; never shown to them
+  policy: { nudgeUpTo?, kinds?, travel? },   // per-person override of my circles (see Circles)
+  travel: 0..3,              // how far out of my way for them; never shown to them. Resolved: per-person, else my circles
   note: text,                // freeform CRM-lite the agent reads
   grants: {                  // (a) what `to` may do with MY data; overrides tier default
     askAvailability, askDropin, autoYesDropin,
@@ -120,10 +120,35 @@ later). `{ id, ownerId?, name, lat, lng, radius, shared: bool }`.
   },
   vouch: bool }              // I'm willing to be a path from `to` to my friends
 ```
+Connection is mutual: accepting an invite makes both edges, and each side lands in its own default circle.
 Tier sets defaults; grants override per person. Two separate ideas live on the edge:
 (a) what the other person may do with my data, (b) what I'll extend to people they
 vouch for. "Bob's friends are cooler" = a generous `via` on my Bob edge. Bob has to
 set `vouch` on his side for the path to exist at all.
+
+### Circles (replaced `wantMore`, Dec 2026)
+`core/circles.js`. Groups a person makes of their friends, each with a nudge policy. A friend can be in several.
+Starters: **Seek out** (nudge up to `some`, travel 2), **Happy to see** (up to `cheap`, travel 1; the default on
+accept), **If it comes up** (up to `very-cheap`, travel 0). People rename, add ("neighbours", "SF events") and delete
+them; one person uses them as tiers, another as clusters, and nothing assumes either. Circle membership is private:
+it never leaves the owner's node, never reaches the friend, and only the owner's own circles reach the owner's Judge.
+
+Every opportunity has a `kind` and an `effort` (`very-cheap` | `cheap` | `some`; the trigger's, else `KIND_EFFORT`).
+```
+policy (a circle's, or the per-person override on my edge) =
+  { nudgeUpTo?: 'none'|'very-cheap'|'cheap'|'some',            // the highest effort that still nudges
+    kinds?: { [kind]: 'nudge'|'feed-only'|'never' },          // per-kind overrides
+    travel?: 0..3 }
+resolve(me → friend, kind, effort):
+  per-person kinds[kind], else per-person nudgeUpTo            // a per-person override beats circles
+  else the most eager verdict across the friend's circles      // nudge > feed-only > never
+  else (in no circle) 'feed-only'
+```
+`nudge` lets the Judge decide; `feed-only` is logged without an LLM call (the home feed shows it); `never` is a gate.
+A new trigger needs no new setting. Travel folds in the same way: per-person, else the highest of the friend's
+circles, else 1. Grants stay on the edge (with tier): they are what the friend may do with my data, and circles are
+what I get nudged about. Migration: `want_more` 1 → Seek out, 0 → Happy to see; a travel other than 1 became the
+per-person travel. A Maps-sharing shadow lands in no circle (feed-only) until its owner picks one.
 
 ### Policy
 Per person: tier defaults, quiet hours, max nudges/day, drop-in default windows,
@@ -143,7 +168,8 @@ business; it normalizes to Observations.
 
 ### Trigger (plugin)
 Deterministic. Runs on observation insert (`on: ['location']`) or cron.
-Emits `Opportunity { kind, participants, evidence: Observation[], expiresAt, score? }`.
+Emits `Opportunity { kind, participants, evidence: Observation[], expiresAt, effort?, score? }`.
+Triggers prefilter friends with the told person's circle policy (`ctx.circles.friendsFor`), dropping only `never`.
 No LLM calls in triggers. v1 triggers: `nearby`, `coAttendance`, `porchlightProximity`,
 `eventInterest` (emits candidates; the Judge does the taste reasoning).
 
@@ -159,7 +185,8 @@ The travel number never leaves A's node; only the fact of the car does. Evidence
 
 ### Judge
 One LLM call per Opportunity, with: the opportunity, each participant's policy
-and relationship (filtered: never pass A's `travel` into B's context), recent
+and relationship (filtered: never pass A's `travel` into B's context), the person's own circles for each other
+participant and the resolved circle policy (never the other side's circles), recent
 nudges (dedupe), time/quiet hours. Returns `suppress | nudge(to, text, actions) |
 ask(agentOf(B), query) then nudge`. This is where "worth a buzz?" lives.
 Quiet hours hold rather than drop: an opportunity for one person that is still live when
@@ -216,7 +243,7 @@ Spirit: run your own node, or sign up on Malcolm's. Same protocol either way.
 
 - Each person has an Ed25519 keypair (node holds it; you can export).
 - **Invite** = one-time code embedding `{ inviterId, inviterNode, inviterPubkey,
-  wantMore, expires }`. Accepting it: joiner's node POSTs `/friend/accept` with
+  expires }` (the inviter's circle for the joiner stays on the inviter's node). Accepting it: joiner's node POSTs `/friend/accept` with
   joiner's pubkey, signed. Both store the edge. The code is dead after one use
   (Michael's point: a leaked card does nothing).
 - Requests between nodes are signed (HTTP signature over body+nonce+timestamp).
@@ -250,8 +277,8 @@ richer context. Start with Source.
 Target: under 3 minutes, no decisions you can't change later. The native app runs the
 same steps as the bot; whichever you start in, the other is a setup step.
 
-1. Open invite link → bot `/start <code>`. Edge to inviter created with inviter's
-   `wantMore`. "Jess wants to see more of you. I can help with that."
+1. Open invite link → bot `/start <code>`. Both edges created; each side in its own default
+   circle (the inviter may have picked another circle for the joiner). "Jess invited you, so the two of you are connected."
 2. "What should I call you? Where's home?" (share location once, or type address)
 3. "Pick what to hook up. Each is one step." Inline buttons:
    - Calendar: paste ICS URL(s) (no OAuth)

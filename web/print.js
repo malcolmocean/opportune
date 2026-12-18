@@ -43,6 +43,7 @@ const TIER_HINT = {
 }
 let me = null          // { name }
 let links = []         // GET /api/app/party-links
+let circles = []       // GET /api/manage/circles: which of my circles joiners land in (private; never printed)
 let prefs = { mode: 'flyer', ink: 'bw', code: null, flyer: {}, cards: {} }
 try { prefs = { ...prefs, ...JSON.parse(ls.get(PREFS) || '{}') } } catch {}
 const save = () => ls.set(PREFS, JSON.stringify(prefs))
@@ -122,12 +123,12 @@ function newLinkForm() {
   const tier = h('select', {}, ['acquaintance', 'friend', 'trusted'].map(t => h('option', { value: t, selected: t === 'friend' }, t)))
   const hint = h('p', { class: 'hint' }, `Everyone who joins: ${TIER_HINT.friend}. Change it per person later.`)
   tier.addEventListener('change', () => { hint.textContent = `Everyone who joins: ${TIER_HINT[tier.value]}. Change it per person later.` })
-  const want = h('input', { type: 'checkbox' })
+  const circle = h('select', {}, circles.map(c => h('option', { value: c.id, selected: c.isDefault }, c.name)))
   const err = h('div', { class: 'err' })
   const go = h('button', { class: 'btn', type: 'button', onclick: async () => {
     go.disabled = true; err.textContent = ''
     try {
-      const l = await req('/api/app/party-links', { method: 'POST', body: { label: label.value, days: Number(days.value), tier: tier.value, wantMore: want.checked } })
+      const l = await req('/api/app/party-links', { method: 'POST', body: { label: label.value, days: Number(days.value), tier: tier.value, ...(circle.value ? { circle: circle.value } : {}) } })
       links.unshift(l); prefs.code = l.code; save(); render()
     } catch (e) { err.textContent = e.message; go.disabled = false }
   } }, 'Make link')
@@ -136,7 +137,7 @@ function newLinkForm() {
     h('label', {}, 'Name it', label),
     h('div', { class: 'row2' }, h('label', {}, 'Works for', days), h('label', {}, 'Joiners are', tier)),
     hint,
-    h('label', { class: 'check' }, want, '★ I want to see more of them (nudges lean toward these people)'),
+    circles.length ? h('label', {}, 'Joiners go in my circle (only I see it)', circle) : null,
     err, go)
 }
 
@@ -160,7 +161,7 @@ function renderControls() {
     h('section', {}, h('h2', {}, 'What'), seg([['flyer', 'Party flyer'], ['cards', 'Business cards']], prefs.mode, v => { prefs.mode = v; save(); render() })),
     h('section', {}, h('h2', {}, 'Ink'), seg([['bw', 'Black & white'], ['color', 'Color']], prefs.ink, v => { prefs.ink = v; save(); render() })),
     h('section', {}, h('h2', {}, 'Link'), pick,
-      l ? h('p', { class: 'hint' }, `${shortUrl(l.url)} · scanning makes you ${TIER_WORD[l.tier]}${l.wantMore ? ', ★' : ''} · ${l.maxUses - l.uses} uses left`) : newLinkForm(),
+      l ? h('p', { class: 'hint' }, `${shortUrl(l.url)} · scanning makes you ${TIER_WORD[l.tier]}${l.circleId && circles.find(c => c.id === l.circleId) ? ` · joiners go in ${circles.find(c => c.id === l.circleId).name}` : ''} · ${l.maxUses - l.uses} uses left`) : newLinkForm(),
       l ? h('p', { class: 'hint' }, l.joiners.length ? `${l.joiners.length} joined through it: ${l.joiners.map(j => j.name).join(', ')}` : 'No one has joined through it yet.') : null,
       l && prefs.mode === 'cards' && new Date(l.expiresAt) - Date.now() < 60 * 864e5 ? h('p', { class: 'err' }, `Cards outlive parties: this link stops working ${fmtDate(l.expiresAt)}. Make a year-long one for cards.`) : null,
       revoke),
@@ -208,9 +209,10 @@ token = readToken()
 if (!token) gate('Sign in first', 'This page uses the same sign-in as the app.')
 else {
   try {
-    const [state, pl] = await Promise.all([req('/api/app/state'), req('/api/app/party-links?kind=print')])   // the app's phone QR links are not for printing
+    const [state, pl, cs] = await Promise.all([req('/api/app/state'), req('/api/app/party-links?kind=print'), req('/api/manage/circles').catch(() => ({ circles: [] }))])   // the app's phone QR links are not for printing
     me = { name: state.me.name }
     links = pl.links
+    circles = cs.circles || []
     if (!prefs.code && links.length) prefs.code = links[0].code
     render()
     addEventListener('resize', fit)

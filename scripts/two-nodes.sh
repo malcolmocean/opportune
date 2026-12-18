@@ -58,7 +58,7 @@ const alice = find(A, 'Alice'), bob = find(B, 'Bob')
 const say = (label, v) => console.log(`\n== ${label}\n${typeof v === 'string' ? v : JSON.stringify(v, null, 2)}`)
 
 if (!A.people.rel(alice.id, bob.id)) {
-  const inv = A.people.invite(alice.id, { inviteeName: 'Bob', wantMore: true })
+  const inv = A.people.invite(alice.id, { inviteeName: 'Bob', circle: 'seek' })
   say('Alice (A) makes a one-time invite', inv.url)
   const acc = await B.federation.acceptRemoteInvite(bob, inv.url)
   say('Bob (B) accepts it: B now knows the inviter', { id: acc.inviter.id, name: acc.inviter.display_name, remote: acc.inviter.remote, node: acc.inviter.node_url, pubkey: acc.inviter.pubkey.slice(0, 16) + '…' })

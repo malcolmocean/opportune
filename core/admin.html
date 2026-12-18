@@ -58,7 +58,7 @@ fetch('/api/admin/overview', { headers: { 'x-admin-token': token || '' } }).then
       ${p.home ? '<span class="tag ok">home</span>' : '<span class="tag dim">no home</span>'}
       <span class="mute" style="margin-left:auto;font-size:.8rem">${p.usage7d ? `<span class="tag${p.usage7d.calls ? '' : ' dim'}" title="${p.usage7d.calls} LLM call(s), ${num(p.usage7d.tokens)} tokens, last 7 days">7d: ${usd(p.usage7d.costUsd)}</span> · ` : ''}joined ${ago(p.createdAt)}</span></div>
     <div class="src">${p.sources.length ? p.sources.map(s => `<span class="tag ${s.error ? 'bad' : s.enabled ? 'ok' : 'dim'}" title="${esc(s.error || '')}">${esc(s.id)}${s.lastPoll ? ' · ' + ago(s.lastPoll) : ''}${s.error ? ' ⚠' : ''}</span>`).join('') : '<span class="mute">no connectors</span>'}</div>
-    <div class="row"><span><b>${p.friendsOut}</b> friends out · <b>${p.friendsIn}</b> in · <b>${p.wantMore}</b> wantMore · <b>${p.invitesOpen}</b> open invites</span>
+    <div class="row"><span><b>${p.friendsOut}</b> friends out · <b>${p.friendsIn}</b> in · <b>${p.circles}</b> circles · <b>${p.invitesOpen}</b> open invites</span>
       <span><b>${p.observations.c}</b> observations, last ${ago(p.observations.last)}</span>
       <span><b>${p.nudges.c}</b> nudges (${p.nudges.answered || 0} answered)</span>
       <span><b>${p.decisions.c}</b> decisions (${p.decisions.quiet || 0} quiet, ${p.decisions.rated || 0} rated)</span></div>

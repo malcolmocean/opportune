@@ -1,5 +1,5 @@
-// "Person I want more of would like this." P has an upcoming event; a friend F (wantMore on
-// either side) who is NOT already going has a calendar history / stated intent that shares
+// "A friend would like this." P has an upcoming event; a friend F (P's circle policy for
+// 'eventInterest' is not 'never'; most eager circles first) who is NOT already going has a calendar history / stated intent that shares
 // words with it. Cheap deterministic prefilter: token overlap only. The Judge does the taste
 // reasoning on `summary` + `evidence`. No LLM calls here.
 const DAYS_AHEAD = 14
@@ -25,7 +25,7 @@ export default {
     for (const p of ctx.people.all()) {
       const events = ctx.observations.eventsIn(p.id, nowIso, horizon).filter(e => e.at >= nowIso && interesting(e))
       if (!events.length) continue
-      const friends = ctx.people.friendsOf(p.id).filter(f => f.want_more || ctx.people.rel(f.id, p.id)?.want_more)
+      const friends = ctx.circles.friendsFor(p.id, 'eventInterest', ctx.people.friendsOf(p.id))
       if (!friends.length) continue
       const profiles = new Map(friends.map(f => [f.id, profile(ctx, f, since)]))
       const cands = []
@@ -40,7 +40,8 @@ export default {
           cands.push({ e, f, ...s })
         }
       }
-      cands.sort((a, b) => b.score - a.score || a.e.at.localeCompare(b.e.at))
+      const eagerness = new Map(friends.map((f, i) => [f.id, ctx.circles.resolve(p.id, f.id, { kind: 'eventInterest' }).verdict === 'nudge' ? 0 : 1]))
+      cands.sort((a, b) => eagerness.get(a.f.id) - eagerness.get(b.f.id) || b.score - a.score || a.e.at.localeCompare(b.e.at))   // friends P would be nudged about first
       for (const c of cands.slice(0, MAX_PER_PERSON)) out.push(opp(p, c))
     }
     return out

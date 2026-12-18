@@ -12,7 +12,8 @@ Every plugin function receives `ctx` first:
 | ctx member | what |
 |---|---|
 | `ctx.db` | sqlite wrapper: `get/all/run/insert/kvGet/kvSet` (see `core/db.js`) |
-| `ctx.people` | `get(id)`, `all()`, `create({displayName, tz})`, `update(id, patch)`, `setProfile(id, {story, dropinNote})` (trimmed, clamped to `STORY_MAX`/`DROPIN_NOTE_MAX`, `''` clears), `identify(channel, externalId)`, `bind(personId, channel, externalId)`, `identities(id)`, `addContacts(ownerId, [{name, emails, phones}])`, `contactName(ownerId, {email})`, `ownersWithContact('email', v)`, `friendsOf(id)` (outgoing edges), `connections(id)` (either direction, with `.outgoing`/`.incoming`), `rel(from,to)` (has `.effectiveGrants`), `setRel(from, to, patch)` (only tier/wantMore/travel/note/grants/via/vouch), `mutual(a,b)`, `home(id)`, `places(id)`, `addPlace` (name `'home'` also sets `home_place_id`), `invite`, `peekInvite(code)`, `acceptInvite(code, joinerId)`, `policy(id)`, `nodeUrl` |
+| `ctx.people` | `get(id)`, `all()`, `create({displayName, tz})`, `update(id, patch)`, `setProfile(id, {story, dropinNote})` (trimmed, clamped to `STORY_MAX`/`DROPIN_NOTE_MAX`, `''` clears), `identify(channel, externalId)`, `bind(personId, channel, externalId)`, `identities(id)`, `addContacts(ownerId, [{name, emails, phones}])`, `contactName(ownerId, {email})`, `ownersWithContact('email', v)`, `friendsOf(id)` (outgoing edges), `connections(id)` (either direction, with `.outgoing`/`.incoming`), `rel(from,to)` (has `.effectiveGrants`, `.policy` = my per-person override, `.travel` resolved through circles), `setRel(from, to, patch)` (tier/note/grants/via/vouch, `circles: [ids, keys or names]`, `policy`, `travel`; a new edge lands in the owner's default circle), `mutual(a,b)`, `home(id)`, `places(id)`, `addPlace` (name `'home'` also sets `home_place_id`), `invite(id, {inviteeName, circle, tier, ...})`, `peekInvite(code)`, `acceptInvite(code, joinerId)`, `policy(id)`, `nodeUrl` |
+| `ctx.circles` | a person's private circles of friends and their nudge policy (`core/circles.js`): `list(owner)`, `of(owner, friend)`, `set(owner, friend, refs)`, `resolve(owner, friend, {kind, effort})` → `{verdict: 'nudge'\|'feed-only'\|'never', circles, source, travel}`, `allows(owner, friend, kind)`, `friendsFor(owner, kind, friends?)` (drops `never`, most eager first), `travel(owner, friend)` |
 | `ctx.observations` | `ingest(personId, sourceId, obs[])`, `latest(personId, kind, {within, activeOnly})`, `recent(personId, {kinds, since, limit})`, `eventsIn(personId, startIso, endIso)` |
 | `ctx.query` | `ask({from,to,kind,text,window})`, `fanout(from, {...})` |
 | `ctx.nudges` | `send(personId, {text, actions, decisionId}, {from})` (`from`: the local person it's on behalf of; signs the request when the target is remote), `respond(nudgeId, actionKey)` |
@@ -86,8 +87,19 @@ Emit:
   summary: 'one plain sentence with names, place, time',   // what the Judge reads
   evidence: [...],  dedupeKey?: 'stable string per real-world occurrence',  expiresAt?: iso }
 ```
-The Judge (`core/judge.js`) gates (quiet hours, daily cap, wantMore filter), then one
-LLM call decides suppress / nudge / ask. Every verdict is logged for review.
+`effort` is optional: `'very-cheap' | 'cheap' | 'some'`, what the opportunity asks of the people in it. Leave it
+out and the kind's default in `KIND_EFFORT` (`core/circles.js`) applies, else `'some'`. A new trigger needs no new
+setting: circle policy is "nudge up to this effort", plus optional per-kind overrides. If you add a kind, add it to
+`KIND_EFFORT` and `KIND_LABELS` so the circle editor lists it.
+
+Prefilter with `ctx.circles.friendsFor(personId, kind, friends)` (or `allows`) for the person who would be told: it
+drops friends whose policy is `never` and keeps `feed-only` ones, so the opportunity exists for the home feed.
+Never put circle names in `summary`: circles are private to their owner.
+
+The Judge (`core/judge.js`) gates (quiet hours, daily cap, no relationship, circle policy `never`). Circle policy
+`feed-only` is logged as a suppress with no LLM call. Otherwise one LLM call decides suppress / nudge / ask, with the
+person's own circles for each friend and the resolved policy (`circlePolicy`) in the prompt. Every verdict is logged
+for review.
 
 ## Query
 

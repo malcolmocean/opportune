@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TIER_DEFAULTS } from '../core/people.js'
+import { EFFORTS, LEVELS, VERDICTS, KIND_EFFORT, KIND_LABELS } from '../core/circles.js'
 import { isValidTz } from '../core/geo.js'
 import QRCode from 'qrcode'
 
@@ -70,19 +71,21 @@ export async function mountWeb(app, ctx) {
   api.use(auth)
 
   const friendView = (me, f) => {
-    const mine = { tier: f.tier, want_more: f.want_more, travel: f.travel, note: f.note, grants: f.grants || {}, via: f.via || {}, vouch: f.vouch }
+    const mine = { tier: f.tier, travel: f.travel, note: f.note, grants: f.grants || {}, via: f.via || {}, vouch: f.vouch, policy: f.rel_policy || {} }
     const theirs = ctx.people.rel(f.id, me.id)
     const shadow = isShadow(f)
     const out = {
       id: f.id, displayName: f.display_name, remote: !!f.remote, shadow, nodeUrl: f.node_url,
       rel: {
-        tier: mine.tier, wantMore: !!mine.want_more, travel: mine.travel, note: mine.note || '',
+        tier: mine.tier, travel: mine.travel, note: mine.note || '',
+        circles: ctx.circles.of(me.id, f.id).map(c => c.id),   // my circles for them: private, never sent to them
+        policy: mine.policy,                                    // my per-person override of circle policy: { nudgeUpTo?, kinds?, travel? }
         grants: mine.grants, effectiveGrants: { ...TIER_DEFAULTS[mine.tier], ...mine.grants },
         via: { tier: mine.via.tier || null, openToIntro: !!mine.via.openToIntro }, vouch: !!mine.vouch,
         joined: mine.via.joined ? { label: mine.via.joined.label || null, at: mine.via.joined.at || null } : null,   // how we met, when it was through one of my links
       },
-      // their edge toward me: never includes their travel or note
-      theirs: theirs ? { tier: theirs.tier, wantMore: !!theirs.want_more, effectiveGrants: theirs.effectiveGrants, vouch: !!theirs.vouch } : null,
+      // their edge toward me: never includes their travel, note or circles
+      theirs: theirs ? { tier: theirs.tier, effectiveGrants: theirs.effectiveGrants, vouch: !!theirs.vouch } : null,
       lastLocationAgeMin: null,
     }
     if (theirs?.effectiveGrants?.seeLocationLive) {
@@ -108,6 +111,8 @@ export async function mountWeb(app, ctx) {
       person: { id: me.id, displayName: me.display_name, tz: me.tz, nodeUrl: me.node_url, contactsSynced: contacts },
       policy: ctx.people.policy(me.id),
       tierDefaults: TIER_DEFAULTS,
+      circles: ctx.circles.list(me.id),
+      circleSchema: circleSchema(),
       friends: ctx.people.friendsOf(me.id).map(f => friendView(me, f)).sort(byName),
       sources: { connected, available: Object.values(ctx.plugins.sources).map(manifestView) },
       decisions: decisionsFor(me.id),
@@ -121,7 +126,15 @@ export async function mountWeb(app, ctx) {
     if (!existing || !ctx.people.get(fid)) return res.status(404).json({ error: 'not a friend' })
     const b = req.body || {}, patch = {}
     if ('tier' in b) { if (!TIERS.includes(b.tier)) return res.status(400).json({ error: 'bad tier' }); patch.tier = b.tier }
-    if ('wantMore' in b) patch.wantMore = !!b.wantMore
+    if ('circles' in b) {   // replaces my circles for them; [] = in no circle
+      if (!Array.isArray(b.circles) || b.circles.some(c => typeof c !== 'string')) return res.status(400).json({ error: 'circles must be an array of circle ids' })
+      if (b.circles.some(c => !ctx.circles.get(me.id, c))) return res.status(400).json({ error: 'not one of your circles' })
+      patch.circles = b.circles
+    }
+    if ('policy' in b) {
+      if (b.policy !== null && (typeof b.policy !== 'object' || Array.isArray(b.policy))) return res.status(400).json({ error: 'policy must be an object' })
+      patch.policy = b.policy === null ? { nudgeUpTo: null, kinds: null } : b.policy   // null = follow my circles again (travel stays)
+    }
     if ('vouch' in b) patch.vouch = !!b.vouch
     if ('travel' in b) { const t = Number(b.travel); if (!Number.isInteger(t) || t < 0 || t > 3) return res.status(400).json({ error: 'travel is 0..3' }); patch.travel = t }
     if ('note' in b) { if (typeof b.note !== 'string' || b.note.length > 4000) return res.status(400).json({ error: 'bad note' }); patch.note = b.note }
@@ -142,7 +155,7 @@ export async function mountWeb(app, ctx) {
       patch.via = v
     }
     if (!Object.keys(patch).length) return res.status(400).json({ error: 'nothing to change' })
-    ctx.people.setRel(me.id, fid, patch)
+    try { ctx.people.setRel(me.id, fid, patch) } catch (e) { if (e.status === 400) return res.status(400).json({ error: e.message }); throw e }
     const f = ctx.people.friendsOf(me.id).find(x => x.id === fid)
     res.json({ friend: friendView(me, f) })
   })
@@ -151,8 +164,28 @@ export async function mountWeb(app, ctx) {
     const me = req.me, fid = req.params.id
     const rel = ctx.people.rel(me.id, fid), f = ctx.people.get(fid)
     if (!rel || !f) return res.status(404).json({ error: 'not a friend' })
-    const inv = ctx.people.invite(me.id, { inviteeName: f.display_name, wantMore: !!rel.want_more, tier: rel.tier })
+    const inv = ctx.people.invite(me.id, { inviteeName: f.display_name, circle: ctx.circles.of(me.id, fid)[0]?.id || null, tier: rel.tier })
     res.json(inv)
+  })
+
+  // Circles: my private groups of friends, each with a nudge policy (core/circles.js). Friends never see them.
+  const circleOut = c => c && { ...c, members: ctx.circles.members(c.ownerId, c.id).length }
+  api.get('/circles', (req, res) => res.json({ circles: ctx.circles.list(req.me.id), schema: circleSchema() }))
+  api.post('/circles', (req, res) => {
+    const r = ctx.circles.create(req.me.id, { name: req.body?.name, policy: req.body?.policy })
+    if (r.error) return res.status(400).json({ error: r.error })
+    res.json({ circle: circleOut(r.circle) })
+  })
+  api.patch('/circles/:id', (req, res) => {
+    const b = req.body || {}
+    for (const k of Object.keys(b)) if (!['name', 'policy', 'isDefault', 'position'].includes(k)) return res.status(400).json({ error: `unknown circle key ${k}` })
+    const r = ctx.circles.update(req.me.id, req.params.id, b)
+    if (r.error) return res.status(r.error === 'no such circle' ? 404 : 400).json({ error: r.error })
+    res.json({ circle: circleOut(r.circle) })
+  })
+  api.delete('/circles/:id', (req, res) => {
+    if (!ctx.circles.remove(req.me.id, req.params.id)) return res.status(404).json({ error: 'no such circle' })
+    res.json({ ok: true, circles: ctx.circles.list(req.me.id) })
   })
 
   api.post('/decisions/:id/rate', (req, res) => {
@@ -293,14 +326,17 @@ export async function mountWeb(app, ctx) {
     res.json({ declinedSources: ids })
   })
 
-  // "+ invite a friend" in the app: a one-time link that says I want to see more of them. Same as Telegram's /invite.
+  // "+ invite a friend" in the app: a one-time link; accepting it connects us. Same as Telegram's /invite.
+  // circle: which of my circles they land in (an id; default: my default circle). The link never says which.
   appApi.post('/invites', (req, res) => {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/[^\w\s'.-]/g, '').slice(0, 40) : ''
     if (!name) return res.status(400).json({ error: 'a name, so the link can say who it\'s for' })
-    const wantMore = req.body?.wantMore == null ? true : !!req.body.wantMore
-    const inv = ctx.people.invite(req.me.id, { inviteeName: name, wantMore })
+    const circle = req.body?.circle == null ? null : ctx.circles.get(req.me.id, String(req.body.circle))
+    if (req.body?.circle != null && !circle) return res.status(400).json({ error: 'not one of your circles' })
+    const inv = ctx.people.invite(req.me.id, { inviteeName: name, circle: circle?.id || null })
     L.info(`${req.me.display_name} made an invite link for ${name} via /app`)
-    res.json({ name, wantMore, ...inv })
+    const lands = circle || ctx.circles.defaultCircle(req.me.id)
+    res.json({ name, circle: lands ? { id: lands.id, name: lands.name } : null, ...inv })
   })
 
   // Already signed in and opened someone's invite (/app?invite=CODE, e.g. scanning a party QR): connect us, no new account.
@@ -311,7 +347,7 @@ export async function mountWeb(app, ctx) {
     if (inv.inviter_id === req.me.id) return res.status(400).json({ error: 'that\'s your own invite' })
     const inviter = ctx.people.acceptInvite(code, req.me.id)
     L.info(`${req.me.display_name} accepted ${inviter.display_name}'s ${inv.max_uses > 1 ? 'party link' : 'invite'} via /app`)
-    res.json({ inviter: { id: inviter.id, name: inviter.display_name }, wantMore: !!inv.want_more })
+    res.json({ inviter: { id: inviter.id, name: inviter.display_name } })
   })
 
   // Party links: one QR for a flyer or a business card; everyone who joins through it becomes my friend at its tier.
@@ -334,7 +370,9 @@ export async function mountWeb(app, ctx) {
     if (!Number.isInteger(maxUses) || maxUses < 2 || maxUses > 1000) return res.status(400).json({ error: 'maxUses is 2..1000' })
     const kind = b.kind ?? 'print'
     if (!LINK_KINDS.includes(kind)) return res.status(400).json({ error: 'kind is print|phone' })
-    const { code } = ctx.people.invite(req.me.id, { label, days, tier, wantMore: !!b.wantMore, maxUses, kind })
+    const circle = b.circle == null ? null : ctx.circles.get(req.me.id, String(b.circle))
+    if (b.circle != null && !circle) return res.status(400).json({ error: 'not one of your circles' })
+    const { code } = ctx.people.invite(req.me.id, { label, days, tier, circle: circle?.id || null, maxUses, kind })
     L.info(`${req.me.display_name} made a ${kind} link "${label}" (${tier}, ${days}d)`)
     res.json(await partyView(ctx.people.partyLinks(req.me.id).find(l => l.code === code)))
   })
@@ -371,4 +409,9 @@ function redact(config, manifest) {
   const out = { ...(config || {}) }
   for (const s of manifest?.setup || []) if (s.type === 'secret' && out[s.key]) out[s.key] = '••••••'
   return out
+}
+
+// What the circle editor needs to draw its controls: the effort levels, the verdicts, and each opportunity kind with its default effort.
+function circleSchema() {
+  return { levels: LEVELS, efforts: EFFORTS, verdicts: VERDICTS, kinds: Object.entries(KIND_EFFORT).map(([kind, effort]) => ({ kind, effort, label: KIND_LABELS[kind] || kind })) }
 }

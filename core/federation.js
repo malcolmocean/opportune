@@ -68,8 +68,10 @@ export function makeFederation(db, ctx) {
       if (r.error) throw new Error(r.error)
       // store inviter as a remote person
       if (!ctx.people.get(r.inviter.id)) ctx.people.create({ id: r.inviter.id, displayName: r.inviter.displayName, remote: true, nodeUrl, pubkey: r.inviter.pubkey })
-      ctx.people.setRel(joiner.id, r.inviter.id, { tier: r.tier, wantMore: false })
-      ctx.people.setRel(r.inviter.id, joiner.id, { tier: r.tier, wantMore: !!r.wantMore })
+      // connection is mutual; the joiner's edge lands in the joiner's default circle. The inviter's circles live on
+      // the inviter's node only: nothing about them crosses federation.
+      ctx.people.setRel(joiner.id, r.inviter.id, { tier: r.tier })
+      ctx.people.setRel(r.inviter.id, joiner.id, { tier: r.tier })
       return { inviter: ctx.people.get(r.inviter.id), capabilities: info.capabilities }
     },
     // Inviter's node side of the above.
@@ -81,7 +83,7 @@ export function makeFederation(db, ctx) {
       if (existing && (!existing.remote || existing.pubkey !== joiner.pubkey)) return { error: 'id taken' }   // a local person, or a remote one with another key
       if (!existing) ctx.people.create({ id: joiner.id, displayName: joiner.displayName, remote: true, nodeUrl: joiner.nodeUrl, pubkey: joiner.pubkey })
       const inviter = ctx.people.acceptInvite(code, joiner.id)
-      return { inviter: { id: inviter.id, displayName: inviter.display_name, pubkey: inviter.pubkey }, tier: inv.tier, wantMore: !!inv.want_more }
+      return { inviter: { id: inviter.id, displayName: inviter.display_name, pubkey: inviter.pubkey }, tier: inv.tier }
     },
   }
   return F

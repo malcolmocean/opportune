@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto'
 import { uid, now, parseRow } from './db.js'
+import { normPolicy } from './circles.js'
 
 export const TIER_DEFAULTS = {
   acquaintance: { askAvailability: true, askDropin: false, autoYesDropin: false, askWhereabouts: false, seeLocationLive: false, seePlans: false },
@@ -19,7 +20,8 @@ export const POLICY_DEFAULTS = {
 export const STORY_MAX = 2000        // people.story: what I'm generally up for and when
 export const DROPIN_NOTE_MAX = 500   // people.dropin_note: standing note shown to friends who might drop in
 
-export function makePeople(db, env, events) {
+// `circles` (core/circles.js) holds who is in which of my circles; setRel and acceptInvite place friends in them.
+export function makePeople(db, env, events, circles) {
   const nodeUrl = env.NODE_URL || 'http://localhost:3400'
   // Local people freeze node_url at creation; when NODE_URL changes (new domain) their rows follow it. Remote people keep theirs.
   db.run('update people set node_url = ? where remote = 0 and node_url != ?', nodeUrl, nodeUrl)
@@ -104,35 +106,62 @@ export function makePeople(db, env, events) {
     identities(personId) { return db.all('select * from identities where person_id = ?', personId).map(r => parseRow(r, ['meta'])) },
 
     // relationships
+    // .travel is the resolved value (per-person, else the most eager circle, else 1); .policy is the per-person override only
     rel(fromId, toId) {
-      const r = parseRow(db.get('select * from relationships where from_id = ? and to_id = ?', fromId, toId), ['grants', 'via'])
+      const r = parseRow(db.get('select * from relationships where from_id = ? and to_id = ?', fromId, toId), ['grants', 'via', 'policy'])
       if (!r) return null
       r.effectiveGrants = { ...TIER_DEFAULTS[r.tier], ...r.grants }
+      if (circles) r.travel = circles.travel(fromId, toId, { edgeRow: r })
       return r
     },
+    // my outgoing edges, as people rows with the edge's fields; rel_policy is my per-person override (p.policy is their own policy)
     friendsOf(personId) {
-      return db.all(`select p.*, r.tier, r.want_more, r.travel, r.note, r.grants, r.via, r.vouch
+      return db.all(`select p.*, r.tier, r.travel, r.note, r.grants, r.via, r.vouch, r.policy rel_policy
                      from relationships r join people p on p.id = r.to_id where r.from_id = ?`, personId)
-        .map(r => parseRow(r, ['policy', 'onboarding', 'grants', 'via']))
+        .map(r => {
+          parseRow(r, ['policy', 'onboarding', 'grants', 'via', 'rel_policy'])
+          if (circles) r.travel = circles.travel(personId, r.id, { edgeRow: { policy: r.rel_policy } })
+          return r
+        })
     },
     // patch keys outside REL_COLUMNS (e.g. from an LLM tool call) are ignored, never interpolated into SQL.
+    // Circles: `circles: [refs]` replaces my circles for them (ids, starter keys or names; [] = none). A new edge
+    // with no `circles` lands in my default circle. `policy` is the per-person override ({ nudgeUpTo, kinds, travel },
+    // merged, null clears a key); `travel: n` is shorthand for policy.travel (null = back to the circles' value).
+    // Only a local owner has circles: an edge from a remote person (their side, mirrored here) gets none.
     setRel(fromId, toId, patch = {}) {
-      const ex = db.get('select 1 from relationships where from_id = ? and to_id = ?', fromId, toId)
-      const wantMore = patch.wantMore ?? patch.want_more
-      if (!ex) db.insert('relationships', { from_id: fromId, to_id: toId, tier: patch.tier || 'friend', want_more: wantMore ? 1 : 0, travel: patch.travel ?? 1, note: patch.note || '', grants: patch.grants || {}, via: patch.via || {}, vouch: patch.vouch ? 1 : 0, created_at: now() })
-      else for (const [k, v] of Object.entries(patch)) {
-        const col = REL_COLUMNS[k]
-        if (!col || v === undefined) continue
-        db.run(`update relationships set ${col} = ? where from_id = ? and to_id = ?`, typeof v === 'boolean' ? (v ? 1 : 0) : v !== null && typeof v === 'object' ? JSON.stringify(v) : v, fromId, toId)
+      const ex = P.rel(fromId, toId)
+      let policy = ex?.policy || {}
+      if (patch.policy !== undefined || patch.travel !== undefined) {
+        const merged = normPolicy({ ...(patch.policy || {}), ...(patch.travel !== undefined ? { travel: patch.travel } : {}) }, policy)
+        if (merged.error) throw Object.assign(new Error(merged.error), { status: 400 })
+        policy = merged.policy
+      }
+      if (!ex) db.insert('relationships', { from_id: fromId, to_id: toId, tier: patch.tier || 'friend', want_more: 0, travel: policy.travel ?? 1, note: patch.note || '', grants: patch.grants || {}, via: patch.via || {}, vouch: patch.vouch ? 1 : 0, policy, created_at: now() })
+      else {
+        for (const [k, v] of Object.entries(patch)) {
+          const col = REL_COLUMNS[k]
+          if (!col || v === undefined) continue
+          db.run(`update relationships set ${col} = ? where from_id = ? and to_id = ?`, typeof v === 'boolean' ? (v ? 1 : 0) : v !== null && typeof v === 'object' ? JSON.stringify(v) : v, fromId, toId)
+        }
+        if (patch.policy !== undefined || patch.travel !== undefined) db.run('update relationships set policy = ?, travel = ? where from_id = ? and to_id = ?', JSON.stringify(policy), policy.travel ?? 1, fromId, toId)
+      }
+      const owner = circles && P.get(fromId)
+      if (owner && !owner.remote) {
+        if (Array.isArray(patch.circles)) circles.set(fromId, toId, patch.circles)
+        else if (!ex) circles.place(fromId, toId, patch.circle)
       }
       return P.rel(fromId, toId)
     },
+    circlesOf(ownerId, personId) { return circles ? circles.of(ownerId, personId) : [] },
     mutual(aId, bId) { return !!(P.rel(aId, bId) && P.rel(bId, aId)) },
 
     // invites: one-time codes, or party links (maxUses > 1: one printed QR, many people, each becomes a friend)
-    invite(inviterId, { inviteeName, wantMore = true, tier = 'friend', days = 14, maxUses = 1, label, kind } = {}) {
+    // circle: the inviter's circle for whoever joins (id, key or name); null = the inviter's default circle at accept time
+    invite(inviterId, { inviteeName, circle = null, tier = 'friend', days = 14, maxUses = 1, label, kind } = {}) {
       const code = randomBytes(6).toString('base64url')
-      db.insert('invites', { code, inviter_id: inviterId, invitee_name: inviteeName || null, want_more: wantMore ? 1 : 0, tier, max_uses: maxUses, uses: 0, label: label || null, kind: maxUses > 1 ? kind || 'print' : null, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_at: now() })
+      const circleId = circle && circles ? circles.find(inviterId, circle)?.id || null : null
+      db.insert('invites', { code, inviter_id: inviterId, invitee_name: inviteeName || null, want_more: 0, circle_id: circleId, tier, max_uses: maxUses, uses: 0, label: label || null, kind: maxUses > 1 ? kind || 'print' : null, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_at: now() })
       return { code, url: inviteUrl(code) }
     },
     peekInvite(code) {
@@ -146,16 +175,19 @@ export function makePeople(db, env, events) {
       const already = !!P.rel(inv.inviter_id, joinerId)
       // a second scan of the same party QR by someone already connected doesn't spend a use
       if (!(already && inv.max_uses > 1)) db.run('update invites set used_by = ?, uses = ? where code = ?', joinerId, usesOf(inv) + 1, code)
-      // the inviter's edge remembers how they met: which link (party QR, a card) and when
-      if (!already) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, wantMore: !!inv.want_more, via: { joined: { invite: code, label: inv.label || inv.invitee_name || null, at: now() } } })
-      if (!P.rel(joinerId, inv.inviter_id)) P.setRel(joinerId, inv.inviter_id, { tier: inv.tier, wantMore: false })
+      // Connection is mutual: both edges, each side in its own default circle. The inviter's edge goes into the
+      // circle the invite named (an invite from before circles with want_more set: Seek out), and remembers how
+      // they met: which link (party QR, a card) and when.
+      const inviterCircle = inv.circle_id && circles?.get(inv.inviter_id, inv.circle_id) ? inv.circle_id : inv.want_more && !inv.circle_id ? 'seek' : undefined
+      if (!already) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, circle: inviterCircle, via: { joined: { invite: code, label: inv.label || inv.invitee_name || null, at: now() } } })
+      if (!P.rel(joinerId, inv.inviter_id)) P.setRel(joinerId, inv.inviter_id, { tier: inv.tier })
       events?.emit('invite:accepted', { code, inviterId: inv.inviter_id, joinerId, party: inv.max_uses > 1 })
       return P.get(inv.inviter_id)
     },
     // my party links that still work, newest first; kind narrows to 'print' or 'phone' (the app's QR sheet never lists print links and vice versa)
     partyLinks(inviterId, { kind } = {}) {
       return db.all(`select * from invites where inviter_id = ? and max_uses > 1 and expires_at > ? ${kind ? 'and kind = ?' : ''} order by created_at desc`, ...[inviterId, now(), ...(kind ? [kind] : [])])
-        .map(r => ({ code: r.code, url: inviteUrl(r.code), label: r.label, kind: r.kind, tier: r.tier, wantMore: !!r.want_more, uses: usesOf(r), maxUses: r.max_uses, expiresAt: r.expires_at, createdAt: r.created_at,
+        .map(r => ({ code: r.code, url: inviteUrl(r.code), label: r.label, kind: r.kind, tier: r.tier, circleId: r.circle_id || null, uses: usesOf(r), maxUses: r.max_uses, expiresAt: r.expires_at, createdAt: r.created_at,
           joiners: db.all(`select p.id, p.display_name name from relationships r join people p on p.id = r.to_id where r.from_id = ? and json_extract(r.via, '$.joined.invite') = ? order by r.created_at`, inviterId, r.code) }))
     },
     revokeInvite(inviterId, code) {
@@ -187,7 +219,8 @@ export function makePeople(db, env, events) {
 const usesOf = inv => Math.max(inv.uses || 0, inv.used_by ? 1 : 0)
 
 // relationship columns a caller may update through setRel (key → column)
-const REL_COLUMNS = { tier: 'tier', wantMore: 'want_more', want_more: 'want_more', travel: 'travel', note: 'note', grants: 'grants', via: 'via', vouch: 'vouch' }
+// (circles, policy and travel are handled separately in setRel)
+const REL_COLUMNS = { tier: 'tier', note: 'note', grants: 'grants', via: 'via', vouch: 'vouch' }
 
 export const normEmail = e => (e || '').trim().toLowerCase() || null
 export const normName = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ') || null

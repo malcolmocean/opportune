@@ -29,14 +29,14 @@ before(async () => {
 after(() => server.close())
 
 test('a party link takes many people, each becomes a friend at its tier, and runs out at maxUses', () => {
-  const { code } = ctx.people.invite(me.id, { label: 'party', tier: 'acquaintance', wantMore: false, maxUses: 3 })
+  const { code } = ctx.people.invite(me.id, { label: 'party', tier: 'acquaintance', maxUses: 3 })
   const guests = ['A', 'B', 'C', 'D'].map(n => ctx.people.create({ displayName: n }))
   for (const g of guests.slice(0, 3)) assert.equal(ctx.people.acceptInvite(code, g.id)?.id, me.id)
   assert.equal(ctx.people.acceptInvite(code, guests[3].id), null, 'used up')
   assert.equal(ctx.people.peekInvite(code), null)
   for (const g of guests.slice(0, 3)) {
     assert.equal(ctx.people.rel(me.id, g.id).tier, 'acquaintance')
-    assert.equal(ctx.people.rel(me.id, g.id).want_more, 0)
+    assert.deepEqual(ctx.circles.of(me.id, g.id).map(c => c.key), ['happy'])
     assert.equal(ctx.people.rel(g.id, me.id).tier, 'acquaintance')
   }
 })
@@ -44,7 +44,7 @@ test('a party link takes many people, each becomes a friend at its tier, and run
 test('rescanning a party link, or scanning your own, spends nothing and changes no existing edge', () => {
   const { code } = ctx.people.invite(me.id, { label: 'party', tier: 'acquaintance', maxUses: 5 })
   const g = ctx.people.create({ displayName: 'G' })
-  ctx.people.setRel(me.id, g.id, { tier: 'trusted', wantMore: true })
+  ctx.people.setRel(me.id, g.id, { tier: 'trusted', circles: ['seek'] })
   ctx.people.acceptInvite(code, g.id); ctx.people.acceptInvite(code, g.id)
   assert.equal(ctx.people.rel(me.id, g.id).tier, 'trusted', 'a party link never downgrades a friend')
   assert.equal(ctx.people.rel(g.id, me.id).tier, 'acquaintance', 'the missing direction is filled in')
@@ -71,7 +71,7 @@ test('POST/GET/DELETE /api/app/party-links: make, list with a QR, turn off', asy
   let r = await j('/api/app/party-links', { method: 'POST', body: { label: ' Saturday party ', days: 7, tier: 'friend' } })
   assert.equal(r.status, 200)
   assert.equal(r.body.label, 'Saturday party')
-  assert.equal(r.body.tier, 'friend'); assert.equal(r.body.wantMore, false); assert.equal(r.body.maxUses, 200); assert.equal(r.body.uses, 0)
+  assert.equal(r.body.tier, 'friend'); assert.equal(r.body.circleId, null); assert.equal(r.body.maxUses, 200); assert.equal(r.body.uses, 0)
   assert.match(r.body.url, /^http:\/\/node\.test\/i\/[\w-]{8}$/)
   assert.match(r.body.qrSvg, /^<svg[^>]*viewBox/)
   const code = r.body.code
@@ -98,13 +98,17 @@ test('link kinds: phone links (the app\'s QR sheet) never show up among print li
 })
 
 test('POST /api/app/invites/accept connects someone already signed in', async () => {
-  const { body: l } = await j('/api/app/party-links', { method: 'POST', body: { label: 'cards', days: 365, wantMore: true } })
+  const seek = ctx.circles.byKey(me.id, 'seek').id
+  assert.equal((await j('/api/app/party-links', { method: 'POST', body: { label: 'cards', circle: 'nope' } })).status, 400)
+  const { body: l } = await j('/api/app/party-links', { method: 'POST', body: { label: 'cards', days: 365, circle: seek } })
+  assert.equal(l.circleId, seek)
   assert.equal((await j('/api/app/invites/accept', { method: 'POST', body: { code: l.code } })).status, 400, 'my own link')
   assert.equal((await j('/api/app/invites/accept', { method: 'POST', token: otherToken, body: { code: 'nope' } })).status, 404)
   const r = await j('/api/app/invites/accept', { method: 'POST', token: otherToken, body: { code: l.code } })
   assert.equal(r.status, 200)
-  assert.deepEqual(r.body, { inviter: { id: me.id, name: 'Malcolm Ocean' }, wantMore: true })
-  assert.equal(ctx.people.rel(me.id, other.id).want_more, 1)
+  assert.deepEqual(r.body, { inviter: { id: me.id, name: 'Malcolm Ocean' } })
+  assert.deepEqual(ctx.circles.of(me.id, other.id).map(c => c.key), ['seek'])
+  assert.deepEqual(ctx.circles.of(other.id, me.id).map(c => c.key), ['happy'])
   assert.ok(ctx.people.mutual(me.id, other.id))
   assert.equal(ctx.people.rel(me.id, other.id).via.joined.label, 'cards', 'my edge remembers which link they came through')
   assert.deepEqual(ctx.people.partyLinks(me.id).find(x => x.code === l.code).joiners.map(x => ({ ...x })), [{ id: other.id, name: "Sam" }])

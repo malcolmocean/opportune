@@ -144,7 +144,8 @@ export function resolveContact(ctx, owner, contact) {
     const displayName = (contact.fullName || contact.nickname || '').trim() || `Maps contact ${String(contact.id || '').slice(-6) || '?'}`
     person = ctx.people.create({ displayName, tz: owner.tz })
     ctx.people.update(person.id, { onboarding: { step: 'shadow', via: SOURCE_ID, ownerId: owner.id, googleId: contact.id || null, pictureUrl: contact.pictureUrl || null } })
-    ctx.people.setRel(owner.id, person.id, { tier: 'friend', wantMore: false, note: 'shares Google Maps location with you' })
+    // in no circle: it can show in the feed, but nothing nudges until the owner puts them in one
+    ctx.people.setRel(owner.id, person.id, { tier: 'friend', circles: [], note: 'shares Google Maps location with you' })
     created = true
   }
   if (key) ctx.db.kvSet(key, person.id)

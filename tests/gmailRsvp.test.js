@@ -387,8 +387,8 @@ test('ingesting a parsed Partiful event fires coAttendance for a friend on the g
   const me = ctx.people.create({ displayName: 'Malcolm', tz: TZ })
   const alice = ctx.people.create({ displayName: 'Alice Chen', tz: TZ })
   const bob = ctx.people.create({ displayName: 'Robert Li', tz: TZ })
-  ctx.people.setRel(me.id, alice.id, { tier: 'friend', wantMore: true })
-  ctx.people.setRel(me.id, bob.id, { tier: 'friend', wantMore: true })
+  ctx.people.setRel(me.id, alice.id, { tier: 'friend', circles: ['seek'] })
+  ctx.people.setRel(me.id, bob.id, { tier: 'friend', circles: ['seek'] })
   // what poll() does on connect, for Bob's side: his inbox binds his email
   ctx.people.bind(bob.id, 'email', 'bob@example.com')
   ctx.people.bind(bob.id, 'email', 'bob@example.com')   // idempotent

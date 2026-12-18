@@ -24,9 +24,9 @@ before(async () => {
   remote = ctx.people.create({ displayName: 'Far Away', remote: true, nodeUrl: 'http://other.test' })
   for (const p of [me, friend]) ctx.people.update(p.id, { onboarding: { step: 'done' } })
   ctx.people.update(shadow.id, { onboarding: { step: 'shadow' } })
-  ctx.people.setRel(me.id, friend.id, { tier: 'friend', wantMore: true, note: 'lives near GO' })
-  ctx.people.setRel(friend.id, me.id, { tier: 'trusted', wantMore: false })
-  ctx.people.setRel(me.id, shadow.id, { tier: 'acquaintance', wantMore: true })
+  ctx.people.setRel(me.id, friend.id, { tier: 'friend', circles: ['seek'], note: 'lives near GO' })
+  ctx.people.setRel(friend.id, me.id, { tier: 'trusted', circles: ['happy'] })
+  ctx.people.setRel(me.id, shadow.id, { tier: 'acquaintance', circles: ['seek'] })
   ctx.people.setRel(me.id, remote.id, { tier: 'friend' })
   token = new URL(manageUrl(ctx, me.id)).searchParams.get('token')
 })
@@ -85,7 +85,10 @@ test('GET /me returns friends with both directions, shadow flag, sources, decisi
   assert.equal(body.policy.maxNudgesPerDay, 6)
   const e = body.friends.find(f => f.id === friend.id)
   assert.equal(e.rel.tier, 'friend')
-  assert.equal(e.rel.wantMore, true)
+  assert.deepEqual(e.rel.circles, [ctx.circles.byKey(me.id, 'seek').id])
+  assert.deepEqual(body.circles.map(c => c.name), ['Seek out', 'Happy to see', 'If it comes up'])
+  assert.ok(body.circleSchema.kinds.some(k => k.kind === 'dropin' && k.effort === 'very-cheap'))
+  assert.equal(e.theirs.circles, undefined, 'never leak their circles')
   assert.equal(e.rel.note, 'lives near GO')
   assert.equal(e.rel.effectiveGrants.askDropin, true)
   assert.equal(e.theirs.tier, 'trusted')
@@ -109,11 +112,13 @@ test('last location age shows only when they grant seeLocationLive to me', async
   assert.equal(body.friends.find(f => f.id === shadow.id).lastLocationAgeMin, null)
 })
 
-test('PATCH friend updates tier, wantMore, travel, note, grants, via, vouch', async () => {
-  let r = await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { tier: 'trusted', wantMore: false, travel: 3, note: 'hi', vouch: true, via: { tier: 'friend', openToIntro: true } } })
+test('PATCH friend updates tier, circles, policy, travel, note, grants, via, vouch', async () => {
+  const happy = ctx.circles.byKey(me.id, 'happy').id, maybe = ctx.circles.byKey(me.id, 'maybe').id
+  let r = await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { tier: 'trusted', circles: [happy, maybe], policy: { kinds: { nearby: 'feed-only' } }, travel: 3, note: 'hi', vouch: true, via: { tier: 'friend', openToIntro: true } } })
   assert.equal(r.status, 200)
   assert.equal(r.body.friend.rel.tier, 'trusted')
-  assert.equal(r.body.friend.rel.wantMore, false)
+  assert.deepEqual(r.body.friend.rel.circles, [happy, maybe])
+  assert.deepEqual(r.body.friend.rel.policy, { travel: 3, kinds: { nearby: 'feed-only' } })
   assert.equal(r.body.friend.rel.travel, 3)
   assert.equal(r.body.friend.rel.note, 'hi')
   assert.equal(r.body.friend.rel.vouch, true)
@@ -128,12 +133,21 @@ test('PATCH friend updates tier, wantMore, travel, note, grants, via, vouch', as
   assert.deepEqual(r.body.friend.rel.grants, {})
   // the other direction is untouched
   assert.equal(ctx.people.rel(friend.id, me.id).tier, 'trusted')
-  assert.equal(ctx.people.rel(friend.id, me.id).want_more, 0)
+  assert.deepEqual(ctx.circles.of(friend.id, me.id).map(c => c.key), ['happy'])
+  // policy null: follow my circles again; the per-person travel stays
+  r = await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { policy: null, circles: [] } })
+  assert.deepEqual(r.body.friend.rel.policy, { travel: 3 })
+  assert.deepEqual(r.body.friend.rel.circles, [])
 })
 
 test('PATCH friend validates and scopes', async () => {
   assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { tier: 'bestie' } })).status, 400)
   assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { travel: 7 } })).status, 400)
+  assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { circles: ['not-mine'] } })).status, 400)
+  assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { policy: { nudgeUpTo: 'always' } } })).status, 400)
+  assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { policy: { kinds: { nearby: 'sometimes' } } } })).status, 400)
+  const theirs = ctx.circles.byKey(friend.id, 'seek').id
+  assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { circles: [theirs] } })).status, 400, 'someone else\'s circle')
   assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: { grants: { root: true } } })).status, 400)
   assert.equal((await j(`/api/manage/friends/${friend.id}`, { method: 'PATCH', body: {} })).status, 400)
   const stranger = ctx.people.create({ displayName: 'Stranger' })
@@ -148,7 +162,7 @@ test('invite link for a shadow friend', async () => {
   const inv = ctx.people.peekInvite(r.body.code)
   assert.equal(inv.inviter_id, me.id)
   assert.equal(inv.invitee_name, 'Maps Person')
-  assert.equal(inv.want_more, 1)
+  assert.equal(inv.circle_id, ctx.circles.byKey(me.id, 'seek').id, 'the link carries my circle for them')
 })
 
 test('rate a decision, only my own', async () => {

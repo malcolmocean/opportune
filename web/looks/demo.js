@@ -75,8 +75,24 @@
       const f = d.manage.friends.find(c => c.id === x[1]); if (!f) return { status: 404, body: { error: 'not found' } }
       const { grants, ...rest } = body || {}
       Object.assign(f.rel, rest); if (grants) { f.rel.grants = { ...f.rel.grants, ...grants }; f.rel.effectiveGrants = { ...f.rel.effectiveGrants, ...grants } }
-      const sf = d.state.friends.find(c => c.id === f.id); if (sf && 'wantMore' in rest) sf.wantMore = !!rest.wantMore
+      const sf = d.state.friends.find(c => c.id === f.id); if (sf && 'circles' in rest) sf.circles = rest.circles.map(id => d.manage.circles.find(c => c.id === id)?.name).filter(Boolean)
+      if ('policy' in rest) f.rel.policy = rest.policy || {}
       return { body: { friend: f } }
+    }
+    // circles: kept in the page only (a reload starts over), like everything else in the demo
+    const circleOut = c => ({ ...c, members: d.manage.friends.filter(f => f.rel.circles?.includes(c.id)).length })
+    if (path === '/api/manage/circles' && method === 'GET') return { body: { circles: d.manage.circles.map(circleOut), schema: d.manage.circleSchema } }
+    if (path === '/api/manage/circles' && method === 'POST') {
+      const c = { id: `demo-${Date.now()}`, key: null, name: String(body?.name || '').trim().slice(0, 40) || 'New circle', position: d.manage.circles.length, isDefault: false, policy: body?.policy || {} }
+      d.manage.circles.push(c); return { body: { circle: circleOut(c) } }
+    }
+    if ((x = m(/^\/api\/manage\/circles\/([\w-]+)$/))) {
+      const c = d.manage.circles.find(c => c.id === x[1]); if (!c) return { status: 404, body: { error: 'no such circle' } }
+      if (method === 'DELETE') { d.manage.circles = d.manage.circles.filter(y => y !== c); for (const f of d.manage.friends) f.rel.circles = (f.rel.circles || []).filter(id => id !== c.id); return { body: { ok: true, circles: d.manage.circles.map(circleOut) } } }
+      if (body?.name) c.name = String(body.name).trim().slice(0, 40)
+      if (body?.isDefault) for (const y of d.manage.circles) y.isDefault = y === c
+      if (body?.policy) { const p = { ...c.policy, kinds: { ...(c.policy.kinds || {}) } }; for (const [k, v] of Object.entries(body.policy)) { if (k === 'kinds') for (const [kk, vv] of Object.entries(v || {})) { if (vv == null) delete p.kinds[kk]; else p.kinds[kk] = vv } else if (v == null) delete p[k]; else p[k] = v } c.policy = p }
+      return { body: { circle: circleOut(c) } }
     }
     if ((x = m(/^\/api\/app\/friends\/([\w-]+)\/dropin$/))) {
       const f = d.state.friends.find(c => c.id === x[1]), pl = f?.porchlight?.state

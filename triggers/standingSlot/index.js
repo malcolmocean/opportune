@@ -24,13 +24,13 @@ export default {
         .filter(o => !o.until || o.until > now.toISOString())
       if (!intents.length) continue
       const friends = ctx.people.friendsOf(p.id)
-      const wantMore = friends.filter(f => f.want_more || ctx.people.rel(f.id, p.id)?.want_more)
+      const allowed = ctx.circles.friendsFor(p.id, 'standingSlot', friends)   // P's circle policy is not 'never' for them
       const today = localYmd(now, p.tz)
       for (const it of intents) {
         const { days, start, end } = parseWindow(it.data)
         const cands = it.data.people?.length
           ? it.data.people.map(id => friends.find(f => f.id === id) || ctx.people.get(id)).filter(Boolean)
-          : wantMore
+          : allowed
         if (!cands.length) continue
         const pairs = []
         for (let d = 0; d < DAYS_AHEAD; d++) {

@@ -183,6 +183,25 @@ create table if not exists household_members (
   primary key (household_id, person_id)
 );
 create unique index if not exists household_members_person on household_members(person_id);   -- one household per person
+create table if not exists blocks (   -- core/blocks.js: scheduled porchlight / call me ("Saturday 2–5pm", "every Tuesday 7–9pm")
+  id text primary key,
+  person_id text not null references people(id),   -- who scheduled it (a porchlight block is the household's light)
+  kind text not null,               -- porchlight | callme
+  state text,                       -- porchlight: open | ask
+  date text,                        -- one-off: local YYYY-MM-DD
+  days json,                        -- weekly: [0..6], 0 = Sunday
+  start text not null,              -- local HH:MM
+  end_time text not null,           -- local HH:MM; at or before start = past midnight
+  tz text not null,                 -- the wall clock start/end are on
+  note text,
+  from_date text,                   -- weekly: first local date
+  until_date text,                  -- weekly: last local date; null = no end
+  exceptions json not null default '{}',   -- weekly: { 'YYYY-MM-DD': null (skip) | { start?, end?, note? } }
+  origin text not null default 'app',      -- app | agent
+  created_at text not null,
+  updated_at text not null
+);
+create index if not exists blocks_person on blocks(person_id);
 create table if not exists kv (k text primary key, v json);
 create table if not exists llm_usage (
   id text primary key,

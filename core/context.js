@@ -15,6 +15,7 @@ import { makeChannels } from './channels.js'
 import { makeQuery } from './query.js'
 import { makeFederation } from './federation.js'
 import { makeAgent } from './agent.js'
+import { makeBlocks } from './blocks.js'
 import { makeSources } from './sources.js'
 import { makeDigest, settingsHint } from './cron.js'
 import { makeLlm } from './llm.js'
@@ -22,7 +23,7 @@ import { makeGoogle } from './google.js'
 import { log } from './log.js'
 import * as geo from './geo.js'
 
-// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.links, ctx.traces, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.channels, ctx.geo, ctx.log(...)
+// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.blocks, ctx.links, ctx.traces, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.channels, ctx.geo, ctx.log(...)
 export async function buildContext(env = process.env, { dbPath } = {}) {
   const db = openDb(dbPath)
   const ctx = { db, env, events: new EventEmitter(), log, geo }
@@ -45,6 +46,7 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.nudges = makeNudges(db, ctx)
   ctx.query = makeQuery(db, ctx)
   ctx.federation = makeFederation(db, ctx)
+  ctx.blocks = makeBlocks(db, ctx)   // scheduled porchlight / call me blocks; cron starts them
   ctx.agent = makeAgent(db, ctx)
   ctx.sources = makeSources(db, ctx)
   ctx.digest = makeDigest(db, ctx)

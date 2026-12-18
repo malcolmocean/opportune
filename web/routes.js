@@ -10,6 +10,7 @@ import { TOOLS, toolUrl } from '../core/tools.js'
 import { SERVICES as GOOGLE_SERVICES } from '../core/google.js'
 import QRCode from 'qrcode'
 import { mountChannelsApi } from './channels.js'
+import { mountScheduleApi } from './schedule.js'
 import { issueSignIn } from '../channels/email/index.js'
 
 // Web surface: /app (web/app.js) is the whole UI: porchlight, nudges, people, sources, review, map, settings.
@@ -529,6 +530,7 @@ export async function mountWeb(app, ctx) {
   })
 
   mountChannelsApi(appApi, ctx)   // Settings → where nudges reach you (web/channels.js)
+  mountScheduleApi(appApi, ctx)   // scheduled porchlight / call me blocks (web/schedule.js, core/blocks.js)
 
   appApi.use(onError)
   app.use('/api/app', appApi)

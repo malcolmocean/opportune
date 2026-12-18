@@ -241,3 +241,23 @@ test('GET /map lists only friends who grant seeLocationLive to me, with fresh lo
   body = (await j('/api/manage/map')).body
   assert.deepEqual(body.friends, [])
 })
+
+test('/api/app/schedule: make, list, change, skip, settings, delete a block', async () => {
+  let r = await j('/api/app/schedule', { method: 'POST', body: { kind: 'porchlight', days: [6], start: '14:00', end: '17:00', note: 'soup' } })
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  const id = r.body.block.id
+  assert.equal((await j('/api/app/schedule', { method: 'POST', body: { kind: 'porchlight', days: [6], start: '14:00' } })).status, 400)
+  r = await j('/api/app/schedule')
+  assert.equal(r.body.blocks.length, 1)
+  assert.ok(r.body.upcoming.length >= 1)
+  r = await j(`/api/app/schedule/${id}`, { method: 'PATCH', body: { end: '18:00' } })
+  assert.equal(r.body.block.end, '18:00')
+  const date = r.body.block.next.date
+  r = await j(`/api/app/schedule/${id}/skip`, { method: 'POST', body: { date } })
+  assert.deepEqual(r.body.block.skips, [date])
+  r = await j('/api/app/schedule/settings', { method: 'PUT', body: { share: false, calendar: { porchlight: 'porchlight, open house' } } })
+  assert.deepEqual(r.body, { share: false, calendar: { on: true, porchlight: ['porchlight', 'open house'], callme: ['call me'] } })
+  assert.equal((await j('/api/app/schedule/settings', { method: 'PUT', body: { calendar: { callme: '' } } })).status, 400)
+  assert.equal((await j(`/api/app/schedule/${id}`, { method: 'DELETE', token: new URL(manageUrl(ctx, friend.id)).searchParams.get('token') })).status, 404, 'not theirs')
+  assert.deepEqual((await j(`/api/app/schedule/${id}`, { method: 'DELETE' })).body, { deleted: true })
+})

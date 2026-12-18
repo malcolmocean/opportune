@@ -443,3 +443,21 @@ ol.guide li { line-height: 1.45 }
 /* sign-in hand-off (Settings → You → Sign in on another device, and the iPhone Home Screen guide) */
 .handoff { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 12px }
 .handoff-code { font: 600 30px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .18em; padding: 10px 14px 10px 18px; border: 1px dashed var(--line); border-radius: 12px; background: var(--card); color: inherit; cursor: copy }
+
+/* schedule: porchlight / call me blocks (core/blocks.js). A dot says the kind: ember = porchlight, mint = call me. */
+input[type=date], input[type=time] { min-height: var(--tap); padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--fg); font: inherit; color-scheme: light dark }
+input[type=date] { width: 100% }
+.block-form .seg + .seg, .block-form .seg + .days, .block-form .seg + input[type=date] { margin-top: 8px }
+.block-form .times { display: flex; align-items: center; gap: 8px; margin-top: 8px }
+.block-form .times input { flex: 1; min-width: 0 }
+.block-form .skips .row.off .lbl b { text-decoration: line-through; color: var(--muted) }
+.card.schedule { padding-top: 10px; padding-bottom: 6px }
+.card.schedule .head-row { display: flex; justify-content: space-between; align-items: center }
+.card.schedule .row { min-height: 0; padding: 8px 0 }
+.card.schedule .row:nth-child(2) { border-top: 0 }
+.kdot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--ember) }
+.kdot.k-callme { background: var(--mint) }
+.occ.live .kdot { box-shadow: 0 0 0 4px var(--flame-soft) }
+.occ .lbl .note, #s-schedule .lbl .note { font-style: italic }
+.feed-item.upcoming .note { margin-top: 4px; font-style: italic; color: var(--muted) }
+.cal-words { padding: 4px 0 10px }

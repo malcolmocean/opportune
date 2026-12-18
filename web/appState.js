@@ -7,6 +7,9 @@ import { belief } from '../core/belief.js'
 import { feed } from '../core/feed.js'
 import { summary } from '../core/summary.js'
 
+const UPCOMING_DAYS = 7   // friends see blocks up to a week ahead
+const MY_UPCOMING = 12    // my own next occurrences on Home and the Schedule screen
+
 export function appState(ctx, me) {
   const remaining = l => (l.until ? Math.max(0, Math.round((new Date(l.until) - Date.now()) / 60000)) : null)
   const strength = l => (l.state !== 'open' ? null : l.until == null ? 'steady' : remaining(l) > 45 ? 'strong' : remaining(l) > 10 ? 'fading' : 'last-call')
@@ -46,7 +49,8 @@ export function appState(ctx, me) {
       porchlight: lightView(l),
       callme: calling ? { ...calling.callme, who: calling.name, id: calling.id } : members[0].callme,
       home: pres.isHome ? 'home' : pres.loc ? 'out' : 'unknown', hasHome: homes.length > 0,
-      distanceBand: d == null ? null : d < 500 ? 'a block away' : d < 2000 ? 'nearby' : d < 8000 ? 'across town' : 'far' } }
+      distanceBand: d == null ? null : d < 500 ? 'a block away' : d < 2000 ? 'nearby' : d < 8000 ? 'across town' : 'far',
+      upcoming: upcomingOf(ctx, fs) } }
   })
   // lit first: "call me" on, then porchlight open, then by distance
   const lit = r => (r.callme.on ? 0 : 2) + (r.porchlight.state === 'open' ? 0 : 1)
@@ -64,9 +68,38 @@ export function appState(ctx, me) {
       household: myHousehold ? { id: myHousehold.id, name: myHousehold.name, label: myHousehold.label,
         members: myHousehold.members.filter(m => m.id !== me.id).map(m => ({ ...m, callme: callView(callMe(ctx, m), m.id, false), atHome: presence(ctx, m.id).isHome })) } : null,
       householdRequest: ctx.households.pendingFrom(me.id),
-      callme: callView(callMe(ctx, me), me.id, false), hasPhone: !!phoneOf(me.id) },
+      callme: callView(callMe(ctx, me), me.id, false), hasPhone: !!phoneOf(me.id),
+      schedule: scheduleOf(ctx, me) },
     feed: f.items,       // [{ id, type: 'friend'|'opportunity'|'link'|'met', kind, effort, rank, … }], cheapest and soonest first
     shadows: f.shadows,  // friends from my sources who are not on opportune, for an invite that merges them
     friends: friendRows, nudges: ctx.nudges.recent(me.id, 20), now: new Date().toISOString() }
 }
 
+
+// Scheduled blocks (core/blocks.js) as friends see them: the members' own porchlight and call me occurrences in the
+// next week that have not started, of members who share their schedule (policy.shareSchedule). Soonest first, one per
+// block (a weekly block shows its next date and says it repeats). No note of where; the note is the block's own.
+function upcomingOf(ctx, members) {
+  if (!ctx.blocks) return []
+  const from = new Date(), to = new Date(Date.now() + UPCOMING_DAYS * 864e5)
+  const seen = new Set(), out = []
+  for (const m of members) for (const o of ctx.blocks.shared(m.id, { from, to })) {
+    if (new Date(o.start) <= from) continue   // live: the row's own light says it
+    const k = o.blockId || o.key
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push({ key: o.key, kind: o.kind, state: o.state, start: o.start, end: o.end, note: o.note || null, repeat: o.repeat, by: { id: o.by.id, name: o.by.name } })
+  }
+  return out.sort((a, b) => (a.start < b.start ? -1 : 1))
+}
+
+// My schedule: my blocks and my household's porchlight blocks (with who made each), the next occurrences of all of
+// them and of calendar events that match a keyword, and the settings.
+export function scheduleOf(ctx, me) {
+  if (!ctx.blocks) return null
+  const pol = ctx.people.policy(me.id)
+  const upcoming = ctx.blocks.occurrences(me.id, { from: new Date(), to: new Date(Date.now() + 14 * 864e5) }).slice(0, MY_UPCOMING)
+    .map(o => ({ key: o.key, blockId: o.blockId, kind: o.kind, state: o.state, start: o.start, end: o.end, date: o.date, note: o.note || null, origin: o.origin,
+      calendar: o.calendar || null, live: new Date(o.start) <= Date.now(), by: { id: o.by.id, name: o.by.name, me: o.by.id === me.id } }))
+  return { blocks: ctx.blocks.list(me.id).map(b => ctx.blocks.view(b, me.id)), upcoming, share: pol.shareSchedule !== false, calendar: ctx.blocks.calendarSettings(me.id) }
+}

@@ -194,3 +194,7 @@
 :root[data-look="cutpaper"] .feed-item.link-ask { --sheet: #dfe9dc }
 :root[data-look="cutpaper"] .feed-item .text { font-size: 15.5px }
 :root[data-look="cutpaper"] details.others > summary { font: 400 17px var(--display); color: var(--ink) }
+
+/* schedule (core/blocks.js): square paper edges like the other inputs; the kind dot is a cut square */
+:root[data-look="cutpaper"] :is(input[type=date], input[type=time]) { border: 0; border-radius: 0; background-color: #e9dcc0; color: var(--ink); box-shadow: inset 3px 4px 0 rgba(74,53,36,.2); clip-path: polygon(0 0, 100% 2px, calc(100% - 2px) 100%, 2px calc(100% - 2px)); color-scheme: light }
+:root[data-look="cutpaper"] .kdot { border-radius: 0; clip-path: polygon(0 1px, 100% 0, calc(100% - 1px) 100%, 1px calc(100% - 1px)) }

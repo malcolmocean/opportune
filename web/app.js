@@ -78,8 +78,8 @@ matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', applyTh
 
 // ---------- screens & tabs ----------
 const TABS = ['home', 'nudges', 'people', 'map', 'settings']
-const SCREEN = { onboard: 's-onboard', perms: 's-perms', home: 's-home', nudges: 's-nudges', review: 's-review', people: 's-people', sources: 's-sources', windows: 's-windows', map: 's-map', settings: 's-settings' }
-const PARENT = { review: 'nudges', sources: 'settings', windows: 'settings' }   // sub-screens light up their tab
+const SCREEN = { onboard: 's-onboard', perms: 's-perms', home: 's-home', schedule: 's-schedule', nudges: 's-nudges', review: 's-review', people: 's-people', sources: 's-sources', windows: 's-windows', map: 's-map', settings: 's-settings' }
+const PARENT = { review: 'nudges', sources: 'settings', windows: 'settings', schedule: 'home' }   // sub-screens light up their tab
 let current = null
 function show(name) {
   if (!(name in SCREEN)) name = 'home'
@@ -95,6 +95,7 @@ function show(name) {
   if (name === 'sources') withManage(renderSources)
   if (name === 'windows') withManage(renderWindows)
   if (name === 'settings') renderSettings()
+  if (name === 'schedule') renderSchedule()
   window.scrollTo({ top: 0 })
 }
 const tabFromHash = () => { const t = location.hash.slice(1); return TABS.includes(t) || t in PARENT ? t : 'home' }
@@ -296,7 +297,7 @@ function renderHome() {
     h('span', {}, `A new version of the app is out (${appUpdate.versionName}). `, appUpdate.notes ? h('span', { class: 'small muted' }, appUpdate.notes, ' ') : null,
       h('button', { class: 'link', onclick: () => bridge.openExternal(appUpdate.url) }, 'Download it'), ', then open the file to install.'),
     h('button', { class: 'x', 'aria-label': 'not now', onclick: e => { ls.set('opportune.updateSkip', String(appUpdate.versionCode)); e.target.closest('.banner').remove() } }, '×')))
-  root.append(...[controlsRow(), householdCard(), summaryCard()].filter(Boolean))
+  root.append(...[controlsRow(), scheduleCard(), householdCard(), summaryCard()].filter(Boolean))
 
   if (isNative && !perms?.notifications) {
     root.append(h('div', { class: 'card' }, h('h3', {}, 'Let nudges reach you'),
@@ -314,7 +315,7 @@ function renderHome() {
   if (me.metCount) root.append(h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px', 'data-pid': 'met-count' }, me.metCount === 1 ? 'You met up once through opportune.' : `You met up ${me.metCount} times through opportune.`))
   const feedEl = h('div', { class: 'feed', 'data-pid': 'feed' })
   for (const it of items) {
-    const el = it.type === 'friend' ? friendCard(it.friend, it.near) : it.type === 'link' ? linkCard(it) : it.type === 'met' ? metCard(it) : it.type === 'opportunity' ? oppCard(it) : null
+    const el = it.type === 'friend' ? friendCard(it.friend, it.near) : it.type === 'link' ? linkCard(it) : it.type === 'met' ? metCard(it) : it.type === 'opportunity' ? oppCard(it) : it.type === 'upcoming' ? upcomingCard(it) : null
     if (el) feedEl.append(el)
   }
   if (!items.length) feedEl.append(h('div', { class: 'card empty' }, state.friends.length || state.shadows?.length
@@ -348,14 +349,177 @@ function controlsRow() {
   return h('div', { class: 'controls', 'data-pid': 'controls' },
     tile('ctl-porch', 'change my porchlight', h('span', { class: 'icon lamp-mini' }, lanternEl(pl.state, { strength: pl.strength, size: 40 })), LIGHT_WORDS[pl.state] || pl.state, plSub, { 'data-state': pl.state }, () => openPorchSheet()),
     tile('ctl-call', 'change call me', h('span', { class: 'icon', html: PHONE_SVG }), c.on ? 'Call me on' : 'Call me', cSub, { 'data-on': c.on ? 'on' : 'off' }, () => openCallSheet()),
-    tile('ctl-later', 'start something later', h('span', { class: 'icon', html: CLOCK_SVG }), 'Later', 'start in a while', {}, openLaterSheet))
+    tile('ctl-later', 'start something later', h('span', { class: 'icon', html: CLOCK_SVG }), 'Later', nextBlockWords() || 'later today, or a schedule', {}, openLaterSheet))
 }
 function openLaterSheet() {
   openSheet(h('h3', {}, 'Later'), h('p', { class: 'small muted', style: 'margin:0 0 12px' }, 'Set something to start in a while. Friends see it when it starts.'),
     h('div', { class: 'chips' },
       h('button', { class: 'chip', 'data-pid': 'later-porch', onclick: () => openPorchSheet({ startIn: 60 }) }, 'Porchlight later'),
       h('button', { class: 'chip', 'data-pid': 'later-call', onclick: () => openCallSheet({ startIn: 60 }) }, 'Call me later')),
+    h('div', { class: 'lbl' }, 'Another day, or every week'),
+    h('div', { class: 'chips' },
+      h('button', { class: 'chip', 'data-pid': 'later-block-porch', onclick: () => openBlockSheet(null, { kind: 'porchlight' }) }, 'Schedule the porchlight'),
+      h('button', { class: 'chip', 'data-pid': 'later-block-call', onclick: () => openBlockSheet(null, { kind: 'callme' }) }, 'Schedule call me'),
+      h('button', { class: 'chip', 'data-pid': 'later-schedule', onclick: () => { closeSheet(); show('schedule') } }, 'My schedule')),
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
+}
+
+// ======================================================================
+// Schedule: porchlight and call me blocks (core/blocks.js, /api/app/schedule). A block on a day ("Saturday 2–5pm") or
+// every week ("Tuesdays 7–9pm"), on my own clock. When one starts, the light goes on as if I turned it on then.
+// state.me.schedule: { blocks, upcoming, share, calendar }. Calendar events whose title starts with a keyword are blocks too.
+// ======================================================================
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const KIND_WORDS = { porchlight: 'Porchlight', callme: 'Call me' }
+const sched = () => state?.me?.schedule || { blocks: [], upcoming: [], share: true, calendar: { on: false, porchlight: [], callme: [] } }
+const localYmd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// "2–5pm", "11am–1:30pm"
+function span(startIso, endIso) {
+  const t = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(':00', '').replace(' ', '')
+  const a = t(startIso), b = t(endIso)
+  return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -2) : a}–${b}`
+}
+// "today", "tomorrow", "Sat 19 Dec"
+function dayWords(iso) {
+  const d = new Date(iso), t = new Date(), tm = new Date(Date.now() + 864e5)
+  if (d.toDateString() === t.toDateString()) return 'today'
+  if (d.toDateString() === tm.toDateString()) return 'tomorrow'
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+}
+const hhmmWords = s => { const [h, m] = s.split(':').map(Number); const ap = h < 12 ? 'am' : 'pm'; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${ap}` }
+const daysWords = days => (days.length === 7 ? 'every day' : days.join() === '1,2,3,4,5' ? 'weekdays' : days.join() === '0,6' ? 'weekends' : days.map(d => DAY_NAMES[d].slice(0, 3)).join(', '))
+// "Porchlight · Tuesdays 7–9pm" / "Call me · Sat 19 Dec, 2–5pm"
+function blockWords(b) {
+  const when = b.days ? `${b.days.length === 1 ? `${DAY_NAMES[b.days[0]]}s` : daysWords(b.days)} ${hhmmWords(b.start)}–${hhmmWords(b.end)}`
+    : `${b.next ? dayWords(b.next.start) : b.date}, ${hhmmWords(b.start)}–${hhmmWords(b.end)}`
+  return `${KIND_WORDS[b.kind]}${b.kind === 'porchlight' && b.state === 'ask' ? ' (ask first)' : ''} · ${when}`
+}
+// the Later tile: "Sat 2–5pm" for the next block that has not started
+function nextBlockWords() {
+  const o = sched().upcoming.find(u => !u.live)
+  return o ? `${o.kind === 'callme' ? 'call me' : 'light'} ${dayWords(o.start)} ${span(o.start, o.end)}` : ''
+}
+const occWords = o => `${o.live ? 'on now' : dayWords(o.start)}, ${span(o.start, o.end)}`
+
+// Home: the next few, under the controls. Hidden when nothing is scheduled.
+function scheduleCard() {
+  const up = sched().upcoming.slice(0, 3)
+  if (!up.length) return null
+  return h('div', { class: 'card schedule', 'data-pid': 'schedule-card' },
+    h('div', { class: 'head-row' }, h('div', { class: 'small muted' }, 'Scheduled'), h('button', { class: 'link small', 'data-pid': 'schedule-all', onclick: () => show('schedule') }, 'All')),
+    ...up.map(o => occRow(o)))
+}
+function occRow(o, { skip } = {}) {
+  const b = o.blockId && sched().blocks.find(x => x.id === o.blockId)
+  const who = o.by && !o.by.me ? ` · ${o.by.name}` : ''
+  const from = o.origin === 'calendar' ? ` · from ${o.calendar || 'your calendar'}` : ''
+  return h('div', { class: `row occ${o.live ? ' live' : ''}`, 'data-kind': o.kind, 'data-pid': 'occ' },
+    h('span', { class: `kdot k-${o.kind}` }),
+    h('div', { class: 'lbl' }, h('b', {}, `${KIND_WORDS[o.kind]}${o.state === 'ask' ? ' (ask first)' : ''}`), h('span', {}, `${occWords(o)}${who}${from}`), o.note && h('span', { class: 'note' }, `“${o.note}”`)),
+    skip && b?.days ? h('button', { class: 'btn small ghost', 'data-pid': 'occ-skip', onclick: () => skipDate(b, o.date, true) }, 'Skip') : null,
+    b ? h('button', { class: 'btn small ghost', 'data-pid': 'occ-edit', onclick: () => openBlockSheet(b) }, 'Edit') : null)
+}
+async function skipDate(b, date, skip) {
+  try { await req(`/api/app/schedule/${b.id}/skip`, { method: 'POST', body: { date, skip } }); toast(skip ? `skipped ${new Date(`${date}T12:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}` : 'back on'); await refresh(); if (current === 'schedule') renderSchedule() } catch (e) { fail(e) }
+}
+
+// A friend's upcoming block, in the feed: "Sam's light is on Sat 2–5pm". Feed-only; it never nudges.
+function upcomingCard(it) {
+  const f = it.friend, who = f.household && it.by ? `${it.by.name}` : f.name
+  const what = it.kind === 'callMe' ? `${who} is up for a call` : `${f.name}${f.household ? '' : '\u2019s'} ${f.household ? 'porchlight is' : 'light is'} ${it.state === 'ask' ? 'on (ask first)' : 'on'}`
+  const rep = it.repeat ? (it.repeat.length === 7 ? 'every day' : `every ${it.repeat.length === 1 ? DAY_NAMES[it.repeat[0]] : daysWords(it.repeat)}`) : null
+  return h('div', { class: 'card feed-item upcoming', 'data-pid': 'upcoming-card', 'data-kind': it.kind },
+    h('div', { class: 'meta small' }, h('span', { class: 'tag kind' }, it.kind === 'callMe' ? 'Call me' : 'Porchlight'), h('span', { class: 'tag' }, 'scheduled'), rep && h('span', { class: 'muted' }, rep)),
+    h('div', { class: 'text' }, `${what} ${dayWords(it.startsAt)}, ${span(it.startsAt, it.endsAt)}.`),
+    it.note && h('div', { class: 'note' }, `“${it.note}”`),
+    f.household && it.by ? h('div', { class: 'small muted' }, `${it.by.name} scheduled it`) : null)
+}
+
+// Make or change a block. b: a block from state.me.schedule.blocks, or null for a new one.
+function openBlockSheet(b, { kind = 'porchlight' } = {}) {
+  const v = b ? { ...b, days: b.days ? [...b.days] : null } : { kind, state: 'open', date: null, days: null, start: kind === 'callme' ? '19:00' : '14:00', end: kind === 'callme' ? '20:00' : '17:00', note: '' }
+  let weekly = !!v.days
+  if (!v.days) v.days = [new Date().getDay()]
+  if (!v.date) { const d = new Date(); if (d.getHours() >= 17) d.setDate(d.getDate() + 1); v.date = localYmd(d) }
+  const hh = state.me.household
+  const body = h('div', { class: 'block-form' })
+  const draw = () => {
+    const kindSeg = h('div', { class: 'seg', 'data-pid': 'block-kind' }, ['porchlight', 'callme'].map(k => h('button', { 'aria-pressed': String(v.kind === k), disabled: b && v.kind !== k ? true : null, onclick: () => { if (b) return; v.kind = k; draw() } }, KIND_WORDS[k])))
+    const stateSeg = v.kind === 'porchlight' && h('div', { class: 'seg', 'data-pid': 'block-state' }, [['open', 'Light on'], ['ask', 'Ask me first']].map(([k, l]) => h('button', { 'aria-pressed': String(v.state === k), onclick: () => { v.state = k; draw() } }, l)))
+    const repSeg = h('div', { class: 'seg', 'data-pid': 'block-repeat' }, [[false, 'Once'], [true, 'Every week']].map(([k, l]) => h('button', { 'aria-pressed': String(weekly === k), onclick: () => { weekly = k; draw() } }, l)))
+    const date = h('input', { type: 'date', value: v.date, min: localYmd(), 'aria-label': 'date', onchange: e => { v.date = e.target.value } })
+    const days = h('div', { class: 'days', 'data-pid': 'block-days' }, DAYS.map((d, di) => h('button', { 'aria-pressed': String(v.days.includes(di)), 'aria-label': DAY_NAMES[di], onclick: () => { v.days = v.days.includes(di) ? v.days.filter(x => x !== di) : [...v.days, di].sort(); draw() } }, d)))
+    const time = (k, label) => h('input', { type: 'time', value: v[k], step: 900, 'aria-label': label, onchange: e => { v[k] = e.target.value } })
+    const note = h('input', { type: 'text', value: v.note || '', maxlength: 140, placeholder: v.kind === 'callme' ? 'e.g. “on the drive home”' : 'e.g. “soup on the stove”', 'aria-label': 'note for friends', oninput: e => { v.note = e.target.value } })
+    const skips = b?.days ? skipList(b) : null
+    body.replaceChildren(...[
+      h('div', { class: 'lbl' }, 'What'), kindSeg, stateSeg,
+      h('div', { class: 'lbl' }, 'When'), repSeg, weekly ? days : date,
+      h('div', { class: 'inline times' }, time('start', 'from'), h('span', { class: 'muted' }, 'to'), time('end', 'until')),
+      h('div', { class: 'lbl' }, 'Note'), note,
+      skips,
+      h('p', { class: 'small muted', style: 'margin:8px 0 0' }, `On your clock (${session?.me?.tz || 'this device'}). When it starts, friends see it as if you turned it on then${v.kind === 'porchlight' && hh ? ', with your name' : ''}.${sched().share ? ' Friends who see your light also see it coming up.' : ''}`),
+      b && !b.by.me ? h('p', { class: 'small muted', style: 'margin:4px 0 0' }, `${b.by.name} scheduled this. You share the light, so you can change it too.`) : null].filter(Boolean))
+  }
+  draw()
+  const save = async () => {
+    const payload = { kind: v.kind, start: v.start, end: v.end, note: v.note || '', ...(v.kind === 'porchlight' ? { state: v.state } : {}), ...(weekly ? { days: v.days } : { date: v.date }) }
+    try {
+      await req(b ? `/api/app/schedule/${b.id}` : '/api/app/schedule', { method: b ? 'PATCH' : 'POST', body: b ? (({ kind, ...rest }) => rest)(payload) : payload })
+      closeSheet(); toast(b ? 'saved' : 'scheduled'); await refresh(); if (current === 'schedule') renderSchedule()
+    } catch (e) { fail(e) }
+  }
+  const del = async () => {
+    try { await req(`/api/app/schedule/${b.id}`, { method: 'DELETE' }); closeSheet(); toast('deleted'); await refresh(); if (current === 'schedule') renderSchedule() } catch (e) { fail(e) }
+  }
+  openSheet(h('h3', {}, b ? 'Change the block' : v.kind === 'callme' ? 'Schedule call me' : hh ? 'Schedule the porchlight for your home' : 'Schedule your porchlight'), body,
+    h('div', { class: 'foot', style: 'gap:8px' }, b && h('button', { class: 'btn ghost small', 'data-pid': 'block-delete', onclick: del }, 'Delete'), h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel'), h('button', { class: 'btn small', 'data-pid': 'block-save', onclick: save }, b ? 'Save' : 'Schedule')))
+}
+// A weekly block's next dates, each with Skip (or Skipped · undo)
+function skipList(b) {
+  const dates = []
+  for (let i = 0; i < 28 && dates.length < 4; i++) { const d = new Date(Date.now() + i * 864e5); if (b.days.includes(d.getDay())) dates.push(localYmd(d)) }
+  return h('div', { class: 'skips', 'data-pid': 'block-skips' }, h('div', { class: 'lbl' }, 'Next dates'),
+    ...dates.map(d => {
+      const off = b.skips?.includes(d), label = new Date(`${d}T12:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+      return h('div', { class: `row${off ? ' off' : ''}` }, h('div', { class: 'lbl' }, h('b', {}, label), h('span', {}, off ? 'skipped' : b.changes?.[d] ? `${hhmmWords(b.changes[d].start || b.start)}–${hhmmWords(b.changes[d].end || b.end)} this time` : `${hhmmWords(b.start)}–${hhmmWords(b.end)}`)),
+        h('button', { class: 'btn small ghost', onclick: async () => { await skipDate(b, d, !off); const nb = sched().blocks.find(x => x.id === b.id); if (nb) openBlockSheet(nb) } }, off ? 'Undo' : 'Skip'))
+    }))
+}
+
+// The Schedule screen: what is coming up, my blocks, and the settings (friends see it; calendar keywords).
+function renderSchedule() {
+  const root = $('#s-schedule'); root.replaceChildren()
+  if (!state) return
+  const s = sched()
+  root.append(head('Schedule', ['Home', 'home'], h('button', { class: 'btn small', 'data-pid': 'schedule-new', onclick: () => openBlockSheet(null) }, '+ Block')))
+  const up = h('div', { class: 'card', 'data-pid': 'schedule-upcoming' })
+  if (s.upcoming.length) up.append(...s.upcoming.map(o => occRow(o, { skip: true })))
+  else up.append(h('div', { class: 'empty small muted' }, 'Nothing scheduled. Add a block: the porchlight on Saturday 2–5pm, or call me on Tuesdays 7–9pm.'))
+  root.append(h('h2', {}, 'Coming up'), up)
+  const list = h('div', { class: 'card', 'data-pid': 'schedule-blocks' })
+  if (s.blocks.length) for (const b of s.blocks) list.append(h('div', { class: 'row', 'data-kind': b.kind },
+    h('span', { class: `kdot k-${b.kind}` }),
+    h('div', { class: 'lbl' }, h('b', {}, blockWords(b)), h('span', {}, [b.days ? (b.next ? `next ${dayWords(b.next.start)}` : 'no dates left') : null, b.skips?.length ? `${b.skips.length} skipped` : null, !b.by.me ? `${b.by.name} scheduled it` : null, b.origin === 'agent' ? 'made in chat' : null].filter(Boolean).join(' · ')), b.note && h('span', { class: 'note' }, `“${b.note}”`)),
+    h('button', { class: 'btn small ghost', onclick: () => openBlockSheet(b) }, 'Edit')))
+  else list.append(h('div', { class: 'empty small muted' }, 'No blocks yet.'))
+  root.append(h('h2', {}, 'Blocks'), list)
+
+  const saveSettings = async patch => { try { const r = await req('/api/app/schedule/settings', { method: 'PUT', body: patch }); state.me.schedule = { ...s, ...r }; toast('saved'); await refresh(); renderSchedule() } catch (e) { fail(e) } }
+  const toggle = (on, label, fn) => h('button', { class: 'toggle', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, onclick: fn })
+  const words = k => {
+    const inp = h('input', { type: 'text', value: (s.calendar[k] || []).join(', '), 'aria-label': `calendar words for ${KIND_WORDS[k]}` })
+    inp.onchange = () => saveSettings({ calendar: { [k]: inp.value } })
+    return inp
+  }
+  const row = (title, sub, right) => h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('div', { class: 'lbl' }, h('b', {}, title), sub && h('span', {}, sub)), right)
+  root.append(h('h2', {}, 'Settings'), h('div', { class: 'card', 'data-pid': 'schedule-settings' },
+    row('Friends see what is coming up', 'friends who see your light see "light on Saturday 2–5" in their feed. It never nudges them.', toggle(s.share, 'friends see upcoming blocks', () => saveSettings({ share: !s.share }))),
+    row('Blocks from your calendar', 'an event whose title starts with one of these words is a block; the rest of the title is its note', toggle(s.calendar.on, 'blocks from your calendar', () => saveSettings({ calendar: { on: !s.calendar.on } }))),
+    s.calendar.on && h('div', { class: 'cal-words' },
+      h('div', { class: 'lbl' }, 'Porchlight words'), words('porchlight'),
+      h('div', { class: 'lbl' }, 'Call me words'), words('callme'),
+      h('p', { class: 'small muted', style: 'margin:6px 0 0' }, 'E.g. an event “Porchlight: soup on” from 6 to 9pm. Separate words with commas. All-day events do not count.'))))
 }
 
 // "What I think is going on for you": the AI summary (state.me.summary, core/summary.js, cached on the node), with a
@@ -1475,6 +1639,7 @@ async function renderSettings() {
   // nudges
   root.append(h('h2', {}, 'Nudges'), h('div', { class: 'card' },
     row('Drop-in windows & quiet hours', 'when "open" applies by default; max nudges a day; digest time', goBtn('Open', 'windows')),
+    row('Schedule', 'porchlight and call me on chosen days; from your calendar too', goBtn('Open', 'schedule')),
     row('The judge\'s calls', 'every nudge and every time it stayed quiet; rate them', goBtn('Review', 'review'))))
 
   // where nudges reach you (core/channels.js): order, on/off, link each channel. Filled in once /api/app/channels answers.

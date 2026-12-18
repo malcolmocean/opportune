@@ -36,6 +36,7 @@
 - make map prettier - Felt? Calvin recommends MapBox - research both
 - porchlight is huge win - maybe allow users to customize the art style of their porchlight
   - add schedule for porchlight - maybe also source from ICS etc
+    - done (Dec 2026): core/blocks.js: one-off and weekly blocks, skips, calendar titles with a keyword, chat tool
 
 # Data Sources
 

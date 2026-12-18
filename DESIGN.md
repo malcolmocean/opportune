@@ -175,6 +175,30 @@ payload). The observation's `at` is the start; `latest()` ignores `status`/`call
 shows them as `next`, and cron fires their triggers when they start (`observations.releaseStarted`). A new status by
 any member replaces a scheduled one; "call me off" drops a scheduled call me.
 
+**Scheduled blocks** (`core/blocks.js`, table `blocks`, `/api/app/schedule`, the app's Schedule screen). A block is a
+plan on the wall clock: a porchlight (open or ask) or call me, once on a local date ("Saturday 2–5pm") or weekly on
+weekdays ("Tuesdays 7–9pm"), with an optional note. Start and end are `HH:MM` in the block's tz (the person's tz when
+it was made); an end at or before the start runs past midnight. Weekly blocks take exceptions per local date: `null`
+skips it ("not this Saturday"), `{ start?, end?, note? }` moves it for that date only. Calendar events count too: an
+event in the person's own Google Calendar or ICS feed whose title starts with a keyword (`policy.scheduleCalendar`,
+default "porchlight" / "call me"; the rest of the title is the note) is a block. Timed events only, not declined.
+Deterministic: no LLM reads the calendar.
+- *Live is the same as by hand.* Cron (`blocks.tick`, every minute) writes, once per occurrence and version, the
+  observation a hand-set light writes: `status { porchlight, note }` or `callme { on: true, note }`, `at` = the start,
+  `until` = the end, source `schedule`, `data.block` saying where it came from. The triggers, circle policy, the feed
+  and `porchlight()` then treat it like any status. A hand-set status after the start wins (it is newer); one before
+  the start loses to the block. Deleting, editing or skipping today's date of a live block ends its row.
+- *Households.* A porchlight block is on the household's light: every member sees, edits and deletes it, and it says
+  who scheduled it (`by`), so friends see "Jess" as for a hand-set light. A call me block is one person's.
+- *Friends see what is coming up.* Friends who see the light (askDropin) get the soonest occurrence per kind in the
+  next week as a feed item of type `upcoming` ("Sam's light is on tomorrow, 2–5pm"). It is feed-only: it never makes
+  an opportunity or a nudge. `policy.shareSchedule` (default true) turns it off.
+- *Chat.* The agent has `schedule_block`, `my_schedule` and `change_block`; the model turns plain words into the
+  block's fields. Each agent chat turn is saved as an `llm_traces` row (process `agent-chat`, with the tool calls and
+  results), with `AGENT_PROMPT_VERSION`.
+- Rejected: writing occurrences ahead as scheduled observations (the `startIn` path). A new hand-set status deletes
+  scheduled rows (`cancelUpcoming`), so turning the light off tonight would have wiped next Saturday's block.
+
 **Call me nudges** (`triggers/callMe`, kind `callMe`, effort `very-cheap`): on turn-on (or start), one opportunity per
 friend the host shares with (askDropin), primary the friend, with `caps` from the host's own circles. The starter
 circles Happy to see and If it comes up set `kinds.callMe = 'feed-only'`, so by default Seek out gets a nudge and

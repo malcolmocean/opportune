@@ -15,6 +15,8 @@ export const POLICY_DEFAULTS = {
   dropinWindows: [],               // [{ days: [1,2,3,4,5], start: 18, end: 22 }]
   queryRate: { perHour: 6 },       // per (asker, kind)
   revealUnprompted: ['status'],    // observation kinds the agent may volunteer
+  shareSchedule: true,             // friends who see my light see my upcoming blocks in their feed (core/blocks.js)
+  scheduleCalendar: { on: true, porchlight: ['porchlight'], callme: ['call me'] },   // calendar titles that start with these are blocks
 }
 
 export const STORY_MAX = 2000        // people.story: what I'm generally up for and when

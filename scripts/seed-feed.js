@@ -47,4 +47,13 @@ for (let i = 0; i < 50 && opp && !nudgeFor(); i++) await new Promise(r => setTim
 const n = nudgeFor()
 if (n) ctx.db.run(`update nudges set response = 'yes', responded_at = ? where id = ?`, iso(-2 * 3600e3), n.id)
 
+// scheduled blocks (core/blocks.js): mine on the Schedule screen and Home; Sam's and Eileen's in my feed as "coming up"
+const ymd = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(d)
+const satDate = (() => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return ymd(d) })()
+for (const p of [me, sam, eileen]) ctx.db.run('delete from blocks where person_id = ?', p.id)
+ctx.blocks.create(me.id, { kind: 'porchlight', days: [2], start: '19:00', end: '21:00', note: 'board games' })
+ctx.blocks.create(me.id, { kind: 'callme', date: satDate, start: '10:00', end: '11:00', note: 'on the drive to Tahoe' }, { origin: 'agent' })
+ctx.blocks.create(sam.id, { kind: 'porchlight', date: satDate, start: '14:00', end: '17:00', note: 'soup on the stove' })
+ctx.blocks.create(eileen.id, { kind: 'callme', days: [0, 3], start: '18:30', end: '19:30' })
+
 console.log(JSON.stringify({ me: me.id, app: manageUrl(ctx, me.id).replace('/web/manage', '/app'), dana: manageUrl(ctx, danaReal.id).replace('/web/manage', '/app') }, null, 2))

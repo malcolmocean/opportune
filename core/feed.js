@@ -3,6 +3,9 @@
 //   rows). A porchlight opportunity for me (I am a block from their lit house) folds into its row as `near`.
 // - opportunity: my live opportunities (pending or judged, not expired): feed-only ones (circle policy), nudges, and the
 //   ones the Judge kept quiet about. Not: ones my own policy says never about, or that I waved off (no / bad).
+// - upcoming: a friend's scheduled block that has not started ("light on Saturday 2–5"), from appState's rows
+//   (core/blocks.js; only friends who share their schedule). Feed-only: it never nudges. When it starts it is a
+//   light like any other, and the friend row and the triggers take over.
 // - link: "Eileen joined opportune: link your accounts?" (core/links.js)
 // - met: "Did you meet?" on a nudge I said yes to, once its time has passed (core/nudges.js setMet)
 // Ranked by how cheap and how soon: effort rank × EFFORT_STEP_MIN + minutes until it starts (live = 0). Links go first.
@@ -41,6 +44,19 @@ export function feed(ctx, me, friendRows = []) {
     const it = { id: `friend:${f.id}`, type: 'friend', kind: calling ? 'callMe' : 'porchlight', effort, live: true, rank: rankOf(effort), friend: f, memberIds: (f.members || [{ id: f.id }]).map(m => m.id) }
     items.push(it)
     for (const id of it.memberIds) live.set(id, it)
+  }
+
+  // friends' upcoming blocks: one item per (friend row, kind), the soonest
+  for (const f of friendRows) {
+    const firsts = new Map()
+    for (const u of f.upcoming || []) if (!firsts.has(u.kind)) firsts.set(u.kind, u)
+    for (const u of firsts.values()) {
+      const kind = u.kind === 'callme' ? 'callMe' : 'porchlight'
+      const effort = kind === 'callMe' ? 'very-cheap' : DISTANCE_EFFORT[f.distanceBand] || 'cheap'
+      items.push({ id: `upcoming:${f.id}:${u.key}`, type: 'upcoming', kind, effort, live: false, rank: rankOf(effort, u.start), startsAt: u.start, endsAt: u.end,
+        state: u.state, note: u.note, repeat: u.repeat, by: u.by, verdict: 'feed-only',
+        friend: { id: f.id, name: f.name, avatarUrl: f.avatarUrl, household: f.household, distanceBand: f.distanceBand } })
+    }
   }
 
   // my opportunities

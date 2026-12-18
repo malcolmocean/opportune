@@ -56,6 +56,7 @@
     <tr><td>Partiful</td><td>Events you host or go to, from the last 60 days on: title, time, place, and the guest list with each guest's name, Partiful id, answer (going, maybe, no), and Twitter handle if they show it. Either pairtaifail on your own computer sends this, or this node reads it with a Partiful token you paste, which it keeps encrypted.</td><td>Nothing. Read only: opportune never answers an invitation, invites anyone or comments.</td></tr>
     <tr><td>Chats (Matrix, opjack)</td><td>Your own direct messages, to find plans people tell you about.</td><td>Only when you ask it to send a message for you.</td></tr>
     <tr><td>Tweets</td><td>Your public tweets, to find where you will be.</td><td>Nothing.</td></tr>
+    <tr><td>Webhooks</td><td>Whatever you, or a tool you set up (Zapier, Home Assistant, a script), send to a webhook URL you made. Each URL is secret and is yours alone. The node keeps what comes in, and the last 20 requests to each URL so you can check them. If you turn on "Read it with AI" for a URL, what comes in to it goes to Anthropic's Claude API, which picks out plans and whereabouts. Anthropic does not train its models on that data.</td><td>Nothing.</td></tr>
     <tr><td>Telegram, email, push</td><td>Your answers to nudges.</td><td>Nudges to you.</td></tr>
   </tbody>
 </table>
@@ -83,7 +84,7 @@
 
 <h2>How to delete</h2>
 <ul>
-  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect". This stops the source and deletes what it brought in. People it added stay in your People list as names; you can remove them.</li>
+  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect" (for a webhook: "Delete"). The app asks you to confirm. This stops the source and deletes what it brought in: its events, locations, messages and other data, the email addresses, phone numbers and ids it saw for people you know, the requests it logged, and any password or token you gave it. People that only this source added to your People list are deleted too. A person stays when something else also knows them: another source, a circle you put them in, or an invite you made for them.</li>
   <li><b>Google:</b> "Disconnect all of Google" in Sources also takes back the token at Google. You can take back the access yourself too, at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
   <li><b>Your whole account:</b> email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a> from the address on your account. We delete your account and its data within 30 days.</li>
 </ul>

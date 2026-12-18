@@ -906,6 +906,7 @@ function sourceCard({ m, sc, kind }) {
     return card
   }
   if (kind === 'covered') { card.append(h('p', { class: 'desc' }, 'Your location already arrives through this app. Overland and OwnTracks are for iPhones and browsers.')); return card }
+  if (m.multiple) return multiCard(card, m, kind)
 
   card.append(h('p', { class: 'desc' }, m.description))
   if (m.tool?.url) card.append(h('div', { class: 'cfg' }, 'Runs on your own computer: ', h('a', { href: m.tool.url, target: '_blank', rel: 'noopener' }, `get ${m.tool.name}`)))
@@ -919,13 +920,67 @@ function sourceCard({ m, sc, kind }) {
       const instr = step?.instructions?.[sc.config[step.key]] || m.ingestHelp
       card.append(h('div', { class: 'cfg', style: 'margin-top:8px' }, instr ? `${instr.replace(/the URL below/i, 'this URL')}` : 'Point the app at this URL:'), copyRow(sc.ingestUrl))
     }
-    card.append(h('details', {}, h('summary', {}, 'Change settings'), setupForm(m, sc)))
+    card.append(h('details', {}, h('summary', {}, 'Change settings'), setupForm(m, sc)), h('div', { class: 'foot' }, disconnectBtn(m, sc)))
   } else {
     card.append(h('details', {}, h('summary', {}, 'Set up'), setupForm(m, null)), h('div', { class: 'foot' }, declineBtn(m.id)))
   }
   return card
 }
 const declineBtn = id => h('button', { class: 'link small', onclick: () => setDeclined(id, true) }, 'Not for me')
+// Disconnect: the server stops the source and deletes what it brought in (core/sources.js purge). Ask first: it can't be undone.
+function disconnectBtn(m, sc, label = 'Disconnect') {
+  return h('button', { class: 'link small', onclick: async () => {
+    const what = m.multiple ? `"${sc.config?.name || 'this webhook'}"` : m.name
+    if (!confirm(`Disconnect ${what}? It stops, and what it brought in is deleted from your node: its events, locations and other data, and the people it alone added to People. This can't be undone.`)) return
+    try { await api(`/sources/${sc.id}`, { method: 'DELETE' }); toast(`${m.multiple ? sc.config?.name || 'webhook' : m.name} disconnected`); await loadManage(); renderSources(); if (state) renderHome() } catch (e) { fail(e) }
+  } }, label)
+}
+// A source a person can have several of (webhooks): one row per endpoint, each with its URL, settings, a new URL, delete,
+// and its last few deliveries; then "+ New".
+function multiCard(card, m, kind) {
+  const mine = manage.sources.connected.filter(c => c.sourceId === m.id)
+  card.append(h('p', { class: 'desc' }, m.description))
+  for (const sc of mine) {
+    const tags = Array.isArray(sc.config?.tags) ? sc.config.tags : []
+    const ai = (m.setup || []).find(s => s.key === 'llm')?.choices?.[1] === sc.config?.llm
+    const box = h('div', { class: 'endpoint', 'data-sc': sc.id },
+      h('div', { class: 'head' }, h('b', {}, sc.config?.name || 'Unnamed'), ...tags.map(t => h('span', { class: 'tag' }, t)), ai && h('span', { class: 'tag' }, 'AI reads it')),
+      sc.lastError && h('div', { class: 'err' }, sc.lastError))
+    if (sc.ingestUrl) box.append(copyRow(sc.ingestUrl))
+    const log = h('div', { class: 'deliveries' })
+    box.append(
+      h('details', { ontoggle: e => { if (e.currentTarget.open) loadDeliveries(sc, log) } }, h('summary', {}, 'Last deliveries'), log),
+      h('details', {}, h('summary', {}, 'Rename or change tags'), setupForm(m, sc)),
+      h('div', { class: 'foot' },
+        h('button', { class: 'link small', onclick: async () => {
+          if (!confirm(`Make a new URL for "${sc.config?.name || 'this webhook'}"? The old URL stops working at once, so update whatever sends to it.`)) return
+          try { await api(`/sources/${sc.id}/rotate`, { method: 'POST' }); toast('new URL made'); await loadManage(); renderSources() } catch (e) { fail(e) }
+        } }, 'New URL'),
+        disconnectBtn(m, sc, 'Delete')))
+    card.append(box)
+  }
+  if (mine.length) card.append(h('div', { class: 'cfg', style: 'margin-top:8px' }, m.ingestHelp || ''))
+  card.append(h('details', { open: !mine.length && kind !== 'available' ? '' : null }, h('summary', {}, mine.length ? '+ New webhook' : 'Set up'), setupForm(m, null),
+    h('p', { class: 'small muted' }, 'Send opportune\'s shape, e.g. ', h('code', {}, '{"kind":"intent","data":{"text":"climbing Saturday, anyone?"}}'), ', or any JSON.')))
+  if (!mine.length) card.append(h('div', { class: 'foot' }, declineBtn(m.id)))
+  return card
+}
+async function loadDeliveries(sc, el) {
+  el.replaceChildren(h('div', { class: 'cfg' }, 'loading…'))
+  try {
+    const { deliveries } = await api(`/sources/${sc.id}/deliveries?limit=5`)
+    if (!deliveries.length) return el.replaceChildren(h('div', { class: 'cfg' }, 'Nothing has come in yet.'))
+    el.replaceChildren(...deliveries.map(d => {
+      const t = d.trace
+      const aiLine = !t ? null : t.skipped ? `AI: skipped (${t.skipped})` : t.error ? `AI: failed (${t.error})` : t.output != null ? `AI kept ${t.kept ?? 0}` : 'AI: reading…'
+      return h('div', { class: 'delivery' },
+        h('div', {}, h('span', { class: `tag ${d.status === 'ok' ? 'on' : 'err'}` }, d.status), ' ', when(d.at), ` · ${d.inserted} saved`, aiLine ? ` · ${aiLine}` : ''),
+        d.error && h('div', { class: 'err' }, d.error),
+        d.body && h('details', {}, h('summary', { class: 'small muted' }, 'body'), h('pre', {}, d.body)),
+        t?.output && h('details', {}, h('summary', { class: 'small muted' }, 'what the AI said'), h('pre', {}, t.output)))
+    }))
+  } catch (e) { el.replaceChildren(h('div', { class: 'err' }, e.message)) }
+}
 // The manifest's setup steps as a form. Prefilled from the (redacted) config when reconnecting; a blank secret keeps the stored one.
 function setupForm(m, sc) {
   const form = h('form', { onsubmit: async e => {
@@ -934,15 +989,15 @@ function setupForm(m, sc) {
     for (const s of m.setup || []) { const el = form.elements[s.key]; if (el && el.value !== '') config[s.key] = el.value }
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true
     try {
-      const r = await api('/sources', { method: 'POST', body: { sourceId: m.id, config } })
+      const r = await api('/sources', { method: 'POST', body: { sourceId: m.id, config, ...(m.multiple && sc ? { id: sc.id } : {}) } })
       toast(`${m.name} ${sc ? 'updated' : 'connected'}`)
       await loadManage(); renderSources(); if (state) renderHome()
-      if (r.ingestUrl) $(`#s-sources [data-source="${m.id}"]`)?.scrollIntoView({ block: 'center' })
+      if (r.ingestUrl) $(`#s-sources [data-source="${m.id}"]${m.multiple ? ` [data-sc="${r.id}"]` : ''}`)?.scrollIntoView({ block: 'center' })
     } catch (err) { fail(err); btn.disabled = false }
   } })
   for (const s of m.setup || []) {
     if (s.type === 'install-app') continue
-    const id = `${m.id}-${s.key}`, cur = sc?.config?.[s.key]
+    const id = `${m.id}-${sc?.id || 'new'}-${s.key}`, cur = sc?.config?.[s.key]
     const field = h('div', { class: 'field' }, h('label', { for: id }, s.label))
     if (s.type === 'choice') {
       const instr = h('div', { class: 'instr' })
@@ -1063,7 +1118,7 @@ function googleCard(items) {
   }
   const disconnect = async keys => {
     const what = keys ? keys.map(k => GOOGLE_NAMES[k]).join(', ') : 'all of Google'
-    if (!confirm(`Disconnect ${what}? What it brought in (events, contacts' details) is deleted from your node. People it added stay in People.`)) return
+    if (!confirm(`Disconnect ${what}? What it brought in (events, contacts' details, and the people it alone added to People) is deleted from your node.`)) return
     try { gstate = await req('/api/app/google/disconnect', { method: 'POST', body: keys ? { services: keys } : { all: true } }); toast(`${what} disconnected`); await redraw() } catch (e) { fail(e) }
   }
   if (gstate) draw(gstate)

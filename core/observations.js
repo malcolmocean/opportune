@@ -14,12 +14,14 @@ const scope = (viewer, p) => { if (viewer) { p.push(viewer); return '(owner_id i
 
 export function makeObservations(db, ctx) {
   const O = {
-    insert(personId, sourceId, obs, { ownerId = null } = {}) {
+    // sourceConfigId: which of the person's source configs brought it in (core/sources.js sets it; a disconnect deletes by it)
+    insert(personId, sourceId, obs, { ownerId = null, sourceConfigId = null } = {}) {
       if (ownerId === personId) ownerId = null
       const row = {
         id: uid(), person_id: personId, source_id: sourceId, kind: obs.kind, at: obs.at || now(), until: obs.until || null,
         data: obs.data, raw: obs.raw ?? null, dedupe_key: obs.dedupeKey || null, owner_id: ownerId, created_at: now(),
       }
+      if (sourceConfigId) row.source_config_id = sourceConfigId
       if (row.dedupe_key) {
         const ex = db.get(`select id, data from observations where person_id = ? and source_id = ? and coalesce(owner_id, '') = ? and dedupe_key = ?`, personId, sourceId, ownerId || '', row.dedupe_key)
         if (ex) {
@@ -33,9 +35,9 @@ export function makeObservations(db, ctx) {
       return row
     },
     // ownerId: the owner whose source saw this about personId (see owner scope above); null for the person's own data
-    async ingest(personId, sourceId, list, { ownerId = null } = {}) {
+    async ingest(personId, sourceId, list, { ownerId = null, sourceConfigId = null } = {}) {
       const inserted = []
-      for (const o of list || []) { const r = O.insert(personId, sourceId, o, { ownerId }); if (r) inserted.push(r) }
+      for (const o of list || []) { const r = O.insert(personId, sourceId, o, { ownerId, sourceConfigId }); if (r) inserted.push(r) }
       if (inserted.length) L.info(`${sourceId}: ${inserted.length} new obs for ${personId}`)
       for (const row of inserted) await O.fire(row)
       return inserted

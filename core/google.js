@@ -162,16 +162,15 @@ export function makeGoogle(ctx) {
     },
 
     // Stop one or more services: the source is turned off and what it brought in is deleted (events, contacts' identities,
-    // address-book rows). People it made stay in your People list as names. When no Google service is left, the token is
+    // address-book rows, and the people it alone added: core/sources.js purge). When no Google service is left, the token is
     // revoked at Google and forgotten; Google sign-in still works (it asks Google again each time).
     async disconnect(personId, services = SERVICE_KEYS) {
       for (const s of services) {
         const sid = SERVICES[s]?.sourceId
         if (!sid) continue
-        ctx.db.run('update source_configs set enabled = 0 where person_id = ? and source_id = ?', personId, sid)
-        ctx.db.run('delete from observations where source_id = ? and (person_id = ? and owner_id is null or owner_id = ?)', sid, personId, personId)
-        ctx.db.run('delete from identities where source_id = ? and owner_id = ?', sid, personId)
-        ctx.db.run('delete from contacts where owner_id = ? and source_id = ?', personId, sid)
+        const sc = ctx.sources.forPerson(personId).find(x => x.source_id === sid)
+        if (sc) ctx.sources.disconnect(personId, sc.id, { keep: true })   // off, settings kept for the next connect
+        else ctx.sources.purge(personId, sid)
       }
       const left = SERVICE_KEYS.filter(s => ctx.db.get('select 1 from source_configs where person_id = ? and source_id = ? and enabled = 1', personId, SERVICES[s].sourceId))
       if (!left.length) await G.forget(personId)

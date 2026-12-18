@@ -345,7 +345,13 @@ test('disconnect: one service stops and its data goes; the last one revokes the 
   assert.ok(ctx.google.account(jess.id), 'others still on: the token stays')
   assert.ok(!calls.some(c => c.url.href.includes('/revoke')))
 
+  const shadows = () => ctx.db.all(`select id from people where json_extract(onboarding, '$.step') = 'shadow' and json_extract(onboarding, '$.ownerId') = ? and json_extract(onboarding, '$.via') = 'googleContacts'`, jess.id).map(r => r.id)
+  const before = shadows()
+  assert.ok(before.length > 0, 'Contacts made shadows earlier in this file')
   await j('/api/app/google/disconnect', { method: 'POST', body: { all: true } })
+  const kept = shadows()
+  assert.ok(kept.length < before.length, 'the shadows Contacts alone made are gone')
+  for (const id of kept) assert.equal(ctx.sources.shadowAlone(jess.id, id), false, 'a kept one is held by something else (a circle, another source, an invite)')
   assert.equal(ctx.db.get('select count(*) n from contacts where owner_id = ? and source_id = ?', jess.id, 'googleContacts').n, 0)
   assert.equal(ctx.db.get('select count(*) n from identities where owner_id = ? and source_id = ?', jess.id, 'googleContacts').n, 0)
   assert.equal(calls.find(c => c.url.href.includes('/revoke')).form.token, 'r-tok')

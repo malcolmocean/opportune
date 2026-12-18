@@ -385,3 +385,8 @@ input[type=number] { width: 88px; min-height: 40px; padding: 6px 12px; border-ra
 .fb-tx small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px }
 .fb-st { font: 500 10.5px var(--mono); color: var(--muted) }
 .fb-st.ok { color: var(--mint) }
+/* webhooks: one box per endpoint (web/app.js multiCard) */
+.src .endpoint { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 8px }
+.src .endpoint .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px }
+.src .deliveries .delivery { font-size: 13px; color: var(--muted); padding: 6px 0; border-bottom: 1px dashed var(--line) }
+.src .deliveries pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 200px; overflow: auto; margin: 4px 0 }

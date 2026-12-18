@@ -196,6 +196,7 @@ unprompted vs only when asked.
 ### Source (plugin)
 ```
 { id, name, setup: SetupStep[],   // onboarding: 'url'|'token'|'oauth'|'install-app'|'paste'
+  multiple?: bool,                            // a person can have several (webhooks), each its own config and URL
   ingest?(person, payload) → Observation[],   // webhook/POST
   poll?(person, since) → Observation[],       // cron
   intervalMin? }
@@ -222,8 +223,37 @@ account and one refresh token (`core/google.js`, kv `google:acct:<personId>`, se
 - Sign in with Google: finds the person by their `google` identity, else by a verified email; else makes an account (with
   the invite, if any). Ends in the email sign-in's claim code (`/app?claim=CODE`). The picture becomes `avatar_url` unless
   `avatar_source` is `custom`. Sign-in alone keeps no token.
-- Disconnect deletes what the source brought in (observations, owned identities, address-book rows); the people it made
-  stay. The last Google service off → the token is revoked at Google. `/privacy` says all of this in plain words.
+- Disconnect is the generic one (below), with the row kept off so its settings stay for the next connect. The last Google
+  service off → the token is revoked at Google. `/privacy` says all of this in plain words.
+
+### Disconnect (every source, Dec 2026)
+Every connected source has a Disconnect (a webhook: Delete), with a confirm step in the app. `DELETE /api/manage/sources/:id`
+→ `ctx.sources.disconnect` → `purge`: it stops the source, deletes its config (and any token in it), its delivery log, and
+what it brought in:
+- observations: this config's (`observations.source_config_id`), and this source's rows about me or that I own;
+- identities it recorded (my own, and the ones it saw for people in my world), and its address-book rows;
+- its kv state, by the convention `<sourceId>:<personId>:*`;
+- the shadows it alone made: still a shadow, made by this source for me, and held by nothing else (no identity or
+  observation from another source, in none of my circles, no invite made from them, no per-person policy). The rest stay.
+
+A source a person has several of (webhooks) deletes only that config's observations while others of it remain.
+The app's own source (`opportuneApp`) is the sign-in, so it has no Disconnect. The Google sources go through
+`core/google.js`, which also revokes the token when the last one goes.
+
+### Webhooks (Dec 2026)
+`sources/webhook`, manifest `multiple: true`: a person makes any number of endpoints (`ctx.sources.add`), one per upstream
+(Zapier, Home Assistant, a phone Shortcut, a script), each a `source_configs` row with a name, tags and its own secret
+URL (`/ingest/webhook/<token>`). Tags (and the endpoint's name, `data.webhook`) go on everything it brings in.
+- Body in our shape (one observation, an array, or `{ observations }`; kinds location, event, status, intent, motion,
+  mention): validated, about the owner, `dedupeKey` scoped to the endpoint. A bad item rejects the POST with a 400.
+- Any other JSON: stored as it came, as one `raw` observation (the body in `raw`). With "Read it with AI" on, an LLM
+  (`WEBHOOK_LLM_MODEL`, default Sonnet) turns it into `mention`/`intent` observations after the raw row is stored, at
+  most `LLM_PER_HOUR` (30) per endpoint. The trace (prompt version + hash, model, input, raw output, kept count, or why
+  it skipped) goes on the delivery row.
+- Every POST to any ingest URL is a delivery (`source_deliveries`, the last 20 per config): when, ok or the error, how
+  many observations, the body cut to 4 KB, any trace. The app shows the last few per webhook.
+- UI: list, make, rename and change tags, "New URL" (rotate: the old URL stops at once), Delete; last deliveries.
+- Not yet: a webhook can't bring in other people (contacts → shadows) or observations about them.
 
 ### Partiful, and tools on the member's own machine (Dec 2026)
 `sources/partiful`. Read only: the node's client (`client.js`) calls only `get*` functions and Firestore GETs, because

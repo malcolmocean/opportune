@@ -7,6 +7,7 @@ import { TIER_DEFAULTS } from '../core/people.js'
 import { EFFORTS, LEVELS, VERDICTS, KIND_EFFORT, KIND_LABELS } from '../core/circles.js'
 import { isValidTz } from '../core/geo.js'
 import { TOOLS, toolUrl } from '../core/tools.js'
+import { SERVICES as GOOGLE_SERVICES } from '../core/google.js'
 import QRCode from 'qrcode'
 
 // Web surface: /app (web/app.js) is the whole UI: porchlight, nudges, people, sources, review, map, settings.
@@ -17,6 +18,7 @@ const TIERS = ['acquaintance', 'friend', 'trusted']
 const GRANT_KEYS = Object.keys(TIER_DEFAULTS.trusted)
 const POLICY_KEYS = ['quietHours', 'maxNudgesPerDay', 'dropinDefault', 'dropinWindows', 'digestHour']
 const LOCATION_WINDOW_MS = 3 * 3600e3
+const MAX_MULTIPLE = 30     // webhook endpoints per person
 const PARTY_MAX_USES = 200   // a leaked flyer can't make more friends than this
 const LINK_KINDS = ['print', 'phone']
 const isShadow = p => p?.onboarding?.step === 'shadow'
@@ -96,7 +98,7 @@ export async function mountWeb(app, ctx) {
     }
     return out
   }
-  const manifestView = m => ({ id: m.id, name: m.name, description: m.description, kinds: m.kinds, repo: m.repo, hasIngest: !!m.ingest, hasPoll: !!m.poll, google: m.google || null,
+  const manifestView = m => ({ id: m.id, name: m.name, description: m.description, kinds: m.kinds, repo: m.repo, hasIngest: !!m.ingest, hasPoll: !!m.poll, google: m.google || null, multiple: !!m.multiple,
     tool: m.tool ? { id: m.tool, name: TOOLS[m.tool]?.name || m.tool, url: toolUrl(ctx.env, m.tool) } : null, ingestHelp: m.ingestHelp || null,
     setup: (m.setup || []).map(s => ({ key: s.key, type: s.type, label: s.label, choices: s.choices, instructions: s.instructions })) })
   const decisionsFor = (id, limit = 50) => ctx.judge.reviewable(id, null, { limit })
@@ -234,7 +236,11 @@ export async function mountWeb(app, ctx) {
     if (!m) return res.status(404).json({ error: 'unknown source' })
     if (config != null && typeof config !== 'object') return res.status(400).json({ error: 'config must be an object' })
     // "Change settings" on a connected source resubmits the form; the API never echoes secrets, so a blank secret means keep the one we have
-    const existing = ctx.sources.forPerson(req.me.id).find(s => s.source_id === sourceId)
+    // a source a person can have several of (webhooks): no id → a new one; id → change that one
+    const id = req.body?.id == null ? null : String(req.body.id)
+    const existing = m.multiple ? (id ? ctx.sources.forPerson(req.me.id).find(s => s.id === id && s.source_id === sourceId) : null)
+      : ctx.sources.forPerson(req.me.id).find(s => s.source_id === sourceId)
+    if (m.multiple && id && !existing) return res.status(404).json({ error: 'not one of yours' })
     if (m.google && !existing?.enabled) return res.status(400).json({ error: 'connect this one with Google (Sources → Connect Google)' })   // its settings can change once it is connected
     const cfg = {}
     for (const step of m.setup || []) {
@@ -244,9 +250,45 @@ export async function mountWeb(app, ctx) {
       if (step.parse && typeof v === 'string') { try { v = step.parse(v) } catch (e) { return res.status(400).json({ error: `${step.key}: ${e.message}` }) } }
       cfg[step.key] = v
     }
-    const sc = ctx.sources.connect(req.me.id, sourceId, cfg)
-    L.info(`${req.me.display_name} connected ${sourceId} via web`)
+    if (m.multiple && !existing && ctx.sources.forPerson(req.me.id).filter(s => s.source_id === sourceId).length >= MAX_MULTIPLE) return res.status(400).json({ error: `at most ${MAX_MULTIPLE} of these` })
+    const sc = m.multiple ? (existing ? ctx.sources.setConfig(existing.id, cfg) : ctx.sources.add(req.me.id, sourceId, cfg)) : ctx.sources.connect(req.me.id, sourceId, cfg)
+    L.info(`${req.me.display_name} ${existing ? 'changed' : 'connected'} ${sourceId} via web`)
     res.json({ id: sc.id, sourceId, config: redact(sc.config, m), ingestUrl: m.ingest ? ctx.sources.ingestUrl(sc) : null })
+  })
+
+  // One of my source configs, by id (a webhook endpoint, or any connected source).
+  const mySource = (req, res) => {
+    const sc = ctx.sources.get(String(req.params.id))
+    if (!sc || sc.person_id !== req.me.id) { res.status(404).json({ error: 'not one of your sources' }); return null }
+    return sc
+  }
+  // A new secret URL; the old one stops at once (a leaked webhook URL, or a phone app's).
+  api.post('/sources/:id/rotate', (req, res) => {
+    const sc = mySource(req, res); if (!sc) return
+    const m = ctx.plugins.sources[sc.source_id]
+    if (!m?.ingest || sc.source_id === 'opportuneApp') return res.status(400).json({ error: 'this source has no URL to change' })
+    const next = ctx.sources.rotate(sc.id)
+    L.info(`${req.me.display_name} made a new URL for ${sc.source_id}`)
+    res.json({ id: next.id, ingestUrl: ctx.sources.ingestUrl(next) })
+  })
+  // The last few POSTs to its URL: when, ok or the error, how many observations, the body (cut) and any LLM trace.
+  api.get('/sources/:id/deliveries', (req, res) => {
+    const sc = mySource(req, res); if (!sc) return
+    const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5))
+    res.json({ deliveries: ctx.sources.deliveries(sc.id, { limit }).map(d => ({ id: d.id, at: d.at, status: d.status, error: d.error, inserted: d.inserted, body: d.body, trace: d.trace })) })
+  })
+  // Disconnect: stop the source and delete what it brought in (core/sources.js purge). The Google sources go through
+  // core/google.js, which also takes the token back at Google when the last one goes.
+  api.delete('/sources/:id', async (req, res) => {
+    const sc = mySource(req, res); if (!sc) return
+    if (sc.source_id === 'opportuneApp') return res.status(400).json({ error: 'this is how the app signs you in; sign out on the phone instead' })
+    const g = Object.entries(GOOGLE_SERVICES).find(([, v]) => v.sourceId === sc.source_id)
+    try {
+      if (g) { await ctx.google.disconnect(req.me.id, [g[0]]); L.info(`${req.me.display_name} disconnected Google ${g[0]}`); return res.json({ sourceId: sc.source_id, google: true }) }
+      const r = ctx.sources.disconnect(req.me.id, sc.id)
+      L.info(`${req.me.display_name} disconnected ${sc.source_id}`)
+      res.json(r)
+    } catch (e) { L.error(e); res.status(500).json({ error: e.message }) }
   })
 
   api.get('/map', (req, res) => {

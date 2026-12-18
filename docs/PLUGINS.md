@@ -21,7 +21,7 @@ Every plugin function receives `ctx` first:
 | `ctx.judge` | `rate(decisionId, 'good'|'bad', note)`, `reviewable(personId, since?, {limit, verdict})` (decisions safe to show the person; relationship gates excluded) |
 | `ctx.llm` | `complete({system,messages})`, `json({...})`, `agent({system,messages,tools})`; `ctx.llm.enabled` |
 | `ctx.google` | the person's Google account (`core/google.js`): `api(personId, url, {method, query, body})` (JSON, refreshes the token, throws with `.status`), `account(personId)` (no tokens), `config()` → `{enabled, missing}`, `disconnect(personId, services)`. A Google source sets `google: '<service>'` in its manifest and `setup: []` (it connects through Connect Google, never the generic form); add its scopes to `SERVICES` |
-| `ctx.sources` | `forPerson(id)`, `connect(personId, sourceId, config)`, `ingestUrl(sourceConfig)` |
+| `ctx.sources` | `forPerson(id)`, `connect(personId, sourceId, config)` (one per source), `add(...)` (a new one each time, for `multiple` sources), `setConfig(id, config)`, `rotate(id)` (new URL), `ingestUrl(sourceConfig)`, `deliveries(id)`, `updateDelivery(id, {trace, ...})`, `disconnect(personId, id, {keep})`, `purge(personId, sourceId, {configId, all})` (see Disconnect below) |
 | `ctx.geo` | `distanceM(a,b)`, `fmtDistance`, `minutesAgo` |
 | `ctx.events` | EventEmitter: `nudge:response`, `query:answered`, `federation:suggest`, `identity:bound` {personId, kind, value, channel, externalId} (own identities only), `person:merged` {shadowId, realId, by: 'invite'\|'match'\|'owner', owners}, `contacts:added` |
 | `ctx.plugins` | all loaded manifests by kind and id |
@@ -56,11 +56,21 @@ export default {
     { key: 'appPassword', type: 'secret', label: 'App password (myaccount.google.com/apppasswords)' },
     { key: 'app', type: 'choice', label: '...', choices: [...], instructions: { choice: 'text' } },
   ],
+  multiple?: true,                        // a person can have several (sources/webhook): each is its own config + URL
   async init?(ctx) {},                                        // once at boot
-  async poll?(ctx, person, config, lastPollIso) → Observation[],
-  async ingest?(ctx, person, config, body, req) → Observation[],   // POST /ingest/:id/:token
+  async poll?(ctx, person, config, lastPollIso, { sc }) → Observation[],
+  async ingest?(ctx, person, config, body, req, meta) → Observation[],   // POST /ingest/:id/:token
 }
 ```
+`meta` = `{ sc, delivery, after }`. Every POST is logged as a delivery (`source_deliveries`, the last 20 per config) that
+the person can see. Set `delivery.trace` for an LLM step you ran inline, or set `meta.after = () => …` for a slow step
+(an LLM read) that core starts once your returned observations are stored, after the sender has its answer. That step
+records its own trace with `ctx.sources.updateDelivery(delivery.id, { trace })` (`sources/webhook` is the worked example).
+
+**Disconnect.** Every source gets one for free (`ctx.sources.disconnect` → `purge`): your config, your observations
+(by config, and by source id about the person or owned by them), identities and `contacts` rows recorded with your
+source id, kv keys named `<sourceId>:<personId>:*` (name your cursors that way), and the shadows your source alone made
+(`onboarding.via` = your source id, with nothing else holding them). Record everything with your source id and it all goes.
 ### People from your sources (shadows)
 
 Many sources see people who are not the owner: Maps contacts, Google contacts, Partiful guests, tweeters. Do not

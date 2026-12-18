@@ -188,6 +188,19 @@ create table if not exists llm_usage (
 );
 create index if not exists llm_usage_person_at on llm_usage(person_id, at);
 create index if not exists llm_usage_process_at on llm_usage(process, at);
+create table if not exists source_deliveries (   -- core/sources.js: the last few POSTs to each ingest URL, for the person to check
+  id text primary key,
+  source_config_id text not null,
+  person_id text not null,
+  at text not null,
+  status text not null,             -- ok | error
+  error text,
+  inserted integer not null default 0,
+  body text,                        -- the request body, cut to 4 KB
+  trace json,                       -- an LLM step's full trace (sources/webhook): prompt version, input, output, model
+  created_at text not null
+);
+create index if not exists source_deliveries_sc on source_deliveries(source_config_id, at desc);
 `
 
 // Columns added after a table first shipped. `create table if not exists` leaves an existing table alone,
@@ -208,6 +221,7 @@ const MIGRATIONS = [
   ['people', 'avatar_url', 'text'],                        // picture friends see; null = initials
   ['people', 'avatar_source', 'text'],
   ['contacts', 'source_id', 'text'],                      // which source added the row (googleContacts; null = the phone app), so a disconnect can delete its rows                     // 'google' (refreshed on each Google sign-in) | 'custom' (the person set it; Google never overwrites it)
+  ['observations', 'source_config_id', 'text'],            // which of the person's source configs brought it in (a person can have several webhooks); null for rows from before
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

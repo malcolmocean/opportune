@@ -36,7 +36,7 @@ async function settle(ctx) {
   }
   throw new Error('opportunities never settled')
 }
-const opps = ctx => ctx.db.all(`select * from opportunities where kind = 'dropin'`).map(r => ({ ...r, participants: JSON.parse(r.participants), evidence: JSON.parse(r.evidence) }))
+const opps = ctx => ctx.db.all(`select * from opportunities where kind = 'porchlight'`).map(r => ({ ...r, participants: JSON.parse(r.participants), evidence: JSON.parse(r.evidence) }))
 const nudgesFor = (ctx, p) => ctx.db.all('select * from nudges where person_id = ? order by created_at', p.id)
 
 // ---- trigger ----
@@ -120,7 +120,7 @@ test('status: Eileen flips porchlight open while Jess is already within 400m →
 
 test('location: trigger skips a friend whose dropin policy is never', async () => {
   const { ctx, jess, eileen, eileenHome, jessAtGO } = await setup()
-  ctx.people.setRel(jess.id, eileen.id, { policy: { kinds: { dropin: 'never' } } })
+  ctx.people.setRel(jess.id, eileen.id, { policy: { kinds: { porchlight: 'never' } } })
   await eileenHome()
   await jessAtGO()
   await settle(ctx)

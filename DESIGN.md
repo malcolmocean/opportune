@@ -95,7 +95,8 @@ Append-only, normalized. Every source writes these; every trigger reads them.
 kind ∈
   location   { lat, lng, acc, speed?, placeId? }
   event      { title, start, end, location?, attendees?: [{name, email?}], url?, provider }
-  status     { porchlight: 'open'|'closed'|'ask', note?, until }
+  status     { porchlight: 'open'|'closed'|'ask', note?, until }   // the household's light; `at` may be later (scheduled)
+  callme     { on, note? } with until                              // "call me"; per person; `at` may be later
   intent     { text, window?, people?: [personId], kind?: 'host'|'attend'|'call'|'walk'|... }
   motion     { state: 'still'|'walking'|'driving'|'transit' }
   mention    { text, inferredPlace?, inferredWindow?, provider }   // tweets, chat
@@ -149,6 +150,38 @@ A new trigger needs no new setting. Travel folds in the same way: per-person, el
 circles, else 1. Grants stay on the edge (with tier): they are what the friend may do with my data, and circles are
 what I get nudged about. Migration: `want_more` 1 → Seek out, 0 → Happy to see; a travel other than 1 became the
 per-person travel. A shadow (any source's; see Identities) lands in no circle (feed-only) until its owner picks one.
+
+### Households and the porchlight (Dec 2026)
+`core/households.js`. A household is two or more people who share one porchlight (Malcolm and Jess are the first).
+The porchlight belongs to the household: the newest started status by any member wins, so either member turns it on
+or off, and friends see who did ("Jess turned the light on, 4:10"). With no status, any member's open drop-in window
+opens it, else the most open of the members' defaults. Presence for a drop-in is the household's: home if any member
+is. Friends of either member see one light with every member's name (`/api/app/state`, `web/appState.js`, one row per
+household), and only the members who share with them (askDropin), each with their own "call me". Members see each
+other in a household card and change the same light.
+
+Linking needs both people: one asks (`POST /api/app/household {with}`), the other says yes on a nudge. Either can
+leave; a household of one dissolves. Nothing else is shared: each member keeps their own circles, grants, location and
+sources. The opjack source counts household members' names as household too (one idea of a household, not two).
+
+Policy for a household light, both sides. `porchlightProximity` makes one `porchlight` opportunity per (friend A,
+household), so a friend of both gets one nudge, not two; its participants are A and the members A knows. A's own
+circles decide whether A wants to hear (the Judge). Each member's own circles for A decide whether that member wants
+A told; the most eager member wins, and it goes in as the opportunity's `caps[A]`, which can only lower A's verdict.
+The Judge never says why a cap applied, so A never learns which circle a host put them in.
+
+**Starting later.** A porchlight or call me can start in N minutes and last M (`startIn`, `minutes`/`hours` in the app
+payload). The observation's `at` is the start; `latest()` ignores `status`/`callme` rows that have not started, the UI
+shows them as `next`, and cron fires their triggers when they start (`observations.releaseStarted`). A new status by
+any member replaces a scheduled one; "call me off" drops a scheduled call me.
+
+**Call me nudges** (`triggers/callMe`, kind `callMe`, effort `very-cheap`): on turn-on (or start), one opportunity per
+friend the host shares with (askDropin), primary the friend, with `caps` from the host's own circles. The starter
+circles Happy to see and If it comes up set `kinds.callMe = 'feed-only'`, so by default Seek out gets a nudge and
+everyone else sees it in the feed. Household members are left out.
+
+The opportunity kind was `dropin` until Dec 2026; it is now `porchlight` (`circles.migrateKinds` renamed stored rows
+and policy overrides; a client's `dropin` override maps to `porchlight`). The query kind is still `dropin`.
 
 ### Identities and shadow people (Dec 2026)
 `core/identities.js` (`ctx.identities`). One table, `identities(person_id, kind, value, verified, source_id, owner_id,
@@ -284,7 +317,7 @@ with their own account and takes that risk (each README says so).
 Deterministic. Runs on observation insert (`on: ['location']`) or cron.
 Emits `Opportunity { kind, participants, evidence: Observation[], expiresAt, effort?, score? }`.
 Triggers prefilter friends with the told person's circle policy (`ctx.circles.friendsFor`), dropping only `never`.
-No LLM calls in triggers. v1 triggers: `nearby`, `coAttendance`, `porchlightProximity`,
+No LLM calls in triggers. v1 triggers: `nearby`, `coAttendance`, `porchlightProximity` (per household, see Households), `callMe`,
 `eventInterest` (emits candidates; the Judge does the taste reasoning).
 
 **Drive-by isn't drop-in, but cars exist.** A fix is "in a vehicle" when its speed is >= 5 m/s or the

@@ -14,8 +14,9 @@ Every plugin function receives `ctx` first:
 | `ctx.db` | sqlite wrapper: `get/all/run/insert/kvGet/kvSet` (see `core/db.js`) |
 | `ctx.people` | `get(id)`, `all()`, `create({displayName, tz})`, `update(id, patch)`, `setProfile(id, {story, dropinNote})` (trimmed, clamped to `STORY_MAX`/`DROPIN_NOTE_MAX`, `''` clears), `identify(channel, externalId)`, `bind(personId, channel, externalId, meta, {verified = true})` (pass `verified: false` for a value the person only typed in), `identities(id)` (own identities; rows have `channel/external_id` and `kind/value/verified`), `addContacts(ownerId, [{name, emails, phones}], {sourceId})`, `contactName(ownerId, {email})`, `ownersWithContact('email', v)`, `friendsOf(id)` (outgoing edges), `connections(id)` (either direction, with `.outgoing`/`.incoming`), `rel(from,to)` (has `.effectiveGrants`, `.policy` = my per-person override, `.travel` resolved through circles), `setRel(from, to, patch)` (tier/note/grants/via/vouch, `circles: [ids, keys or names]`, `policy`, `travel`; a new edge lands in the owner's default circle), `mutual(a,b)`, `home(id)`, `places(id)`, `addPlace` (name `'home'` also sets `home_place_id`), `invite(id, {inviteeName, circle, tier, shadowId, ...})` (`shadowId`: my shadow this one-time link is for; accepting it merges them), `peekInvite(code)`, `acceptInvite(code, joinerId)`, `policy(id)`, `nodeUrl` |
 | `ctx.identities` | who is who across channels and sources (`core/identities.js`). `upsert(personId, kind, value, {verified, sourceId, ownerId, meta})` (own: no `ownerId`; owned: the owner whose source saw it), `get`, `of(personId, {ownerId, all})`, `personFor(kind, value, {verified})`, `ownedBy(ownerId, kind, value)` (null when several share it), `ownedAll`, `remove`, `resolveContact(owner, contact, {sourceId})`, `ingestContacts(owner, contacts, {sourceId, observations})`, `makeShadow`, `merge(shadowId, realId, {by})`, `matchShadows(realId)`, `isShadow(p)`, `norm(kind, value)`. See "People from your sources" below |
+| `ctx.households` | people who share one porchlight (`core/households.js`): `of(personId)` → `{id, name, label, members}` \| null, `memberIds(personId)` (the person first; just them when in none), `keyOf(personId)` (household id, else the person's id), `sameHousehold(a, b)`, `propose(from, to)`, `respond(reqId, byId, yes)`, `link(a, b)`, `leave(id)`, `rename(id, name)`. Use `queries/dropin/porchlight.js` `porchlight(ctx, person)` and `homePresence(ctx, id)` for the household's light and presence |
 | `ctx.circles` | a person's private circles of friends and their nudge policy (`core/circles.js`): `list(owner)`, `of(owner, friend)`, `set(owner, friend, refs)`, `resolve(owner, friend, {kind, effort})` → `{verdict: 'nudge'\|'feed-only'\|'never', circles, source, travel}`, `allows(owner, friend, kind)`, `friendsFor(owner, kind, friends?)` (drops `never`, most eager first), `travel(owner, friend)` |
-| `ctx.observations` | `ingest(personId, sourceId, obs[], {ownerId})`, `latest(personId, kind, {within, activeOnly, viewer})`, `recent(personId, {kinds, since, limit, viewer})`, `eventsIn(personId, startIso, endIso, {viewer})`. Rows with `owner_id` (an owner's source's view of someone else) are left out unless `viewer` is that owner; see "Owner scope" below |
+| `ctx.observations` | `ingest(personId, sourceId, obs[], {ownerId})`, `latest(personId, kind, {within, activeOnly, viewer, includeFuture})` (a `status`/`callme` row that starts later is not latest until it starts), `upcoming(personId, kind)`, `cancelUpcoming(ids, kind)`, `releaseStarted()` (cron), `recent(personId, {kinds, since, limit, viewer})`, `eventsIn(personId, startIso, endIso, {viewer})`. Rows with `owner_id` (an owner's source's view of someone else) are left out unless `viewer` is that owner; see "Owner scope" below |
 | `ctx.query` | `ask({from,to,kind,text,window})`, `fanout(from, {...})` |
 | `ctx.nudges` | `send(personId, {text, actions, decisionId}, {from})` (`from`: the local person it's on behalf of; signs the request when the target is remote), `respond(nudgeId, actionKey)` |
 | `ctx.judge` | `rate(decisionId, 'good'|'bad', note)`, `reviewable(personId, since?, {limit, verdict})` (decisions safe to show the person; relationship gates excluded) |
@@ -33,7 +34,8 @@ Every plugin function receives `ctx` first:
 { kind, at, until?, data, raw?, dedupeKey? }
 kind: 'location' { lat, lng, acc?, speed?, placeId?, placeName? }
       'event'    { title, start?, end?, location?, attendees?: [{name, email}], url?, provider, busy? }
-      'status'   { porchlight: 'open'|'closed'|'ask', note? }   // `until` matters; no note → people.dropin_note shows instead
+      'status'   { porchlight: 'open'|'closed'|'ask', note? }   // `until` matters; no note → people.dropin_note shows instead. The household's light: newest started row of any member
+      'callme'   { on, note? }                                  // with `until`; per person. `at` later than now = scheduled (both kinds): fires when it starts
       'intent'   { text, kind?, window?, people? }
       'motion'   { state: 'still'|'walking'|'driving'|'transit' }
       'mention'  { text, inferredPlace?, inferredWindow?, provider }   // tweets, chat
@@ -145,6 +147,11 @@ setting: circle policy is "nudge up to this effort", plus optional per-kind over
 Prefilter with `ctx.circles.friendsFor(personId, kind, friends)` (or `allows`) for the person who would be told: it
 drops friends whose policy is `never` and keeps `feed-only` ones, so the opportunity exists for the home feed.
 Never put circle names in `summary`: circles are private to their owner.
+
+When the other side's own policy should also count (a host's circles decide who hears of their light or "call me"),
+add `caps: { [toldPersonId]: 'nudge' | 'feed-only' | 'never' }`. A cap only lowers the told person's verdict, and the
+Judge never says a cap applied. A trigger about a porchlight works per household (`ctx.households`): one opportunity
+per (friend, household), participants = the friend and the members they know.
 
 The Judge (`core/judge.js`) gates (quiet hours, daily cap, no relationship, circle policy `never`). Circle policy
 `feed-only` is logged as a suppress with no LLM call. Otherwise one LLM call decides suppress / nudge / ask, with the

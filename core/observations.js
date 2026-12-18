@@ -2,6 +2,11 @@ import { uid, now, parseRow } from './db.js'
 import { log } from './log.js'
 
 const L = log('obs')
+export const FUTURE_SKEW_MS = 2 * 60e3   // a row up to this far ahead counts as now (clock skew between phone and node)
+// Kinds whose `at` is when the state starts (a porchlight or call me set for later). Other kinds may have a future `at`
+// (an event's start) and fire and read as usual.
+export const SCHEDULED_KINDS = ['status', 'callme']
+const later = row => SCHEDULED_KINDS.includes(row.kind) && new Date(row.at).getTime() > Date.now() + FUTURE_SKEW_MS
 
 // Insert observations from a source, then fire triggers subscribed to their kinds.
 //
@@ -43,6 +48,8 @@ export function makeObservations(db, ctx) {
       return inserted
     },
     async fire(row) {
+      // a row that starts later (a porchlight "starting in 30 min") fires when it starts: releaseStarted() from cron
+      if (later(row)) return
       const person = ctx.people.get(row.person_id)
       for (const t of Object.values(ctx.plugins.triggers)) {
         if (!t.on?.includes(row.kind)) continue
@@ -57,12 +64,40 @@ export function makeObservations(db, ctx) {
     },
     // activeOnly: only rows whose `until` is null or in the future (statuses, events). rowid breaks same-ms ties.
     // viewer: also include rows that viewer's own sources collected about this person (owner scope)
-    latest(personId, kind, { within, activeOnly, viewer } = {}) {
+    // A row that starts later is not "latest" until it starts (includeFuture: true to see it anyway; upcoming() lists them).
+    latest(personId, kind, { within, activeOnly, viewer, includeFuture } = {}) {
       const p = [personId, kind]
       const conds = ['person_id = ?', 'kind = ?', scope(viewer, p)]
+      if (!includeFuture && SCHEDULED_KINDS.includes(kind)) { conds.push('at <= ?'); p.push(new Date(Date.now() + FUTURE_SKEW_MS).toISOString()) }
       if (within) { conds.push('at > ?'); p.push(new Date(Date.now() - within).toISOString()) }
       if (activeOnly) { conds.push('(until is null or until > ?)'); p.push(now()) }
       return parseRow(db.get(`select * from observations where ${conds.join(' and ')} order by at desc, rowid desc limit 1`, ...p), ['data', 'raw'])
+    },
+    // Rows of this kind that start later, soonest first (scheduled statuses and "call me"). Never other owners' rows.
+    upcoming(personId, kind, { limit = 5 } = {}) {
+      return db.all(`select * from observations where person_id = ? and kind = ? and owner_id is null and at > ? order by at, rowid limit ?`, personId, kind, new Date(Date.now() + FUTURE_SKEW_MS).toISOString(), limit).map(r => parseRow(r, ['data', 'raw']))
+    },
+    // Drop the scheduled rows of these kinds for these people (a new setting replaces a scheduled one). → count
+    cancelUpcoming(personIds, kind) {
+      let n = 0
+      for (const id of personIds) n += db.run(`delete from observations where person_id = ? and kind = ? and owner_id is null and at > ?`, id, kind, new Date(Date.now() + FUTURE_SKEW_MS).toISOString()).changes
+      return n
+    },
+    // Cron: scheduled rows whose start has come fire their triggers now, once.
+    async releaseStarted() {
+      const t = Date.now()
+      const rows = db.all(`select * from observations where kind in (${SCHEDULED_KINDS.map(k => `'${k}'`).join(',')}) and at <= ? and at > ? and created_at < at and (until is null or until > ?) order by at`,
+        new Date(t + FUTURE_SKEW_MS).toISOString(), new Date(t - 864e5).toISOString(), new Date(t).toISOString())
+      let n = 0
+      for (const r of rows) {
+        if (new Date(r.at) - new Date(r.created_at) <= FUTURE_SKEW_MS) continue   // fired on insert
+        const k = `obs:started:${r.id}`
+        if (db.kvGet(k)) continue
+        db.kvSet(k, now())
+        await O.fire(parseRow(r, ['data', 'raw']))
+        n++
+      }
+      return n
     },
     recent(personId, { kinds, since, until, limit = 50, viewer } = {}) {
       const p = [personId]

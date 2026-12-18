@@ -30,7 +30,7 @@ test('policy helpers: effort ladder, kind overrides, validation', () => {
   assert.equal(verdictOf({ nudgeUpTo: 'none' }, 'nearby', 'very-cheap'), 'feed-only')
   assert.equal(verdictOf({ nudgeUpTo: 'some', kinds: { nearby: 'never' } }, 'nearby', 'very-cheap'), 'never')
   assert.equal(verdictOf({}, 'nearby', 'very-cheap'), null, 'an empty policy says nothing')
-  assert.equal(effortOf('dropin'), 'very-cheap')
+  assert.equal(effortOf('porchlight'), 'very-cheap')
   assert.equal(effortOf('someFutureTrigger'), 'some', 'a new trigger needs no new setting')
   assert.deepEqual(normPolicy({ nudgeUpTo: 'cheap', kinds: { nearby: 'never' }, travel: 2, junk: 1 }).policy, { nudgeUpTo: 'cheap', kinds: { nearby: 'never' }, travel: 2 })
   assert.deepEqual(normPolicy({ kinds: { nearby: null }, nudgeUpTo: null }, { nudgeUpTo: 'some', kinds: { nearby: 'never' } }).policy, {})
@@ -69,8 +69,8 @@ test('resolve: effort vs circle, most eager circle wins, per-person override bea
   assert.equal(r('nearby').verdict, 'nudge', 'per-person kind still wins over per-person level')
   // in no circle
   ctx.people.setRel(jess.id, bob.id, { circles: [] })
-  assert.equal(ctx.circles.resolve(jess.id, bob.id, { kind: 'dropin' }).verdict, 'feed-only')
-  assert.equal(ctx.circles.resolve(jess.id, bob.id, { kind: 'dropin' }).source, 'no circle')
+  assert.equal(ctx.circles.resolve(jess.id, bob.id, { kind: 'porchlight' }).verdict, 'feed-only')
+  assert.equal(ctx.circles.resolve(jess.id, bob.id, { kind: 'porchlight' }).source, 'no circle')
   // friendsFor drops never, keeps feed-only, most eager first
   ctx.people.setRel(jess.id, bob.id, { circles: ['seek'] })
   ctx.people.setRel(jess.id, eileen.id, { policy: { kinds: { coAttendance: 'never', eventInterest: 'feed-only' } } })
@@ -237,7 +237,7 @@ test('/api/manage/circles: list, create, rename and set policy, delete; only my 
   r = await j('/api/manage/circles', { method: 'POST', body: { name: 'neighbours', policy: { nudgeUpTo: 'very-cheap', kinds: { dropin: 'nudge' } } } })
   assert.equal(r.status, 200)
   const id = r.body.circle.id
-  assert.deepEqual(r.body.circle.policy, { nudgeUpTo: 'very-cheap', kinds: { dropin: 'nudge' } })
+  assert.deepEqual(r.body.circle.policy, { nudgeUpTo: 'very-cheap', kinds: { porchlight: 'nudge' } })   // an old client's 'dropin' is the renamed kind
   r = await j(`/api/manage/circles/${id}`, { method: 'PATCH', body: { name: 'Neighbours', policy: { kinds: { dropin: null, nearby: 'never' } } } })
   assert.deepEqual(r.body.circle.policy, { nudgeUpTo: 'very-cheap', kinds: { nearby: 'never' } })
   assert.equal(r.body.circle.name, 'Neighbours')

@@ -352,6 +352,21 @@ export async function mountWeb(app, ctx) {
     })
   })
 
+  // Household (core/households.js): people who share one porchlight. POST { with: friendId } asks that friend (they get a
+  // nudge with Yes / No); PATCH { name } names it ('' = the members' names); DELETE leaves it. /api/app/state shows it.
+  appApi.post('/household', async (req, res) => {
+    const id = typeof req.body?.with === 'string' ? req.body.with : ''
+    const r = await ctx.households.propose(req.me.id, id)
+    if (r.error) return res.status(400).json(r)
+    res.json(r)
+  })
+  appApi.patch('/household', (req, res) => {
+    const r = ctx.households.rename(req.me.id, req.body?.name)
+    if (r.error) return res.status(400).json(r)
+    res.json(r)
+  })
+  appApi.delete('/household', (req, res) => res.json({ left: ctx.households.leave(req.me.id) }))
+
   // "Heading over": ask the friend's agent the dropin question on my behalf and relay the structured answer.
   // The dropin query itself enforces their askDropin grant, rate limits, and the veto nudge in the 'ask' state.
   appApi.post('/friends/:id/dropin', async (req, res) => {

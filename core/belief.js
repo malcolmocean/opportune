@@ -32,7 +32,7 @@ export function belief(ctx, person) {
   const light = porchlight(ctx, person)
   facts.push({
     key: 'porchlight', value: light.state,
-    basis: light.source === 'status' ? (light.until ? `you set it until ${clock(light.until)}, then ${light.then || 'your default'}` : 'you set it; it holds until you change it') : light.source === 'window' ? 'one of your drop-in windows' : 'your default when nothing else applies',
+    basis: light.source === 'status' ? (light.until ? `${setter(light, person)} set it until ${clock(light.until)}, then ${light.then || 'your default'}` : (setter(light, person) === 'you' ? 'you set it; it holds until you change it' : `${setter(light, person)} set it; it holds until one of you changes it`)) : light.source === 'window' ? 'one of your drop-in windows' : 'your default when nothing else applies',
   })
 
   // calendar
@@ -56,3 +56,6 @@ export async function correct(ctx, person, { key, believed, actually }) {
   const [row] = await ctx.observations.ingest(person.id, 'manual', [{ kind: 'correction', data }])
   return row
 }
+
+// who set the household's porchlight, from this person's side: 'you' or the member's name
+const setter = (light, person) => (!light.by || light.by.id === person.id ? 'you' : light.by.name)

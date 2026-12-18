@@ -171,6 +171,18 @@ create table if not exists circle_members (
   primary key (circle_id, person_id)
 );
 create index if not exists circle_members_person on circle_members(person_id);
+create table if not exists households (   -- core/households.js: people who share one porchlight (a couple, housemates)
+  id text primary key,
+  name text,                        -- optional; null = the members' names
+  created_at text not null
+);
+create table if not exists household_members (
+  household_id text not null references households(id) on delete cascade,
+  person_id text not null references people(id),
+  created_at text not null,
+  primary key (household_id, person_id)
+);
+create unique index if not exists household_members_person on household_members(person_id);   -- one household per person
 create table if not exists kv (k text primary key, v json);
 create table if not exists llm_usage (
   id text primary key,
@@ -222,6 +234,7 @@ const MIGRATIONS = [
   ['people', 'avatar_source', 'text'],
   ['contacts', 'source_id', 'text'],                      // which source added the row (googleContacts; null = the phone app), so a disconnect can delete its rows                     // 'google' (refreshed on each Google sign-in) | 'custom' (the person set it; Google never overwrites it)
   ['observations', 'source_config_id', 'text'],            // which of the person's source configs brought it in (a person can have several webhooks); null for rows from before
+  ['opportunities', 'caps', 'json'],                       // { [personId]: 'nudge'|'feed-only'|'never' }: the other side's policy caps this person's verdict (a host's circles for a porchlight or call me)
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

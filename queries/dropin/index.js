@@ -1,8 +1,9 @@
 // "Jess is a block away, ok if she drops by?" Answered deterministically for `to` from porchlight,
-// presence and calendar. In the 'ask' state we answer 'likely' and give `to` a veto nudge; a veto
+// presence and calendar. Porchlight and presence are the household's (core/households.js): the light any member set,
+// home if any member is. A veto closes the household's light (the newest status wins, whoever set it). In the 'ask' state we answer 'likely' and give `to` a veto nudge; a veto
 // closes the porchlight for two hours so the next ask says no. No LLM. Never reveals location
 // beyond home / not home. The veto's cause goes in data.reason (host-only), never in data.note (shown to friends).
-import { porchlight, presence } from './porchlight.js'
+import { porchlight, homePresence } from './porchlight.js'
 
 const SOURCE_ID = 'dropin'
 const VETO_WINDOW_MS = 40 * 60e3
@@ -32,7 +33,7 @@ export default {
 
     if (light.state === 'closed') return { ...base, answer: 'no', reason: 'not a good time', confidence: 1 }
 
-    const p = presence(ctx, to.id)
+    const p = homePresence(ctx, to.id)   // the household's: someone is home
     base.revealed.presence = p.isHome ? 'home' : 'not home'
     if (!p.loc && !p.home && !ctx.sources.forPerson(to.id).length) {
       return { answer: 'unsupported', confidence: 0.2, reason: 'no home or location set', revealed: {}, suggest: { plugin: 'queries/dropin', setup: 'set porchlight + add a location source' } }

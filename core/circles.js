@@ -26,15 +26,16 @@ export const VERDICTS = ['never', 'feed-only', 'nudge']      // least to most ea
 export const NO_CIRCLE = 'feed-only'
 
 // Default effort per opportunity kind. A trigger may set `effort` on an opportunity to override it.
-// 'dropin' is the porchlight kind (a friend a block from your place, light on).
+// 'porchlight': a friend a block from a lit porchlight (the household's). It was 'dropin' until Dec 2026; migrateKinds()
+// renamed stored rows and policy overrides. The query kind for "ok to drop by?" is still 'dropin' (queries/dropin).
 export const KIND_EFFORT = {
-  dropin: 'very-cheap', callMe: 'very-cheap', nearby: 'very-cheap', coAttendance: 'very-cheap',
+  porchlight: 'very-cheap', callMe: 'very-cheap', nearby: 'very-cheap', coAttendance: 'very-cheap',
   contactJoined: 'very-cheap', messageElevation: 'very-cheap',
   inTown: 'cheap', eventInterest: 'cheap',
   standingSlot: 'some',
 }
 export const KIND_LABELS = {
-  dropin: 'A block from their place, porchlight on', callMe: '"Call me" is on', nearby: 'Near each other right now',
+  porchlight: 'A block from their place, porchlight on', callMe: '"Call me" is on', nearby: 'Near each other right now',
   coAttendance: 'Going to the same thing', inTown: 'In town', eventInterest: 'They might like my event',
   standingSlot: 'Both free for a standing plan', contactJoined: 'Joined opportune', messageElevation: 'Messages worth a look',
 }
@@ -42,15 +43,20 @@ export const effortOf = kind => KIND_EFFORT[kind] || 'some'
 
 // Starter circles, made the first time a person needs circles. `key` stays fixed across renames so code
 // (migration, defaults) can find them; user-made circles have key null.
+// "Call me" goes out to all of a host's friends at once, so only Seek out nudges by default; the rest see it in the feed.
 export const STARTER_CIRCLES = [
   { key: 'seek', name: 'Seek out', policy: { nudgeUpTo: 'some', travel: 2 } },
-  { key: 'happy', name: 'Happy to see', policy: { nudgeUpTo: 'cheap', travel: 1 }, isDefault: true },
-  { key: 'maybe', name: 'If it comes up', policy: { nudgeUpTo: 'very-cheap', travel: 0 } },
+  { key: 'happy', name: 'Happy to see', policy: { nudgeUpTo: 'cheap', travel: 1, kinds: { callMe: 'feed-only' } }, isDefault: true },
+  { key: 'maybe', name: 'If it comes up', policy: { nudgeUpTo: 'very-cheap', travel: 0, kinds: { callMe: 'feed-only' } } },
 ]
+// Kinds renamed after policies were stored: { old: new }. migrateKinds() moves overrides, opportunities and decisions' kinds.
+export const KIND_RENAMES = { dropin: 'porchlight' }
 export const NAME_MAX = 40
 
 const rank = (list, v) => list.indexOf(v)
 const eager = (a, b) => (rank(VERDICTS, a) >= rank(VERDICTS, b) ? a : b)
+export const mostEager = vs => vs.reduce((a, b) => (a ? eager(a, b) : b), null)
+export const leastEager = vs => vs.reduce((a, b) => (a ? (rank(VERDICTS, a) <= rank(VERDICTS, b) ? a : b) : b), null)
 
 // Clean a policy patch from a client or an LLM tool call. Unknown keys and bad values are dropped.
 // A value of null removes that key (back to the circle / default). Returns { policy, error }.
@@ -71,8 +77,9 @@ export function normPolicy(input, base = {}) {
   if ('kinds' in input) {
     if (input.kinds === null) out.kinds = {}
     else if (typeof input.kinds !== 'object' || Array.isArray(input.kinds)) return { error: 'kinds must be an object' }
-    else for (const [k, v] of Object.entries(input.kinds)) {
+    else for (let [k, v] of Object.entries(input.kinds)) {
       if (!/^[A-Za-z][\w-]{0,40}$/.test(k)) return { error: `bad kind ${k}` }
+      k = KIND_RENAMES[k] || k   // an old client's 'dropin' means 'porchlight'
       if (v === null) delete out.kinds[k]
       else if (VERDICTS.includes(v)) out.kinds[k] = v
       else return { error: `kinds.${k} is one of ${VERDICTS.join(', ')}` }
@@ -208,6 +215,7 @@ export function makeCircles(db) {
     // What my policy says about an opportunity of this kind and effort with this friend.
     // → { verdict: 'nudge'|'feed-only'|'never', kind, effort, circles: [names], source: 'person'|'circles'|'no circle'|'no relationship', travel }
     resolve(ownerId, otherId, { kind, effort } = {}) {
+      kind = KIND_RENAMES[kind] || kind
       effort = EFFORTS.includes(effort) ? effort : effortOf(kind)
       const r = edge(ownerId, otherId)
       if (!r) return { verdict: 'never', kind, effort, circles: [], source: 'no relationship', travel: 0 }
@@ -262,6 +270,35 @@ export function makeCircles(db) {
       }
       db.kvSet('migrated:circles', now())
       if (n) L.info(`migrated ${n} relationships from want_more to circles`)
+      return n
+    },
+    // Once: renamed kinds (KIND_RENAMES) in circle and per-person overrides and in stored opportunities; and the starter
+    // circles made before call me nudged get its default (Happy to see, If it comes up: feed-only) unless set already.
+    migrateKinds() {
+      if (db.kvGet('migrated:kinds:porchlight')) return 0
+      let n = 0
+      const fix = (pol, starterKey) => {
+        if (!pol || typeof pol !== 'object') return null
+        let changed = false
+        const kinds = { ...(pol.kinds || {}) }
+        for (const [o, nw] of Object.entries(KIND_RENAMES)) if (o in kinds) { if (!(nw in kinds)) kinds[nw] = kinds[o]; delete kinds[o]; changed = true }
+        if (starterKey && !('callMe' in kinds) && STARTER_CIRCLES.find(s => s.key === starterKey)?.policy.kinds?.callMe) { kinds.callMe = 'feed-only'; changed = true }
+        return changed ? { ...pol, kinds } : null
+      }
+      for (const r of db.all('select id, key, policy from circles')) {
+        const p = fix(parseRow({ p: r.policy }, ['p']).p, r.key)
+        if (p) { db.run('update circles set policy = ? where id = ?', JSON.stringify(p), r.id); n++ }
+      }
+      for (const r of db.all(`select from_id, to_id, policy from relationships where policy like '%"kinds"%'`)) {
+        const p = fix(parseRow({ p: r.policy }, ['p']).p, null)
+        if (p) { db.run('update relationships set policy = ? where from_id = ? and to_id = ?', JSON.stringify(p), r.from_id, r.to_id); n++ }
+      }
+      for (const [o, nw] of Object.entries(KIND_RENAMES)) {
+        n += db.run('update opportunities set kind = ? where kind = ?', nw, o).changes
+        n += db.run(`update opportunities set dedupe_key = ? || substr(dedupe_key, ?) where dedupe_key like ?`, `${nw}:`, o.length + 2, `${o}:%`).changes
+      }
+      db.kvSet('migrated:kinds:porchlight', now())
+      if (n) L.info(`migrated ${n} rows to the renamed kinds`)
       return n
     },
   }

@@ -39,7 +39,7 @@ async function settle(ctx) {
   }
   throw new Error('opportunities never settled')
 }
-const opps = (ctx, kind = 'dropin') => ctx.db.all(`select * from opportunities where kind = ?`, kind).map(r => ({ ...r, evidence: JSON.parse(r.evidence) }))
+const opps = (ctx, kind = 'porchlight') => ctx.db.all(`select * from opportunities where kind = ?`, kind).map(r => ({ ...r, evidence: JSON.parse(r.evidence) }))
 const jessEvidence = o => o.evidence.find(e => e.kind === 'location' && e.distanceToHomeM != null)
 
 // ---- core/motion ----
@@ -160,7 +160,10 @@ test('status flip while the friend is driving past: no opportunity; while parked
   assert.equal(opps(c2).length, 1, 'the dwell itself fired')
   await obs2(e2, { kind: 'status', until: new Date(Date.now() + 3600e3).toISOString(), data: { porchlight: 'open' } })
   await settle(c2)
-  assert.equal(opps(c2).length, 1, 'deduped per pair per bucket')
+  assert.equal(opps(c2).length, 2, 'the light coming on is news, even in the same bucket')
+  await obs2(e2, { kind: 'status', until: new Date(Date.now() + 2 * 3600e3).toISOString(), data: { porchlight: 'open', note: 'longer' } })
+  await settle(c2)
+  assert.equal(opps(c2).length, 2, 'deduped per pair per bucket while it stays on')
 })
 
 // ---- nearby ----

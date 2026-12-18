@@ -34,7 +34,7 @@ export default {
     { key: 'url', type: 'url', label: `opjack server URL (default ${DEFAULT_URL}; blank = OPJACK_URL from the node's env, or the default)`, default: DEFAULT_URL, optional: true },
     { key: 'token', type: 'secret', label: 'opjack token. "Connect with opjack" fills this in for you; or mint one at https://client.opjack.com/account with "read" (and "send", to let opportune send for you) and paste it (blank = OPJACK_TOKEN from the node\'s env, which is the node owner\'s own token)', optional: true },
     { key: 'networks', type: 'text', label: 'Networks to watch, comma-separated (whatsapp,signal,telegram…; optional, default all)', optional: true, parse: parseList },
-    { key: 'household', type: 'text', label: 'Your household, comma-separated names as they appear in chats (e.g. your partner: "Jess"). They count as one party with you, so a group of you, your partner and another couple reads like a DM. People who share your surname are counted in automatically.', optional: true, parse: parseList },
+    { key: 'household', type: 'text', label: 'Your household, comma-separated names as they appear in chats (e.g. your partner: "Jess"). People you share a porchlight with are in it already. They count as one party with you, so a group of you, your partner and another couple reads like a DM. People who share your surname are counted in automatically.', optional: true, parse: parseList },
   ],
 
   // Who a token belongs to and what it may do (GET /v1/info). Used by the one-click hand-off (POST /api/app/opjack in
@@ -49,7 +49,8 @@ export default {
     const api = client(config, ctx.env)
     const K = { since: `opjack:${person.id}:since` }
     const networks = parseList(config.networks)?.map(s => s.toLowerCase()) || null
-    const household = parseList(config.household)?.map(s => s.toLowerCase()) || []
+    // the setting's names, plus the members of the person's opportune household (core/households.js): one idea of a household
+    const household = [...new Set([...(parseList(config.household) || []), ...householdNames(ctx, person)].map(s => s.toLowerCase()))]
 
     const stored = ctx.db.kvGet(K.since)
     let since = stored || lastPollIso || new Date(Date.now() - FIRST_POLL_WINDOW_MS).toISOString()
@@ -203,6 +204,12 @@ function isDm(chat, networks, people = peopleOf(chat)) {
 // Who is in a chat, by party: the owner (isSelf), the owner's household (named in the household
 // setting, or sharing the owner's surname: "Malcolm Ocean" / "jessicaocean"), and everyone else.
 // others is a head count from participants.total, so it still works when items is cut short.
+// The display names of the person's household members (core/households.js), not the person.
+export function householdNames(ctx, person) {
+  const h = ctx.households?.of(person.id)
+  return h ? h.members.filter(m => m.id !== person.id).map(m => m.name).filter(Boolean) : []
+}
+
 export function peopleOf(chat, household = []) {
   const items = (chat?.participants?.items || []).filter(p => p && !isBot(p))
   const bots = (chat?.participants?.items || []).filter(p => p && isBot(p)).length

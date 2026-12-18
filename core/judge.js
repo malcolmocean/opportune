@@ -81,6 +81,10 @@ export function makeJudge(db, ctx) {
       }
       const { o, r } = best
       const where = r.source === 'person' ? `your setting for ${J.nameOf(o)}` : r.source === 'no circle' ? `${J.nameOf(o)} is in no circle` : `${J.nameOf(o)} is in ${r.circles.join(', ')}`
+      // caps: the other side's own policy for this person (a host's circles decide who hears of their light or call me).
+      // It only lowers the verdict, and the why never says so: a friend must not learn which of the host's circles they are in.
+      const cap = opp.caps?.[person.id]
+      if (VERDICTS.includes(cap) && rank(cap) < rank(r.verdict)) return { verdict: cap, kind: opp.kind, effort, circles, why: `${opp.kind} (${effort}); shown in the feed, not nudged` }
       return { verdict: r.verdict, kind: opp.kind, effort, circles, why: `${opp.kind} (${effort}); ${where}` }
     },
     async decide(person, opp, extra = {}) {

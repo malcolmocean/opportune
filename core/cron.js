@@ -15,6 +15,7 @@ export function startCron(ctx) {
   const every = (ms, fn, name) => { const t = setInterval(() => fn().catch(e => L.error(name, e)), ms); t.unref(); fn().catch(e => L.error(name, e)) }
   every(60e3, () => ctx.sources.pollDue(), 'poll')
   every(60e3, () => ctx.opportunities.releaseDue(), 'release-held')
+  every(60e3, () => ctx.observations.releaseStarted(), 'release-started')   // a porchlight or call me set to start later
   every(5 * 60e3, async () => {
     for (const t of Object.values(ctx.plugins.triggers)) {
       if (!t.runCron) continue

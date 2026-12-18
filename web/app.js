@@ -110,7 +110,7 @@ const head = (title, back, right) => h('div', { class: 'screen-head' }, h('div',
 
 // ---------- bottom sheet ----------
 function openSheet(...kids) {
-  const body = $('#sheetBody'); body.replaceChildren(h('div', { class: 'grip' }), ...kids)
+  const body = $('#sheetBody'); body.replaceChildren(h('div', { class: 'grip' }), ...kids.filter(k => k != null && k !== false && k !== ''))   // `cond && el` kids: no "null" text
   $('#sheet').hidden = false
 }
 const closeSheet = () => { $('#sheet').hidden = true }
@@ -244,6 +244,38 @@ const STRENGTH_WORDS = { steady: 'on', strong: 'strong', fading: 'fading', 'last
 const modeWord = m => ({ open: 'on', ask: 'ask me first', closed: 'off' }[m] || 'your default')
 const clock = iso => { const d = new Date(iso), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : `${t} ${d.toLocaleDateString([], { weekday: 'short' })}` }
 
+// "Jess turned the light on, 4:10" / "You set ask me first, 9:02"
+const SET_WORDS = { open: 'turned the light on', ask: 'set "ask me first"', closed: 'turned the light off' }
+function setByWords(pl, myId) {
+  if (!pl.by) return ''
+  const who = pl.by.id === myId ? 'You' : pl.by.name
+  return `${who} ${SET_WORDS[pl.state] || `set ${pl.state}`}${pl.since ? `, ${clock(pl.since)}` : ''}`
+}
+// A status set to start later: "On at 6:00 for 2h (Jess)"
+function nextWords(n, myId) {
+  const len = n.until ? Math.round((new Date(n.until) - new Date(n.at)) / 60000) : null
+  const what = { open: 'On', ask: '"Ask me first"', closed: 'Off' }[n.state] || n.state
+  return `${what} at ${clock(n.at)}${len ? ` for ${fmtMin(len)}` : ''}${n.by && n.by.id !== myId ? ` (${n.by.name})` : ''}`
+}
+// When a porchlight or call me starts: now, or in N minutes. Returns [chips element, () => minutes | 0].
+function startChips() {
+  let startIn = 0
+  const opts = [['Now', 0], ['in 15 min', 15], ['in 30 min', 30], ['in 1h', 60], ['in 2h', 120]]
+  const el = h('div', { class: 'chips', 'data-pid': 'start-chips' })
+  const draw = () => el.replaceChildren(...opts.map(([label, m]) => h('button', { class: `chip${m === startIn ? ' on' : ''}`, onclick: () => { startIn = m; draw() } }, label)))
+  draw()
+  return [el, () => startIn]
+}
+// My household: the others share my porchlight; their call me and home/out show here. Hidden when I have none.
+function householdCard() {
+  const hh = state.me.household
+  if (!hh) return null
+  return h('div', { class: 'card household', 'data-pid': 'household-card' },
+    h('div', { class: 'small muted' }, hh.name ? hh.name : 'Your household'),
+    ...hh.members.map(m => h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, m.name), h('span', {}, [m.atHome ? 'home' : 'out',
+      m.callme?.on ? `call me on · ${fmtMin(m.callme.remainingMin)} left` : m.callme?.next ? `call me at ${clock(m.callme.next.at)}` : null].filter(Boolean).join(' · '))))))
+}
+
 function renderHome() {
   const root = $('#s-home'); root.replaceChildren()
   const me = state.me, pl = me.porchlight
@@ -263,11 +295,15 @@ function renderHome() {
     ? (pl.until ? `${fmtMin(pl.remainingMin)} left${pl.strength === 'last-call' ? ' · last call' : pl.strength === 'fading' ? ' · fading' : ''}` : pl.source === 'window' ? 'from your drop-in window' : 'your default')
     : pl.state === 'ask' ? `Friends who come by trigger a yes-or-veto nudge to you.${pl.until ? ` Until ${clock(pl.until)}, then ${modeWord(pl.then)}.` : ''}`
       : (pl.until ? `until ${clock(pl.until)}, then ${modeWord(pl.then)}` : pl.source === 'default' ? 'your default' : 'until you change it')
-  const hero = h('div', { class: 'card hero', 'data-state': pl.state, role: 'button', tabindex: '0', 'aria-label': 'change my porchlight', onclick: openPorchSheet, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPorchSheet() } } },
+  const hh = me.household
+  const hero = h('div', { class: 'card hero', 'data-state': pl.state, 'data-pid': 'porch-hero', role: 'button', tabindex: '0', 'aria-label': 'change my porchlight', onclick: openPorchSheet, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPorchSheet() } } },
     lamp, h('h1', {}, STATE_WORDS[pl.state] || pl.state), h('div', { class: 'sub' }, sub),
+    pl.by && h('div', { class: 'small muted', 'data-pid': 'porch-by' }, setByWords(pl, me.id)),
+    pl.next && h('div', { class: 'small', 'data-pid': 'porch-next' }, nextWords(pl.next, me.id)),
     pl.note && h('div', { class: 'note' }, `“${pl.note}”`),
+    hh && h('div', { class: 'small muted' }, `Shared with ${hh.members.map(m => m.name).join(' & ')}: either of you turns it on or off.`),
     h('div', { class: 'hint' }, 'tap to change'))
-  root.append(hero, callMeCard(), beliefCard())
+  root.append(...[hero, callMeCard(), householdCard(), beliefCard()].filter(Boolean))
 
   // sources progress, until everything is connected or declined (then it lives in Settings only)
   if (manage) { const { done, total } = sourceModel(); if (done < total) root.append(progressCard()) }
@@ -278,7 +314,7 @@ function renderHome() {
       h('button', { class: 'btn volt', onclick: () => { bridge.requestNotifications(); toast(perms?.notifications === false ? 'turn notifications on in the settings page' : 'answer the system prompt') } }, perms?.notifications === false ? 'Open notification settings' : 'Allow notifications')))
   }
   if (!me.hasHome) root.append(homeCard())
-  else if (!me.atHome && pl.state === 'open') {
+  else if (!(me.householdHome ?? me.atHome) && pl.state === 'open') {
     root.append(h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px' }, 'You\'re out right now, so drop-ins read "unlikely" until you\'re back.'))
   }
 
@@ -334,21 +370,25 @@ function openWrongSheet(f) {
 
 function friendCard(f) {
   const pl = f.porchlight
-  const stateLine = pl.state === 'open'
+  const stateLine = (pl.state === 'open'
     ? `Porchlight on${pl.strength && pl.strength !== 'steady' ? ` · ${STRENGTH_WORDS[pl.strength]}` : ''}${pl.remainingMin != null ? ` · ${fmtMin(pl.remainingMin)} left` : ''}`
-    : pl.state === 'ask' ? 'Ask first' : 'Porchlight off'
+    : pl.state === 'ask' ? 'Ask first' : 'Porchlight off')
+    + (pl.by && f.household ? ` · ${pl.by.name}${pl.since ? `, ${clock(pl.since)}` : ''}` : pl.since && pl.state === 'open' ? ` · since ${clock(pl.since)}` : '')
   const whereWords = { home: 'home', out: 'out', unknown: f.hasHome ? 'not sure if home' : 'no home set' }
   const where = [f.distanceBand, whereWords[f.home]].filter(Boolean).join(' · ')
   const call = f.callme || { on: false }
+  // a household row lists its members who share with me, each with their own call me; a single friend is a list of one
+  const callers = (f.members || [{ id: f.id, name: f.name, callme: call }]).filter(m => m.callme?.on)
   const card = h('div', { class: 'card friend', 'data-state': pl.state, 'data-call': call.on ? 'on' : 'off', 'data-id': f.id },
     lanternEl(pl.state, { strength: pl.strength, size: 52 }),
     h('div', {}, h('div', { class: 'name' }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name), f.circles?.length ? h('span', { class: 'tag', title: 'your circles for them (private)' }, f.circles.join(' · ')) : null),
-      call.on && h('div', { class: 'callme-line' }, `Call me on${call.remainingMin != null ? ` · ${fmtMin(call.remainingMin)} left` : ''}`, call.note && h('span', { class: 'note' }, ` “${call.note}”`)),
-      h('div', { class: 'state' }, stateLine), where && h('div', { class: 'where' }, where), pl.note && h('div', { class: 'note' }, `“${pl.note}”`), f.story && storyEl(f.story)))
+      ...callers.map(m => h('div', { class: 'callme-line' }, `${f.household ? `${m.name}: c` : 'C'}all me on${m.callme.remainingMin != null ? ` · ${fmtMin(m.callme.remainingMin)} left` : ''}`, m.callme.note && h('span', { class: 'note' }, ` “${m.callme.note}”`))),
+      h('div', { class: 'state' }, stateLine), pl.next && h('div', { class: 'small muted' }, nextWords(pl.next)),
+      where && h('div', { class: 'where' }, where), pl.note && h('div', { class: 'note' }, `“${pl.note}”`), f.story && storyEl(f.story)))
   const act = h('div', { class: 'act' })
-  if (call.on) act.append(call.phone
-    ? h('a', { class: 'btn small volt', href: `tel:${call.phone.replace(/[^\d+]/g, '')}`, 'data-pid': 'call-friend' }, `Call ${f.name}`)
-    : h('span', { class: 'small muted', style: 'flex-basis:100%' }, `${f.name} hasn't shared a phone number. Reach them on your usual app.`))
+  for (const m of callers) act.append(m.callme.phone
+    ? h('a', { class: 'btn small volt', href: `tel:${m.callme.phone.replace(/[^\d+]/g, '')}`, 'data-pid': 'call-friend' }, `Call ${m.name}`)
+    : h('span', { class: 'small muted', style: 'flex-basis:100%' }, `${m.name} hasn't shared a phone number. Reach them on your usual app.`))
   if (pl.state === 'open') {
     const btn = h('button', { class: 'btn small', onclick: async () => {
       btn.disabled = true; btn.textContent = 'asking…'
@@ -378,31 +418,35 @@ const answerWords = (a, f) => ({ yes: 'Come on by', likely: 'Probably fine, they
 const PHONE_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>'
 function callMeCard() {
   const c = state.me.callme || { on: false }
-  const sub = c.on ? `${fmtMin(c.remainingMin)} left${c.note ? ` · “${c.note}”` : ''}` : 'Tell friends you are up for a call, for a while.'
+  const sub = c.on ? `${fmtMin(c.remainingMin)} left${c.note ? ` · “${c.note}”` : ''}`
+    : c.next ? `Starts at ${clock(c.next.at)} for ${fmtMin(c.next.minutes)}${c.next.note ? ` · “${c.next.note}”` : ''}`
+      : 'Tell friends you are up for a call, for a while.'
   return h('div', { class: 'card callme', 'data-on': c.on ? 'on' : 'off', 'data-pid': 'callme-card', role: 'button', tabindex: '0', 'aria-label': 'change call me', onclick: openCallSheet, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCallSheet() } } },
     h('span', { class: 'icon', html: PHONE_SVG }),
     h('div', {}, h('b', {}, c.on ? 'Call me: on' : 'Call me: off'), h('div', { class: 'small muted' }, sub)),
-    h('span', { class: 'hint' }, c.on ? 'change' : 'turn on'))
+    h('span', { class: 'hint' }, c.on || c.next ? 'change' : 'turn on'))
 }
 function openCallSheet() {
   const c = state.me.callme || { on: false }
   const note = h('input', { type: 'text', placeholder: 'e.g. “walking the dog”', maxlength: 140, 'aria-label': 'note for friends' })
   note.value = c.on && c.note ? c.note : ''
   const phone = state.me.hasPhone ? null : h('input', { type: 'tel', placeholder: '+1 555 123 4567', autocomplete: 'tel', 'aria-label': 'your phone number' })
-  const go = minutes => setCall({ on: true, minutes, note: note.value.trim() || undefined, phone: phone?.value.trim() || undefined })
+  const [starts, startIn] = startChips()
+  const go = minutes => setCall({ on: true, minutes, startIn: startIn() || undefined, note: note.value.trim() || undefined, phone: phone?.value.trim() || undefined })
   const chip = (label, min) => h('button', { class: 'chip', onclick: () => go(min) }, label)
   openSheet(h('h3', {}, 'Call me'), h('p', { class: 'small muted', style: 'margin:0' }, 'Friends see that you are up for a call, with a button that calls your phone. It turns off by itself.'),
+    h('div', { class: 'lbl' }, 'Starts'), starts,
     h('div', { class: 'lbl' }, 'On for'),
     h('div', { class: 'chips' }, chip('20 min', 20), chip('1h', 60), chip('2h', 120)),
     h('div', { class: 'lbl' }, 'Note'), note,
     phone && h('div', { class: 'lbl' }, 'Your phone number'), phone,
     phone && h('p', { class: 'small muted', style: 'margin:4px 0 0' }, 'Friends get it only while "call me" is on. Leave it blank and they see that you are free, but must reach you some other way.'),
-    h('div', { class: 'foot', style: 'gap:8px' }, c.on && h('button', { class: 'btn ghost small', onclick: () => setCall({ on: false }) }, 'Turn off'), h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
+    h('div', { class: 'foot', style: 'gap:8px' }, (c.on || c.next) && h('button', { class: 'btn ghost small', onclick: () => setCall({ on: false }) }, c.on ? 'Turn off' : 'Cancel the start'), h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
 }
 async function setCall(body) {
   try {
     await ingest({ callme: body })
-    closeSheet(); toast(body.on ? 'call me on' : 'call me off')
+    closeSheet(); toast(body.on ? (body.startIn ? `call me at ${clock(new Date(Date.now() + body.startIn * 60e3).toISOString())}` : 'call me on') : 'call me off')
     await refresh()
   } catch (e) { fail(e) }
 }
@@ -413,13 +457,17 @@ function openPorchSheet() {
   // a note typed here is for this status only; blank keeps the standing note (shown as the placeholder)
   const note = h('input', { type: 'text', placeholder: dn || 'e.g. “come by the back”', maxlength: 140, 'aria-label': 'note for this time' })
   note.value = pl.source === 'status' && pl.note && pl.note !== dn ? pl.note : ''
-  const chip = (label, cls, status, on) => h('button', { class: `chip ${cls}${on ? ' on' : ''}`, onclick: () => setPorch(status(), note.value.trim()) }, label)
+  const [starts, startIn] = startChips()
+  const chip = (label, cls, status, on) => h('button', { class: `chip ${cls}${on ? ' on' : ''}`, onclick: () => setPorch({ ...status(), startIn: startIn() }, note.value.trim()) }, label)
   const tonight = () => {
     const d = new Date(); const until = new Date(d); until.setHours(23, 30, 0, 0)
     if (until - d < 45 * 60e3) until.setDate(until.getDate() + 1), until.setHours(2, 0, 0, 0)
     return { porchlight: 'open', until: until.toISOString(), hours: Math.max(1, (until - d) / 3600e3) }
   }
-  openSheet(h('h3', {}, 'Your porchlight'), h('p', { class: 'small muted', style: 'margin:0' }, 'Open means friends nearby can just come by. Ask means you get a yes-or-veto nudge first.'),
+  const hh = state.me.household
+  openSheet(h('h3', {}, hh ? `Porchlight for you & ${hh.members.map(m => m.name).join(' & ')}` : 'Your porchlight'), h('p', { class: 'small muted', style: 'margin:0' }, `Open means friends nearby can just come by. Ask means you get a yes-or-veto nudge first.${hh ? ' Either of you can change it; friends see who did.' : ''}`),
+    pl.next && h('p', { class: 'small', style: 'margin:0' }, `Set to start: ${nextWords(pl.next, state.me.id)}. A new choice replaces it.`),
+    h('div', { class: 'lbl' }, 'Starts'), starts,
     h('div', { class: 'lbl' }, 'Open for'),
     h('div', { class: 'chips' }, chip('1h', '', () => ({ porchlight: 'open', hours: 1 })), chip('2h', '', () => ({ porchlight: 'open', hours: 2 })), chip('4h', '', () => ({ porchlight: 'open', hours: 4 })), chip('tonight', '', tonight)),
     h('div', { class: 'lbl' }, 'Or'),
@@ -447,10 +495,11 @@ async function setPorch(status, note) {
     const payload = { porchlight: status.porchlight }
     if (note) payload.note = note   // only when typed: blank keeps the standing note
     if (status.until) payload.until = status.until; else if (status.hours) payload.hours = status.hours
+    if (status.startIn) payload.startIn = status.startIn   // "starting in N minutes": the length counts from the start
     await ingest({ status: payload })
     const mins = status.hours ? Math.round(status.hours * 60) : null
     if (mins) ls.set('opportune.porch.total', JSON.stringify({ min: mins, until: null }))
-    closeSheet(); toast(status.porchlight === 'open' ? 'porchlight on' : status.porchlight === 'ask' ? 'they\'ll ask first' : status.until === 'morning' ? 'porchlight off for the night' : 'porchlight off')
+    closeSheet(); toast(status.startIn ? `set for ${clock(new Date(Date.now() + status.startIn * 60e3).toISOString())}` : status.porchlight === 'open' ? 'porchlight on' : status.porchlight === 'ask' ? 'they\'ll ask first' : status.until === 'morning' ? 'porchlight off for the night' : 'porchlight off')
     await refresh()
     // remember the full window so the ring can show remaining / total
     if (mins && state.me.porchlight.until) ls.set('opportune.porch.total', JSON.stringify({ min: mins, until: state.me.porchlight.until }))
@@ -1233,6 +1282,34 @@ async function renderMap() {
 // ======================================================================
 // Settings. Sections in the order a later onboarding pass can lift them: sources, you, permissions, people, nudges.
 // ======================================================================
+// Settings → Household (core/households.js): share one porchlight with a partner or housemates. The other person says yes
+// on a nudge. Nothing else is shared: circles, location and settings stay each person's own.
+function householdSettings(friends, row) {
+  const hh = state?.me?.household, pending = state?.me?.householdRequest
+  const card = h('div', { class: 'card', 'data-pid': 'household-settings' })
+  const redo = async () => { await refresh(); renderSettings() }
+  if (hh) {
+    const name = h('input', { type: 'text', maxlength: 60, placeholder: hh.label, 'aria-label': 'household name' })
+    name.value = hh.name || ''
+    card.append(row(`With ${hh.members.map(m => m.name).join(' & ')}`, 'one porchlight for your home; either of you turns it on or off, and friends see who did',
+      h('button', { class: 'btn small ghost', 'data-pid': 'household-leave', onclick: async () => {
+        if (!confirm('Leave the household? You get your own porchlight again.')) return
+        try { await req('/api/app/household', { method: 'DELETE' }); toast('left the household'); await redo() } catch (e) { fail(e) }
+      } }, 'Leave')),
+    row('Name', 'friends see it in place of your names', h('span', { style: 'display:flex;gap:6px' }, name, h('button', { class: 'btn small ghost', onclick: async () => {
+      try { await req('/api/app/household', { method: 'PATCH', body: { name: name.value } }); toast('saved'); await redo() } catch (e) { fail(e) }
+    } }, 'Save'))))
+  }
+  const pick = h('select', { 'aria-label': 'who to share with', 'data-pid': 'household-pick' }, h('option', { value: '' }, 'Pick a friend'),
+    ...friends.filter(f => !hh?.members.some(m => m.id === f.id)).map(f => h('option', { value: f.id }, f.displayName)))
+  card.append(row(hh ? 'Add someone' : 'Share a porchlight', pending ? `asked ${pending.to.name}; waiting for their yes` : 'with a partner or housemates. They get a nudge to say yes. Your circles, location and settings stay your own.',
+    h('span', { style: 'display:flex;gap:6px' }, pick, h('button', { class: 'btn small', onclick: async () => {
+      if (!pick.value) return toast('pick a friend first')
+      try { const r = await req('/api/app/household', { method: 'POST', body: { with: pick.value } }); toast(r.requested ? `asked ${r.requested.to.name}` : 'done'); await redo() } catch (e) { fail(e) }
+    } }, 'Ask'))))
+  return card
+}
+
 async function renderSettings() {
   const root = $('#s-settings'); root.replaceChildren()
   if (!isNative) perms = await browserPermissions()
@@ -1288,6 +1365,8 @@ async function renderSettings() {
     row('Circles', (manage?.circles || []).map(c => c.name).join(' · ') || 'none yet', h('button', { class: 'btn small ghost', onclick: openCircleEditor }, 'Edit')),
     row('Invite a friend', 'a one-time link; when they accept, you two are connected', h('button', { class: 'btn small', onclick: openInviteSheet }, '+ Invite')),
     row('Party flyer & cards', 'one QR for a room full of people; everyone who scans it becomes your friend', h('a', { class: 'btn small ghost', href: '/app/print', style: 'text-decoration:none' }, 'Print'))))
+
+  root.append(h('h2', {}, 'Household'), householdSettings(onF, row))
 
   // nudges
   root.append(h('h2', {}, 'Nudges'), h('div', { class: 'card' },

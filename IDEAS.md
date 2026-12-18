@@ -18,6 +18,7 @@
       - ??
 
 - porchlight & call me should support "starting in N minutes, I'll be available for M minutes"
+  - done (Dec 2026): the Starts chips in both sheets; `startIn` + `minutes` in the app payload
 
 - "call me" is built (Dec 2026). Next: opt-in state detection that ASKS the person "turn on call me?"
   - e.g. a long drive, a walk, a commute. Never turn it on by itself, never tell friends the state
@@ -48,6 +49,7 @@
 - at some point we're going to want to be able to link accounts to do various things
   - like Jess (wife) and I are beyond trusted, we're one unit in many ways
   - this is relevant for everything from porchlight to noticing we're on a date (thus may not want to bump into people) etc
+  - porchlight part done (Dec 2026): households share one light (`core/households.js`, DESIGN.md "Households"). Date detection etc. not yet
 
 # Marketing
 

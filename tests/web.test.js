@@ -87,7 +87,7 @@ test('GET /me returns friends with both directions, shadow flag, sources, decisi
   assert.equal(e.rel.tier, 'friend')
   assert.deepEqual(e.rel.circles, [ctx.circles.byKey(me.id, 'seek').id])
   assert.deepEqual(body.circles.map(c => c.name), ['Seek out', 'Happy to see', 'If it comes up'])
-  assert.ok(body.circleSchema.kinds.some(k => k.kind === 'dropin' && k.effort === 'very-cheap'))
+  assert.ok(body.circleSchema.kinds.some(k => k.kind === 'porchlight' && k.effort === 'very-cheap'))
   assert.equal(e.theirs.circles, undefined, 'never leak their circles')
   assert.equal(e.rel.note, 'lives near GO')
   assert.equal(e.rel.effectiveGrants.askDropin, true)

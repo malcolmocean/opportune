@@ -14,6 +14,7 @@ export function makeOpportunities(db, ctx) {
         expires_at: o.expiresAt || new Date(Date.now() + 3 * 3600e3).toISOString(), status: 'pending', created_at: now(),
         not_before: o.notBefore || null,
         effort: EFFORTS.includes(o.effort) ? o.effort : effortOf(o.kind),   // what it costs the people in it; circle policy reads it
+        caps: o.caps && typeof o.caps === 'object' ? o.caps : null,   // { [personId]: verdict }: the other side's policy caps that person's verdict (core/judge.js policy)
       }
       if (row.dedupe_key && db.get('select 1 from opportunities where dedupe_key = ?', row.dedupe_key)) return null
       db.insert('opportunities', row)
@@ -23,7 +24,7 @@ export function makeOpportunities(db, ctx) {
       Op.drain()
       return row
     },
-    get(id) { return parseRow(db.get('select * from opportunities where id = ?', id), ['participants', 'evidence']) },
+    get(id) { return parseRow(db.get('select * from opportunities where id = ?', id), ['participants', 'evidence', 'caps']) },
     async drain() {
       if (draining) return
       draining = true
@@ -51,7 +52,7 @@ export function makeOpportunities(db, ctx) {
       return due.length
     },
     pendingFor(personId) {
-      return db.all(`select * from opportunities where status = 'pending' and participants like ?`, `%${personId}%`).map(r => parseRow(r, ['participants', 'evidence']))
+      return db.all(`select * from opportunities where status = 'pending' and participants like ?`, `%${personId}%`).map(r => parseRow(r, ['participants', 'evidence', 'caps']))
     },
   }
   return Op

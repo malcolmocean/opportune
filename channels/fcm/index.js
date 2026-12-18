@@ -79,9 +79,19 @@ export async function warnIfBroken(ctx) {
   return n
 }
 
+// When a status or call me starts: startIn (minutes, up to a day) or startAt (ISO, up to a day ahead); else now.
+export const START_MAX_MIN = 24 * 60
+function startOf(x) {
+  const n = Date.now()
+  if (Number(x.startIn) > 0) return new Date(n + Math.min(Number(x.startIn), START_MAX_MIN) * 60e3)
+  if (x.startAt && !isNaN(Date.parse(x.startAt))) { const t = new Date(x.startAt).getTime(); if (t > n) return new Date(Math.min(t, n + START_MAX_MIN * 60e3)) }
+  return new Date(n)
+}
+const startLater = x => Number(x.startIn) > 0 || (x.startAt && Date.parse(x.startAt) > Date.now())
+
 // Everything the Android app POSTs to its ingest URL lands here (via sources/opportuneApp). Returns Observation[].
 // Shapes: [{lat,lng,...}] | {lat,lng,...} | { fcmToken, device? } | { nudgeResponse: { nudgeId, key } }
-//         | { status: { porchlight, note? } } | { callme: { on, minutes?, note?, phone? } } | { contacts: [{ name, emails, phones }] }. Keys may be combined.
+//         | { status: { porchlight, note?, startIn? } } | { callme: { on, minutes?, note?, phone?, startIn? } } | { contacts: [{ name, emails, phones }] }. Keys may be combined.
 export async function handleAppPayload(ctx, person, body, config = {}) {
   if (!body) return []
   if (Array.isArray(body) || body.lat != null) return locationPost.ingest(ctx, person, config, body)
@@ -96,24 +106,35 @@ export async function handleAppPayload(ctx, person, body, config = {}) {
     else await ctx.nudges.respond(nudgeId, key, body.nudgeResponse.note)
   }
   if (body.status && PORCHLIGHT.has(body.status.porchlight)) {
-    // { porchlight, hours? | until? (ISO or 'morning'), note? }. Open is a window: no duration → PORCHLIGHT_HOURS.
-    // Closed and ask are modes: no duration → they hold until the next status. 'morning' ends when quiet hours do.
-    const st = body.status, hours = Number(st.hours) > 0 ? Math.min(Number(st.hours), 24) : null
+    // { porchlight, hours? | minutes? | until? (ISO or 'morning'), note?, startIn? (minutes) | startAt? (ISO) }.
+    // Open is a window: no duration → PORCHLIGHT_HOURS. Closed and ask are modes: no duration → they hold until the next
+    // status. 'morning' ends when quiet hours do. A start later than now makes a scheduled status ("on in 30 min for 2h"):
+    // the length counts from the start, and it fires its triggers when it starts (core/observations releaseStarted).
+    // The porchlight is the household's: a new status (now or scheduled) replaces any scheduled one by any member.
+    const st = body.status
+    const start = startOf(st)
+    const hours = Number(st.minutes) > 0 ? Math.min(Number(st.minutes) / 60, 24) : Number(st.hours) > 0 ? Math.min(Number(st.hours), 24) : null
     let until = null
-    if (st.until === 'morning') until = nextLocalHour(ctx.people.get(person.id)?.tz ?? person.tz, ctx.people.policy(person.id).quietHours?.end ?? 8).toISOString()
+    if (st.until === 'morning') until = nextLocalHour(ctx.people.get(person.id)?.tz ?? person.tz, ctx.people.policy(person.id).quietHours?.end ?? 8, start).toISOString()
     else if (st.until && !isNaN(Date.parse(st.until))) until = new Date(st.until).toISOString()
-    else if (hours) until = new Date(Date.now() + hours * 3600e3).toISOString()
-    else if (st.porchlight === 'open') until = new Date(Date.now() + PORCHLIGHT_HOURS * 3600e3).toISOString()
-    out.push({ kind: 'status', at: st.at || new Date().toISOString(), until, data: { porchlight: st.porchlight, note: st.note || null } })
+    else if (hours) until = new Date(start.getTime() + hours * 3600e3).toISOString()
+    else if (st.porchlight === 'open') until = new Date(start.getTime() + PORCHLIGHT_HOURS * 3600e3).toISOString()
+    if (until && until <= start.toISOString()) until = null
+    if (st.porchlight === 'open' && !until) until = new Date(start.getTime() + PORCHLIGHT_HOURS * 3600e3).toISOString()
+    ctx.observations.cancelUpcoming(ctx.households ? ctx.households.memberIds(person.id) : [person.id], 'status')
+    out.push({ kind: 'status', at: st.at && !isNaN(Date.parse(st.at)) && !startLater(st) ? new Date(st.at).toISOString() : start.toISOString(), until, data: { porchlight: st.porchlight, note: st.note || null } })
   }
   if (body.callme && typeof body.callme.on === 'boolean') {
-    // { on: true, minutes?, note? } → open for `minutes` (default CALLME_DEFAULT_MIN). { on: false } holds until the next one.
+    // { on: true, minutes?, note?, startIn? (minutes) | startAt? (ISO) } → open for `minutes` (default CALLME_DEFAULT_MIN)
+    // from the start. { on: false } holds until the next one, and drops a scheduled one.
     // phone: the number friends call. Saved as the person's phone identity (the same one Telegram's "share contact" sets).
     const c = body.callme
     if (typeof c.phone === 'string' && /\d{6,}/.test(c.phone.replace(/\D/g, ''))) ctx.people.bind(person.id, 'phone', c.phone.trim().slice(0, 40), { from: 'callme' }, { verified: false })   // typed in, not proved: never merges shadows
     const min = Math.min(Math.max(Number(c.minutes) > 0 ? Number(c.minutes) : CALLME_DEFAULT_MIN, 5), CALLME_MAX_MIN)
     const note = typeof c.note === 'string' && c.note.trim() ? c.note.trim().slice(0, 140) : null
-    out.push(c.on ? { kind: 'callme', at: new Date().toISOString(), until: new Date(Date.now() + min * 60e3).toISOString(), data: { on: true, note } }
+    const start = c.on ? startOf(c) : new Date()
+    ctx.observations.cancelUpcoming([person.id], 'callme')
+    out.push(c.on ? { kind: 'callme', at: start.toISOString(), until: new Date(start.getTime() + min * 60e3).toISOString(), data: { on: true, note } }
       : { kind: 'callme', at: new Date().toISOString(), until: null, data: { on: false } })
   }
   if (body.home && Number.isFinite(body.home.lat) && Number.isFinite(body.home.lng)) {

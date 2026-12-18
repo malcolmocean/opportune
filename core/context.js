@@ -4,6 +4,7 @@ import { loadPlugins } from './plugins.js'
 import { makePeople } from './people.js'
 import { makeCircles } from './circles.js'
 import { makeIdentities } from './identities.js'
+import { makeHouseholds } from './households.js'
 import { makeObservations } from './observations.js'
 import { makeOpportunities } from './opportunities.js'
 import { makeJudge } from './judge.js'
@@ -18,7 +19,7 @@ import { makeGoogle } from './google.js'
 import { log } from './log.js'
 import * as geo from './geo.js'
 
-// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
+// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
 export async function buildContext(env = process.env, { dbPath } = {}) {
   const db = openDb(dbPath)
   const ctx = { db, env, events: new EventEmitter(), log, geo }
@@ -26,8 +27,10 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.llm = makeLlm(env, db)
   ctx.circles = makeCircles(db)
   ctx.circles.migrate()   // once: want_more → Seek out / Happy to see
+  ctx.circles.migrateKinds()   // once: 'dropin' opportunities and overrides → 'porchlight'; call me's starter defaults
   ctx.identities = makeIdentities(db, ctx)   // uses ctx.people and ctx.nudges lazily
   ctx.people = makePeople(db, env, ctx.events, ctx.circles, ctx.identities)
+  ctx.households = makeHouseholds(db, ctx)   // people who share one porchlight
   ctx.identities.migrate()   // once: mapsSharing's kv google-id map → identities
   ctx.identities.scopeObservations()   // once: older owner-sourced observations get their owner_id
   ctx.observations = makeObservations(db, ctx)

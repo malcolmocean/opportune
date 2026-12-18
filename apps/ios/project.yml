@@ -21,6 +21,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false   # only HTTPS: no export-compliance question on each TestFlight upload
         UILaunchScreen:
           UIColorName: LaunchBg
         UIStatusBarStyle: UIStatusBarStyleLightContent

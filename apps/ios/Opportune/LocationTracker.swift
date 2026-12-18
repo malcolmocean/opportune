@@ -51,10 +51,7 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
     }
 
     // ---- permissions ----
-    var status: CLAuthorizationStatus {
-        if #available(iOS 14.0, *) { return manager.authorizationStatus }
-        return CLLocationManager.authorizationStatus()
-    }
+    var status: CLAuthorizationStatus { manager.authorizationStatus }   // iOS 14+; the floor is iOS 15
     var hasLocation: Bool { status == .authorizedAlways || status == .authorizedWhenInUse }
     var hasAlways: Bool { status == .authorizedAlways }
     var hasMotion: Bool { !CMMotionActivityManager.isActivityAvailable() || CMMotionActivityManager.authorizationStatus() == .authorized }

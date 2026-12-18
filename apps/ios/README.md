@@ -58,6 +58,48 @@ Free-account limits: **the app stops opening after 7 days** (re-run from Xcode t
 apps per phone, and the person's phone has to be plugged into (or on the same wifi as, after the first cable run)
 this Mac to install. The friend doesn't need an Apple ID of their own.
 
+## TestFlight (needs the paid Apple Developer Program)
+
+State on 2026-12-18: the project builds for the simulator and as an unsigned Release build for devices with Xcode 27
+(`xcodebuild … -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build`). What an
+upload needs is in place: bundle id `club.opportune.app`, a 1024 px app icon with no alpha, `PrivacyInfo.xcprivacy`
+(location and contacts for app function, no tracking, UserDefaults reason CA92.1), and
+`ITSAppUsesNonExemptEncryption = false` (so no export question on each upload). What is left needs the account:
+
+1. Join the Apple Developer Program (developer.apple.com/programs, 99 USD a year). As a person is fine; an
+   organisation needs a D-U-N-S number and takes longer. Wait for the "Welcome" email (often within a day).
+2. In Xcode → Settings → Accounts, sign in with that Apple ID. Put the new team id in `Config/Local.xcconfig`:
+   `DEVELOPMENT_TEAM = ABCDE12345`. Remove any `OPPORTUNE_BUNDLE_ID` override from the free-account days.
+3. developer.apple.com → Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App. Bundle id
+   `club.opportune.app` (explicit). Xcode's automatic signing can also make it on the first archive.
+4. appstoreconnect.apple.com → Apps → **+** → New App: iOS, name "opportune" (if taken, e.g. "opportune club"),
+   language English, bundle id `club.opportune.app`, SKU `opportune-ios`.
+5. Build and upload:
+   ```sh
+   cd apps/ios && xcodegen && open Opportune.xcodeproj
+   ```
+   Pick **Any iOS Device (arm64)** as the destination → Product → **Archive** → the Organizer opens →
+   **Distribute App** → **TestFlight & App Store** → Upload. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for
+   each upload (App Store Connect refuses a build number twice).
+6. App Store Connect → the app → TestFlight. The build shows after processing (10–30 min).
+   - **Internal testing** (up to 100 people who are users on your App Store Connect team): no review. Fine for you.
+   - **External testing** (friends, up to 10,000, by email or a public link): the first build of each version goes
+     through Beta App Review (about a day). It needs a beta description, a feedback email, and a way in for the
+     reviewer (see below).
+7. Friends install **TestFlight** from the App Store, then open the invite link. Builds expire after 90 days.
+
+Things Beta App Review asks about, with answers ready:
+- *Background location*: "opportune notices when you are near a friend who has said they are open to a visit. It
+  sends your location only to your own opportune node, and friends see only a distance band."
+- *`NSAllowsArbitraryLoads`*: the app talks to a node the person picks, which may be a home server on the local
+  network without TLS. If review objects, drop it and keep only `NSAllowsLocalNetworking`.
+- *Sign-in for review*: an invite link from a test account (`/i/<code>` → "I have an invite code"). Make it
+  shortly before you submit: invites last days, sign-in codes only minutes. "Start fresh" also works with no code.
+
+Push for the iOS app (APNs) is a later step: it needs the paid account too, a Push Notifications capability, and
+an APNs channel on the node. Until then the app polls (see "Why no push") and the person can add Web Push from the
+Home Screen web app, or WhatsApp / Telegram.
+
 ## On the phone
 
 Same as Android: it opens `https://opportune.club/app` with the web onboarding (invite code, or the 6-char code
@@ -72,8 +114,8 @@ Native logs show in Xcode's console (`[location]`, `[nudges]`, `[contacts]`, `[b
 
 The floor is **iOS 15**, i.e. iPhone 6s / SE (1st gen) / 7 and everything newer. What sets it is the web app, not
 the shell: `web/app.js` uses optional chaining (needs iOS 13.4+), and `app.css` uses `inset`, flex `gap` (14.5),
-`dvh` (15.4) and `color-mix` (16.2). On iOS 15 the layout works, but without fallbacks the tab bar background
-(`color-mix`) is transparent. iPhone 5s/6 (stuck on iOS 12) would need the web app transpiled and CSS fallbacks,
+`dvh` (15.4) and `color-mix` (16.2). `app.css` gives a fallback before each `dvh` (`vh`) and `color-mix` (a solid
+colour), so iOS 15.0 works. iPhone 5s/6 (stuck on iOS 12) would need the web app transpiled and CSS fallbacks,
 and the shell would lose `BGTaskScheduler` and the plist launch screen.
 
 ## How it differs from the Android shell

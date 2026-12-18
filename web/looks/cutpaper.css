@@ -171,3 +171,26 @@
 :root[data-look="cutpaper"] .screen-map .map { border-radius: 0 }
 :root[data-look="cutpaper"] .pin { box-shadow: none; border-radius: 0 }
 @media (prefers-reduced-motion: reduce) { :root[data-look="cutpaper"] :is(.hero, .btn, .toggle::after) { transition: none } }
+
+/* home: my controls, three small sheets side by side; the porchlight's sheet is the yellow paper while it is on,
+   call me's the green while it is on */
+:root[data-look="cutpaper"] .ctl { position: relative; background: none; border: 0; border-radius: 0; box-shadow: none; filter: var(--drop); color: var(--ink) }
+:root[data-look="cutpaper"] .ctl::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sheet, var(--paper)); clip-path: polygon(0 3px, 100% 0, calc(100% - 2px) 100%, 3px calc(100% - 3px)) }
+:root[data-look="cutpaper"] .ctl:nth-child(2)::before { clip-path: polygon(2px 0, 100% 4px, 100% calc(100% - 2px), 0 100%) }
+:root[data-look="cutpaper"] .ctl:nth-child(3)::before { clip-path: polygon(0 1px, calc(100% - 3px) 0, 100% calc(100% - 4px), 4px 100%) }
+:root[data-look="cutpaper"] .ctl:active { transform: translate(-1px, -2px) }
+:root[data-look="cutpaper"] .ctl b { font: 400 15.5px/1.2 var(--display) }
+:root[data-look="cutpaper"] .ctl .sub { color: var(--muted); font-size: 12.5px }
+:root[data-look="cutpaper"] .ctl .icon { color: var(--ink) }
+:root[data-look="cutpaper"] .ctl .icon .lantern { --lk-street-show: none }
+:root[data-look="cutpaper"] .ctl[data-state="open"] { --sheet: var(--window) }
+:root[data-look="cutpaper"] .ctl[data-on="on"] { --sheet: var(--leaf-ink); color: var(--paper) }
+:root[data-look="cutpaper"] .ctl[data-on="on"] :is(.sub, .icon) { color: var(--paper) }
+
+/* home: the summary reads as a caption; the feed's small labels are paper slips */
+:root[data-look="cutpaper"] .summary .gist { font: 400 17px/1.4 var(--display) }
+:root[data-look="cutpaper"] .feed-item .tag { border: 0; border-radius: 0; background: var(--paper-2); color: var(--ink); clip-path: polygon(0 2px, 100% 0, calc(100% - 2px) 100%, 2px calc(100% - 1px)) }
+:root[data-look="cutpaper"] .feed-item .tag.off { background: var(--pink) }
+:root[data-look="cutpaper"] .feed-item.link-ask { --sheet: #dfe9dc }
+:root[data-look="cutpaper"] .feed-item .text { font-size: 15.5px }
+:root[data-look="cutpaper"] details.others > summary { font: 400 17px var(--display); color: var(--ink) }

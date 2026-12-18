@@ -92,7 +92,7 @@ const guestOpp = (person, ev, o, a, match) => {
   return {
     kind: 'coAttendance', participants: [person.id], primary: person.id,
     summary: `${match.name} (${VIA_LABEL[match.via](match)}) ${theirs} "${ev.title}" ${when(o.at, person.tz)} — ${going ? 'you\'re both going' : 'you\'re invited too'}.${ev.location ? ` It's at ${ev.location}.` : ''}`,
-    evidence: [eventEvidence(ev, o), { kind: 'attendee', attendee: a, matchedVia: match.via }],
+    evidence: [eventEvidence(ev, o), { kind: 'attendee', attendee: a, matchedVia: match.via, ...(match.shadow ? { shadowId: match.shadow.id } : {}) }],
     dedupeKey: guestKey(person, ev, o, match.name),
     expiresAt: o.at,
   }

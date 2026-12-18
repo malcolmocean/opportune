@@ -40,6 +40,16 @@ export function makeNudges(db, ctx) {
       ctx.events.emit('nudge:response', { nudge: n, actionKey })
       return n
     },
+    // "Did you meet?" on a nudge the person said yes to. met: true | false. → the nudge, or null when it is not theirs
+    // or not a yes. The count (metCount) is how many times opportune got people together.
+    setMet(personId, nudgeId, met) {
+      const n = N.get(nudgeId)
+      if (!n || n.person_id !== personId || n.response !== 'yes') return null
+      db.run('update nudges set met = ?, met_at = ? where id = ?', met ? 1 : 0, now(), nudgeId)
+      ctx.events.emit('nudge:met', { nudge: n, met: !!met })
+      return N.get(nudgeId)
+    },
+    metCount(personId) { return db.get('select count(*) c from nudges where person_id = ? and met = 1', personId).c },
     recent(personId, limit = 20) { return db.all('select * from nudges where person_id = ? order by created_at desc limit ?', personId, limit).map(r => parseRow(r, ['actions'])) },
   }
   return N

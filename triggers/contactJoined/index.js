@@ -34,7 +34,7 @@ export default {
         if (!owner || owner.remote || !joiner) continue
         await ctx.opportunities.add('contactJoined', {
           kind: 'contactJoined', participants: [ownerId, realId], primary: ownerId,
-          summary: `${joiner.display_name}${was && was !== joiner.display_name ? ` (${was} in ${owner.display_name}'s connected sources)` : ''} just joined opportune. ${owner.display_name} already saw them through a source; now it is one person. They can't ask ${owner.display_name} anything until ${owner.display_name} invites them.`,
+          summary: `${joiner.display_name}${was && was !== joiner.display_name ? ` (${was} in ${owner.display_name}'s connected sources)` : ''} just joined opportune. ${owner.display_name} already saw them through a source; now it is one person. Nothing is shared between them until both say yes to "link your accounts?" (a card on both home screens).`,
           evidence: [{ kind: 'shadowMerged', by, shadowId }],
           dedupeKey: `contactjoined:${ownerId}:${realId}`,
           expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(),

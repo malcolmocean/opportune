@@ -1,4 +1,4 @@
-// The opportune app. One page: onboarding → home (my porchlight + friends' porchlights) → nudges,
+// The opportune app. One page: onboarding → home (my controls, then the feed of what's going on with others) → nudges,
 // people, sources, the judge's calls, the map (map.js) and settings. All native screens over
 // /api/app/* and /api/manage/* with the one token. Works in any browser; inside the Android shell
 // it uses window.opportuneNative (web/app/bridge.js).
@@ -237,9 +237,8 @@ onPermissions(p => {
 })
 
 // ======================================================================
-// Home: my porchlight + friends' porchlights
+// Home: my controls, what I think is going on for me, the feed of what's going on with others
 // ======================================================================
-const STATE_WORDS = { open: 'Porchlight on', ask: 'Ask me first', closed: 'Porchlight off' }
 const STRENGTH_WORDS = { steady: 'on', strong: 'strong', fading: 'fading', 'last-call': 'last call' }
 const modeWord = m => ({ open: 'on', ask: 'ask me first', closed: 'off' }[m] || 'your default')
 const clock = iso => { const d = new Date(iso), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : `${t} ${d.toLocaleDateString([], { weekday: 'short' })}` }
@@ -258,8 +257,8 @@ function nextWords(n, myId) {
   return `${what} at ${clock(n.at)}${len ? ` for ${fmtMin(len)}` : ''}${n.by && n.by.id !== myId ? ` (${n.by.name})` : ''}`
 }
 // When a porchlight or call me starts: now, or in N minutes. Returns [chips element, () => minutes | 0].
-function startChips() {
-  let startIn = 0
+function startChips(initial = 0) {
+  let startIn = initial
   const opts = [['Now', 0], ['in 15 min', 15], ['in 30 min', 30], ['in 1h', 60], ['in 2h', 120]]
   const el = h('div', { class: 'chips', 'data-pid': 'start-chips' })
   const draw = () => el.replaceChildren(...opts.map(([label, m]) => h('button', { class: `chip${m === startIn ? ' on' : ''}`, onclick: () => { startIn = m; draw() } }, label)))
@@ -276,37 +275,14 @@ function householdCard() {
       m.callme?.on ? `call me on · ${fmtMin(m.callme.remainingMin)} left` : m.callme?.next ? `call me at ${clock(m.callme.next.at)}` : null].filter(Boolean).join(' · '))))))
 }
 
+// Home: my controls (a small row), what I think is going on for me, then the feed of what's going on with others
+// (state.feed, core/feed.js): cheapest and soonest first. The porchlight is one control among a few, not the centre.
 function renderHome() {
   const root = $('#s-home'); root.replaceChildren()
   const me = state.me, pl = me.porchlight
   const hello = ls.get('opportune.hello')
   if (hello) root.append(h('div', { class: 'banner' }, hello, h('button', { class: 'x', 'aria-label': 'dismiss', onclick: e => { ls.set('opportune.hello', null); e.target.closest('.banner').remove() } }, '×')))
-
-  // hero
-  const lamp = h('div', { class: 'lamp' }, lanternEl(pl.state, { strength: pl.strength, size: 118 }))
-  if (pl.until && pl.remainingMin != null) {
-    const saved = JSON.parse(ls.get('opportune.porch.total') || 'null')
-    const total = saved?.until === pl.until ? saved.min : Math.max(pl.remainingMin, pl.state === 'closed' ? 720 : 360)
-    const C = 2 * Math.PI * 47, frac = Math.max(0, Math.min(1, pl.remainingMin / total))
-    const ring = h('div', { class: 'ring', html: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="47"/><circle class="fill" cx="50" cy="50" r="47" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}"/></svg>` })
-    lamp.append(ring)
-  }
-  const sub = pl.state === 'open'
-    ? (pl.until ? `${fmtMin(pl.remainingMin)} left${pl.strength === 'last-call' ? ' · last call' : pl.strength === 'fading' ? ' · fading' : ''}` : pl.source === 'window' ? 'from your drop-in window' : 'your default')
-    : pl.state === 'ask' ? `Friends who come by trigger a yes-or-veto nudge to you.${pl.until ? ` Until ${clock(pl.until)}, then ${modeWord(pl.then)}.` : ''}`
-      : (pl.until ? `until ${clock(pl.until)}, then ${modeWord(pl.then)}` : pl.source === 'default' ? 'your default' : 'until you change it')
-  const hh = me.household
-  const hero = h('div', { class: 'card hero', 'data-state': pl.state, 'data-pid': 'porch-hero', role: 'button', tabindex: '0', 'aria-label': 'change my porchlight', onclick: openPorchSheet, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPorchSheet() } } },
-    lamp, h('h1', {}, STATE_WORDS[pl.state] || pl.state), h('div', { class: 'sub' }, sub),
-    pl.by && h('div', { class: 'small muted', 'data-pid': 'porch-by' }, setByWords(pl, me.id)),
-    pl.next && h('div', { class: 'small', 'data-pid': 'porch-next' }, nextWords(pl.next, me.id)),
-    pl.note && h('div', { class: 'note' }, `“${pl.note}”`),
-    hh && h('div', { class: 'small muted' }, `Shared with ${hh.members.map(m => m.name).join(' & ')}: either of you turns it on or off.`),
-    h('div', { class: 'hint' }, 'tap to change'))
-  root.append(...[hero, callMeCard(), householdCard(), beliefCard()].filter(Boolean))
-
-  // sources progress, until everything is connected or declined (then it lives in Settings only)
-  if (manage) { const { done, total } = sourceModel(); if (done < total) root.append(progressCard()) }
+  root.append(...[controlsRow(), householdCard(), summaryCard()].filter(Boolean))
 
   if (isNative && !perms?.notifications) {
     root.append(h('div', { class: 'card' }, h('h3', {}, 'Let nudges reach you'),
@@ -318,57 +294,183 @@ function renderHome() {
     root.append(h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px' }, 'You\'re out right now, so drop-ins read "unlikely" until you\'re back.'))
   }
 
-  // friends
-  const calling = state.friends.filter(f => f.callme?.on).length
-  root.append(h('h2', {}, 'What\'s going on with others'))
-  if (calling) root.append(h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px' }, calling === 1 ? 'One friend has "call me" on right now.' : `${calling} friends have "call me" on right now.`))
-  if (!state.friends.length) root.append(h('div', { class: 'card empty' }, 'No one has shared a porchlight with you yet. ', h('button', { class: 'link', onclick: openInviteSheet }, 'Invite someone'), ', or ask a friend for an invite.'))
-  for (const f of state.friends) root.append(friendCard(f))
+  // the feed
+  const items = state.feed || []
+  root.append(h('h2', { 'data-pid': 'feed-head' }, 'What\'s going on with others'))
+  if (me.metCount) root.append(h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px', 'data-pid': 'met-count' }, me.metCount === 1 ? 'You met up once through opportune.' : `You met up ${me.metCount} times through opportune.`))
+  const feedEl = h('div', { class: 'feed', 'data-pid': 'feed' })
+  for (const it of items) {
+    const el = it.type === 'friend' ? friendCard(it.friend, it.near) : it.type === 'link' ? linkCard(it) : it.type === 'met' ? metCard(it) : it.type === 'opportunity' ? oppCard(it) : null
+    if (el) feedEl.append(el)
+  }
+  if (!items.length) feedEl.append(h('div', { class: 'card empty' }, state.friends.length || state.shadows?.length
+    ? 'Nothing going on right now. When a friend turns on a light or "call me", or you are both near the same thing, it shows here.'
+    : ['No one is here with you yet. ', h('button', { class: 'link', onclick: openInviteSheet }, 'Invite someone'), ', or connect a source so friends who aren\'t on opportune show up.']))
+  root.append(feedEl)
+
+  const shadowsEl = shadowsBox()
+  if (shadowsEl) root.append(shadowsEl)
+  // sources progress, until everything is connected or declined (then it lives in Settings only); under the feed, not before it
+  if (manage) { const { done, total } = sourceModel(); if (done < total) root.append(progressCard()) }
+
+  // everyone else: friends with nothing on right now
+  const inFeed = new Set(items.filter(i => i.type === 'friend').map(i => i.friend.id))
+  const rest = state.friends.filter(f => !inFeed.has(f.id))
+  if (rest.length) {
+    const d = h('details', { class: 'others', 'data-pid': 'others' }, h('summary', {}, `Everyone else · ${rest.length}`))
+    for (const f of rest) d.append(friendCard(f))
+    root.append(d)
+  }
 }
 
-// "What I think is going on": one row per fact of state.me.belief, each with a quiet "wrong" button that files a
-// correction (POST /api/app/corrections; they show up on the Review screen). A fact whose basis says a source is
-// missing gets a link to the fix instead. This card is for auditing the node's picture of you, not a hero.
+// My controls: porchlight, call me, and "later" (either one, starting later). Small tiles side by side.
+const CLOCK_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+const LIGHT_WORDS = { open: 'Light on', ask: 'Ask first', closed: 'Light off' }
+function controlsRow() {
+  const me = state.me, pl = me.porchlight, c = me.callme || { on: false }
+  const tile = (pid, label, icon, word, sub, attrs, onclick) => h('button', { class: 'ctl', 'data-pid': pid, 'aria-label': label, onclick, ...attrs }, icon, h('b', {}, word), h('span', { class: 'sub' }, sub))
+  const plSub = pl.next ? nextWords(pl.next, me.id) : pl.state === 'open' && pl.remainingMin != null ? `${fmtMin(pl.remainingMin)} left` : pl.by && pl.by.id !== me.id ? `${pl.by.name}${pl.since ? `, ${clock(pl.since)}` : ''}` : pl.until ? `until ${clock(pl.until)}` : pl.source === 'default' ? 'your default' : 'until you change it'
+  const cSub = c.on ? `${fmtMin(c.remainingMin)} left` : c.next ? `at ${clock(c.next.at)}` : 'off'
+  return h('div', { class: 'controls', 'data-pid': 'controls' },
+    tile('ctl-porch', 'change my porchlight', h('span', { class: 'icon lamp-mini' }, lanternEl(pl.state, { strength: pl.strength, size: 40 })), LIGHT_WORDS[pl.state] || pl.state, plSub, { 'data-state': pl.state }, () => openPorchSheet()),
+    tile('ctl-call', 'change call me', h('span', { class: 'icon', html: PHONE_SVG }), c.on ? 'Call me on' : 'Call me', cSub, { 'data-on': c.on ? 'on' : 'off' }, () => openCallSheet()),
+    tile('ctl-later', 'start something later', h('span', { class: 'icon', html: CLOCK_SVG }), 'Later', 'start in a while', {}, openLaterSheet))
+}
+function openLaterSheet() {
+  openSheet(h('h3', {}, 'Later'), h('p', { class: 'small muted', style: 'margin:0 0 12px' }, 'Set something to start in a while. Friends see it when it starts.'),
+    h('div', { class: 'chips' },
+      h('button', { class: 'chip', 'data-pid': 'later-porch', onclick: () => openPorchSheet({ startIn: 60 }) }, 'Porchlight later'),
+      h('button', { class: 'chip', 'data-pid': 'later-call', onclick: () => openCallSheet({ startIn: 60 }) }, 'Call me later')),
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
+}
+
+// "What I think is going on for you": the AI summary (state.me.summary, core/summary.js, cached on the node), with a
+// "wrong" button that rates it; the facts it came from fold out underneath, each with its own "wrong" (or the fix,
+// when a source is missing). Corrections land on the Review screen and in the next summary.
 const corrected = new Map()   // key → the believed value the person disputed; the "corrected" tag stays while the belief still says that
-const FACT_LABEL = { where: 'where', moving: 'moving', porchlight: 'porchlight', calendar: 'calendar' }
-function beliefCard() {
-  const b = state.me.belief
-  if (!b?.facts?.length) return null
+const FACT_LABEL = { where: 'where', moving: 'moving', porchlight: 'porchlight', calendar: 'calendar', summary: 'summary' }
+let factsOpen = false
+function summaryCard() {
+  const s = state.me.summary, b = state.me.belief
+  if (!s?.text && !b?.facts?.length) return null
+  const card = h('div', { class: 'card belief summary', 'data-pid': 'summary-card' }, h('h3', {}, 'What I think is going on for you'))
+  if (s?.text) {
+    if (corrected.has('summary') && corrected.get('summary') !== s.text) corrected.delete('summary')
+    const right = !s.ai || !s.traceId ? null : corrected.has('summary') ? h('span', { class: 'tag' }, 'corrected')
+      : h('button', { class: 'wrong', 'data-pid': 'summary-wrong', 'aria-label': 'the summary is wrong', onclick: () => openWrongSheet({ key: 'summary', value: s.text, basis: 'a summary of what it knows' }, { url: '/api/app/summary/wrong', body: a => ({ traceId: s.traceId, actually: a }) }) }, 'wrong')
+    card.append(h('div', { class: 'gist-row' }, h('p', { class: 'gist', 'data-pid': 'summary-text' }, s.text), right))
+  }
+  if (b?.facts?.length) {
+    const facts = h('div', { class: 'facts', hidden: !factsOpen })
+    const toggle = h('button', { class: 'link small', 'data-pid': 'facts-toggle', 'aria-expanded': String(factsOpen), onclick: () => { factsOpen = !factsOpen; facts.hidden = !factsOpen; toggle.setAttribute('aria-expanded', String(factsOpen)); toggle.textContent = factsOpen ? 'hide what it\'s based on' : 'what it\'s based on' } }, factsOpen ? 'hide what it\'s based on' : 'what it\'s based on')
+    for (const f of b.facts) facts.append(factRow(f))
+    card.append(toggle, facts)
+  }
+  return card
+}
+function factRow(f) {
   const fix = f => {
     if (f.key === 'calendar' && f.value === 'no calendar connected') return ['connect', () => show('sources')]
     if (f.key === 'where' && f.value === 'no home set') return ['set home', () => { const c = $('#s-home .home-card'); c ? c.scrollIntoView({ block: 'center', behavior: 'smooth' }) : show('settings') }]
     if (f.key === 'where' && f.basis === 'no location from your phone yet') return ['allow location', () => show('settings')]
     return null
   }
-  const card = h('div', { class: 'card belief' }, h('h3', {}, 'What I think is going on'))
-  for (const f of b.facts) {
-    if (corrected.has(f.key) && corrected.get(f.key) !== f.value) corrected.delete(f.key)   // the belief moved on
-    const fx = fix(f)
-    const right = fx ? h('button', { class: 'link small', onclick: fx[1] }, fx[0])
-      : corrected.has(f.key) ? h('span', { class: 'tag' }, 'corrected')
-        : h('button', { class: 'wrong', 'aria-label': `${FACT_LABEL[f.key] || f.key}: that's wrong`, onclick: () => openWrongSheet(f) }, 'wrong')
-    card.append(h('div', { class: 'fact', 'data-key': f.key }, h('span', { class: 'k' }, FACT_LABEL[f.key] || f.key),
-      h('div', { class: 'v' }, h('b', {}, f.value), h('span', { class: 'basis' }, f.basis)), right))
-  }
-  return card
+  if (corrected.has(f.key) && corrected.get(f.key) !== f.value) corrected.delete(f.key)   // the belief moved on
+  const fx = fix(f)
+  const right = fx ? h('button', { class: 'link small', onclick: fx[1] }, fx[0])
+    : corrected.has(f.key) ? h('span', { class: 'tag' }, 'corrected')
+      : h('button', { class: 'wrong', 'aria-label': `${FACT_LABEL[f.key] || f.key}: that's wrong`, onclick: () => openWrongSheet(f) }, 'wrong')
+  return h('div', { class: 'fact', 'data-key': f.key }, h('span', { class: 'k' }, FACT_LABEL[f.key] || f.key),
+    h('div', { class: 'v' }, h('b', {}, f.value), h('span', { class: 'basis' }, f.basis)), right)
 }
-function openWrongSheet(f) {
+// post: where the correction goes; default the belief facts' /api/app/corrections
+function openWrongSheet(f, post = { url: '/api/app/corrections', body: a => ({ key: f.key, believed: f.value, actually: a }) }) {
   const ta = h('textarea', { rows: 2, maxlength: 500, placeholder: 'optional: what is actually going on' })
   const btn = h('button', { class: 'btn block', onclick: async () => {
     btn.disabled = true
     try {
       const actually = ta.value.trim()
-      await req('/api/app/corrections', { method: 'POST', body: { key: f.key, believed: f.value, actually: actually || undefined } })
+      await req(post.url, { method: 'POST', body: post.body(actually || undefined) })
       corrected.set(f.key, f.value); closeSheet(); toast('noted'); renderHome()
     } catch (e) { fail(e); btn.disabled = false }
   } }, 'Send')
-  openSheet(h('h3', {}, 'What\'s actually going on?'), h('p', { class: 'small muted', style: 'margin:0' }, `It thinks ${FACT_LABEL[f.key] || f.key} is `, h('b', {}, f.value), ` (${f.basis}).`),
-    h('div', { class: 'lbl' }, 'Actually'), ta, h('p', { class: 'small muted', style: 'margin:8px 0 12px' }, 'Corrections land under Review, so you can see what it keeps getting wrong.'), btn,
+  const what = f.key === 'summary' ? h('p', { class: 'small muted', style: 'margin:0' }, 'It thinks: ', h('i', {}, `“${f.value}”`))
+    : h('p', { class: 'small muted', style: 'margin:0' }, `It thinks ${FACT_LABEL[f.key] || f.key} is `, h('b', {}, f.value), ` (${f.basis}).`)
+  openSheet(h('h3', {}, 'What\'s actually going on?'), what,
+    h('div', { class: 'lbl' }, 'Actually'), ta, h('p', { class: 'small muted', style: 'margin:8px 0 12px' }, 'Corrections land under Review, so you can see what it keeps getting wrong. The next summary reads them.'), btn,
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
   setTimeout(() => ta.focus(), 50)
 }
 
-function friendCard(f) {
+// ---- feed cards ----
+const EFFORT_TAG = { 'very-cheap': 'easy', cheap: 'a little effort', some: 'a plan' }
+// "Eileen joined opportune: link your accounts?" (role owner) / "Malcolm knows you: link?" (role person). Both must say yes.
+function linkCard(it) {
+  const name = it.with.name
+  const title = it.role === 'owner' ? `${name} joined opportune` : `${name} knows you`
+  const body = it.role === 'owner'
+    ? `You had ${name} in your sources, and now they are here. Link your accounts? Then you can see each other's porchlight and ask each other things, as your settings allow.`
+    : `${name} had you in their contacts or sources before you joined. Link your accounts? Nothing is shared until you both say yes.`
+  const card = h('div', { class: 'card feed-item link-ask', 'data-pid': 'link-card', 'data-id': it.with.id }, h('h3', {}, title), h('p', { class: 'small' }, body))
+  const answer = async yes => {
+    for (const b of card.querySelectorAll('button')) b.disabled = true
+    try {
+      const r = await req(`/api/app/links/${it.with.id}`, { method: 'POST', body: { yes } })
+      toast(r.linked ? `linked with ${name}` : r.waiting ? `asked ${name}` : 'ok')
+      await refresh()
+    } catch (e) { fail(e); for (const b of card.querySelectorAll('button')) b.disabled = false }
+  }
+  if (it.mine === 'yes') card.append(h('p', { class: 'small muted', style: 'margin:0' }, `You said yes. Waiting for ${name}.`))
+  else card.append(h('div', { class: 'acts' }, h('button', { class: 'btn small volt', 'data-pid': 'link-yes', onclick: () => answer(true) }, it.theirs === 'yes' ? `Yes, link with ${name}` : 'Link'), h('button', { class: 'btn small ghost', onclick: () => answer(false) }, 'No')))
+  return card
+}
+// one opportunity: what, when, who (friends off opportune get an Invite), and the nudge's buttons if it is still open
+function oppCard(it) {
+  const soon = it.startsAt && new Date(it.startsAt) > Date.now() ? `starts ${clock(it.startsAt)}` : it.live ? 'now' : null
+  const card = h('div', { class: 'card feed-item opp', 'data-pid': 'opp-card', 'data-kind': it.kind, 'data-effort': it.effort, 'data-id': it.opportunityId },
+    h('div', { class: 'meta small' }, h('span', { class: 'tag kind' }, it.label), EFFORT_TAG[it.effort] && h('span', { class: 'tag effort' }, EFFORT_TAG[it.effort]), soon && h('span', { class: 'muted' }, soon)),
+    h('div', { class: 'text' }, it.text))
+  const ppl = (it.people || []).filter(p => p.shadow)
+  if (ppl.length) card.append(h('div', { class: 'people' }, ...ppl.map(p => h('span', { class: 'who' }, h('b', {}, p.name), h('span', { class: 'tag off' }, 'not on opportune'),
+    h('button', { class: 'link small', 'data-pid': 'invite-shadow', onclick: () => inviteShadow(p) }, 'Invite')))))
+  if (it.url) card.append(h('a', { class: 'link small', href: it.url, target: '_blank', rel: 'noopener' }, 'open the event'))
+  const n = it.nudge
+  if (n && !n.response && n.actions?.length) {
+    card.append(h('div', { class: 'acts' }, n.actions.filter(a => a.key !== 'bad').map((a, i) => h('button', { class: `btn small${i === 0 ? '' : ' ghost'}`, onclick: async () => {
+      for (const b of card.querySelectorAll('button')) b.disabled = true
+      try { await ingest({ nudgeResponse: { nudgeId: n.id, key: a.key } }); toast('sent'); await refresh() } catch (e) { fail(e); for (const b of card.querySelectorAll('button')) b.disabled = false }
+    } }, a.label || a.key))))
+  } else if (n?.response === 'yes') card.append(h('div', { class: 'small muted' }, 'you said yes'))
+  return card
+}
+// "Did you meet?" on a nudge I said yes to; the count shows above the feed
+function metCard(it) {
+  const card = h('div', { class: 'card feed-item met', 'data-pid': 'met-card' }, h('h3', {}, 'Did you meet?'), h('div', { class: 'text small muted' }, it.text))
+  const say = async met => {
+    for (const b of card.querySelectorAll('button')) b.disabled = true
+    try { const r = await req(`/api/app/nudges/${it.nudgeId}/met`, { method: 'POST', body: { met } }); toast(met ? (r.count === 1 ? 'your first one' : `that's ${r.count}`) : 'noted'); await refresh() } catch (e) { fail(e); for (const b of card.querySelectorAll('button')) b.disabled = false }
+  }
+  card.append(h('div', { class: 'acts' }, h('button', { class: 'btn small', 'data-pid': 'met-yes', onclick: () => say(true) }, 'Yes, we met'), h('button', { class: 'btn small ghost', onclick: () => say(false) }, 'No')))
+  return card
+}
+// friends from my sources who are not on opportune: an invite made from their row merges them when they join
+const VIA_WORDS = { googleContacts: 'from your Google contacts', partiful: 'from Partiful', mapsSharing: 'shares Maps location with you', mapperWrapper: 'shares Maps location with you', gmailRsvp: 'from your mail', googleGmail: 'from your mail' }
+function shadowsBox() {
+  const list = state.shadows || []
+  if (!list.length) return null
+  return h('div', { class: 'card shadows', 'data-pid': 'shadows' }, h('h3', {}, 'Not on opportune yet'),
+    ...list.map(p => h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, p.name), h('span', {}, VIA_WORDS[p.via] || 'from your sources')),
+      h('button', { class: 'btn small ghost', 'data-pid': 'invite-shadow', onclick: () => inviteShadow(p) }, 'Invite'))))
+}
+async function inviteShadow(p) {
+  try {
+    const inv = await req('/api/app/invites', { method: 'POST', body: { name: p.name, shadow: p.id } })
+    openSheet(h('h3', {}, `Invite ${p.name}`), h('p', { class: 'small muted', style: 'margin:0' }, `A one-time link for ${p.name}. It lasts two weeks. When they join with it, what your sources know about them becomes theirs, and you are connected.`),
+      shareRow(inv.url, p.name), h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
+  } catch (e) { fail(e) }
+}
+
+function friendCard(f, near = null) {
   const pl = f.porchlight
   const stateLine = (pl.state === 'open'
     ? `Porchlight on${pl.strength && pl.strength !== 'steady' ? ` · ${STRENGTH_WORDS[pl.strength]}` : ''}${pl.remainingMin != null ? ` · ${fmtMin(pl.remainingMin)} left` : ''}`
@@ -384,7 +486,7 @@ function friendCard(f) {
     h('div', {}, h('div', { class: 'name' }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name), f.circles?.length ? h('span', { class: 'tag', title: 'your circles for them (private)' }, f.circles.join(' · ')) : null),
       ...callers.map(m => h('div', { class: 'callme-line' }, `${f.household ? `${m.name}: c` : 'C'}all me on${m.callme.remainingMin != null ? ` · ${fmtMin(m.callme.remainingMin)} left` : ''}`, m.callme.note && h('span', { class: 'note' }, ` “${m.callme.note}”`))),
       h('div', { class: 'state' }, stateLine), pl.next && h('div', { class: 'small muted' }, nextWords(pl.next)),
-      where && h('div', { class: 'where' }, where), pl.note && h('div', { class: 'note' }, `“${pl.note}”`), f.story && storyEl(f.story)))
+      where && h('div', { class: 'where' }, where), near && h('div', { class: 'near small', 'data-pid': 'near' }, near.text), pl.note && h('div', { class: 'note' }, `“${pl.note}”`), f.story && storyEl(f.story)))
   const act = h('div', { class: 'act' })
   for (const m of callers) act.append(m.callme.phone
     ? h('a', { class: 'btn small volt', href: `tel:${m.callme.phone.replace(/[^\d+]/g, '')}`, 'data-pid': 'call-friend' }, `Call ${m.name}`)
@@ -416,22 +518,12 @@ const answerWords = (a, f) => ({ yes: 'Come on by', likely: 'Probably fine, they
 // POSTs { callme: { on, minutes?, note?, phone? } } to the ingest URL. Friends see it at the top of their home screen,
 // with a Call button (tel:) while it is on. The phone number only goes to friends while it is on.
 const PHONE_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>'
-function callMeCard() {
-  const c = state.me.callme || { on: false }
-  const sub = c.on ? `${fmtMin(c.remainingMin)} left${c.note ? ` · “${c.note}”` : ''}`
-    : c.next ? `Starts at ${clock(c.next.at)} for ${fmtMin(c.next.minutes)}${c.next.note ? ` · “${c.next.note}”` : ''}`
-      : 'Tell friends you are up for a call, for a while.'
-  return h('div', { class: 'card callme', 'data-on': c.on ? 'on' : 'off', 'data-pid': 'callme-card', role: 'button', tabindex: '0', 'aria-label': 'change call me', onclick: openCallSheet, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCallSheet() } } },
-    h('span', { class: 'icon', html: PHONE_SVG }),
-    h('div', {}, h('b', {}, c.on ? 'Call me: on' : 'Call me: off'), h('div', { class: 'small muted' }, sub)),
-    h('span', { class: 'hint' }, c.on || c.next ? 'change' : 'turn on'))
-}
-function openCallSheet() {
+function openCallSheet({ startIn: startAt = 0 } = {}) {
   const c = state.me.callme || { on: false }
   const note = h('input', { type: 'text', placeholder: 'e.g. “walking the dog”', maxlength: 140, 'aria-label': 'note for friends' })
   note.value = c.on && c.note ? c.note : ''
   const phone = state.me.hasPhone ? null : h('input', { type: 'tel', placeholder: '+1 555 123 4567', autocomplete: 'tel', 'aria-label': 'your phone number' })
-  const [starts, startIn] = startChips()
+  const [starts, startIn] = startChips(startAt)
   const go = minutes => setCall({ on: true, minutes, startIn: startIn() || undefined, note: note.value.trim() || undefined, phone: phone?.value.trim() || undefined })
   const chip = (label, min) => h('button', { class: 'chip', onclick: () => go(min) }, label)
   openSheet(h('h3', {}, 'Call me'), h('p', { class: 'small muted', style: 'margin:0' }, 'Friends see that you are up for a call, with a button that calls your phone. It turns off by itself.'),
@@ -452,12 +544,12 @@ async function setCall(body) {
 }
 
 // Set / change my porchlight. POSTs { status } to the ingest URL; the server picks the window.
-function openPorchSheet() {
+function openPorchSheet({ startIn: startAt = 0 } = {}) {
   const pl = state.me.porchlight, dn = state.me.defaultNote || ''
   // a note typed here is for this status only; blank keeps the standing note (shown as the placeholder)
   const note = h('input', { type: 'text', placeholder: dn || 'e.g. “come by the back”', maxlength: 140, 'aria-label': 'note for this time' })
   note.value = pl.source === 'status' && pl.note && pl.note !== dn ? pl.note : ''
-  const [starts, startIn] = startChips()
+  const [starts, startIn] = startChips(startAt)
   const chip = (label, cls, status, on) => h('button', { class: `chip ${cls}${on ? ' on' : ''}`, onclick: () => setPorch({ ...status(), startIn: startIn() }, note.value.trim()) }, label)
   const tonight = () => {
     const d = new Date(); const until = new Date(d); until.setHours(23, 30, 0, 0)
@@ -497,12 +589,8 @@ async function setPorch(status, note) {
     if (status.until) payload.until = status.until; else if (status.hours) payload.hours = status.hours
     if (status.startIn) payload.startIn = status.startIn   // "starting in N minutes": the length counts from the start
     await ingest({ status: payload })
-    const mins = status.hours ? Math.round(status.hours * 60) : null
-    if (mins) ls.set('opportune.porch.total', JSON.stringify({ min: mins, until: null }))
     closeSheet(); toast(status.startIn ? `set for ${clock(new Date(Date.now() + status.startIn * 60e3).toISOString())}` : status.porchlight === 'open' ? 'porchlight on' : status.porchlight === 'ask' ? 'they\'ll ask first' : status.until === 'morning' ? 'porchlight off for the night' : 'porchlight off')
     await refresh()
-    // remember the full window so the ring can show remaining / total
-    if (mins && state.me.porchlight.until) ls.set('opportune.porch.total', JSON.stringify({ min: mins, until: state.me.porchlight.until }))
   } catch (e) { fail(e) }
 }
 // "Set home to 123 Main St": find the phone first, name the place, then one tap confirms. If location isn't

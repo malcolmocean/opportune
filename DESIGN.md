@@ -207,7 +207,8 @@ stays as an alias: `people.get(shadowId)` returns the real person. A merge happe
 - when the real person gets a **verified** email, phone or Partiful user id (`MERGE_KINDS`) that an owner recorded for
   exactly one shadow. A Partiful user id is verified only when the node read it with the member's own token. The owner's
   circles for the shadow stay, else the default circle. The edge gives **no grants** (`via.shadow.grantsLocked`) until
-  the owner invites them: connection still starts with an invite. The owner gets a `contactJoined` opportunity.
+  the owner invites them: connection still starts with an invite. The owner gets a `contactJoined` opportunity, and
+  both get a "link your accounts?" card (see Home feed); both yes opens the grants, as an accepted invite does.
 - when the match is ambiguous (several of one owner's shadows match, or the shadow also matches another member), the
   owner is asked "which one is them?" (`merge:<shadowId>` / `merge:none`). Nothing guesses.
 
@@ -220,6 +221,44 @@ scoped rows out unless the caller passes `{ viewer }` and is that owner, so the 
 never see them. A trigger fired by a scoped row may tell only the owner (`core/observations.js` drops anything else);
 `nearby` reads friends with `viewer` = the person it tells. A merge keeps `owner_id`. Dedupe is per owner, so two owners'
 views of one friend are two rows.
+
+### Home feed (Dec 2026)
+"You open it, you get immediate opportunities." `/api/app/state` (`web/appState.js`) carries `feed`, `shadows`,
+`me.summary` and `me.metCount`. The home screen is a small row of my own controls (porchlight, call me, later), the
+summary, then the feed. The porchlight is one control among a few, not the centre.
+
+**Feed** (`core/feed.js`, deterministic): one list, ranked by how cheap and how soon (`effort rank × 90 + minutes until
+it starts`; live = 0):
+- `link`: "Eileen joined opportune: link your accounts?" / "Malcolm knows you: link?" (below). Always first.
+- `friend`: a friend household with call me on or the porchlight open, live from the friend rows. A `porchlight`
+  opportunity for me (I am near their lit house) folds into that row as `near`; `callMe` opportunities are the row itself.
+- `opportunity`: mine (primary me, or tell-both), pending or judged, not expired, made in the last 3 days: feed-only ones
+  (circle policy), nudges, and ones the Judge kept quiet about. Left out: my policy says `never`, no relationship, or I
+  answered the nudge no / "shouldn't have bugged me". Text: the nudge text, else the summary with my name as "you".
+  Shadows in it are marked "not on opportune" with Invite (an invite made from the shadow's row, so joining merges).
+- `met`: "Did you meet?" an hour after I said yes to a nudge (or after the event starts), for 4 days. The answer is
+  `nudges.met`; `metCount` shows above the feed. It replaces the opportunity's own row.
+Under the feed: "Not on opportune yet" (my shadows, newest activity first, with Invite) and "Everyone else" (friends
+with nothing on), folded.
+
+**Account links** (`core/links.js`, table `links`). After a merge by match (`person:merged`, by `match` or `owner`) the
+owner's edge has no grants. Both people get a card; the first yes sends the other a nudge (`link:yes:<id>` /
+`link:no:<id>`). Both yes → what accepting an invite does: the owner's grants open (tier defaults), the member gets an
+edge back in their default circle (`link:accepted`). Either no closes it for both, and nobody is told. A link that an
+invite opened meanwhile counts as done.
+
+**"What I think is going on for you"** (`core/summary.js`): an LLM gestalt of 1–3 sentences from the belief facts
+(`core/belief.js`), the next 24h of calendar, the person's story, their corrections of the last 3 days and the top of
+the feed. Model `SUMMARY_LLM_MODEL` (default Sonnet). Cached in kv `summary:<id>` with a hash of its inputs (no clock;
+date and part of day): `/api/app/state` never waits; it starts one background refresh when the inputs changed and the
+cache is 10+ min old, or the cache is 6+ h old. Each call is a row in `llm_traces` (`core/traces.js`: prompt version,
+system sha with the text kept once in kv `prompt:<sha>`, model, input, output, error, duration, rating). "wrong" rates
+the trace, files a `correction` (key `summary`), and marks the cache stale so the next open refreshes and reads it. The
+facts stay under "what it's based on", each with its own "wrong". No LLM → one plain sentence from the facts.
+
+**Gmail and Partiful duplicates.** The invite mail and the Partiful source can both bring one event. Reads
+(`eventsIn`, `recent`, `eventsMatching`) hide the mail's copy (`gmailRsvp`, `googleGmail`) when a Partiful row of the
+same person and owner has the same `partiful.com/e/<id>` URL. Nothing is deleted; disconnect Partiful and it shows.
 
 ### Policy
 Per person: tier defaults, quiet hours, max nudges/day, drop-in default windows,

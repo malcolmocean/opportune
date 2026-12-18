@@ -7,6 +7,7 @@
 
 - the "what I think is going on" is lame - it should be an AI-powered gestalt, not just 4 sensor readouts
   - and should say "...going on for you"
+  - done (Dec 2026): an AI summary, cached, with "wrong" (`core/summary.js`, DESIGN.md "Home feed")
 
 - the app seems to treat "porchlight" as like, an ultra central feature? which it isn't
   - like instead of "Friends' porchlights" on the main page it should just be "what's going on with others?"
@@ -16,6 +17,7 @@
       - porchlight
       - call me
       - ??
+  - done (Dec 2026): home is the feed (`core/feed.js`); my controls are a row of three: porchlight, call me, later
 
 - porchlight & call me should support "starting in N minutes, I'll be available for M minutes"
   - done (Dec 2026): the Starts chips in both sheets; `startIn` + `minutes` in the app payload

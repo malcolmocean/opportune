@@ -481,6 +481,34 @@ export async function mountWeb(app, ctx) {
     L.info(`${req.me.display_name} corrected ${b.key}: "${b.believed}" → "${b.actually || '(no detail)'}"`)
     res.json({ id: row.id, ...row.data, at: row.at })
   })
+  // "Wrong" on the AI summary ("What I think is going on for you"): rates its trace, files a correction, and the next summary reads it.
+  appApi.post('/summary/wrong', async (req, res) => {
+    const { wrong } = await import('../core/summary.js')
+    const b = req.body || {}
+    if (typeof b.traceId !== 'string') return res.status(400).json({ error: 'traceId required' })
+    if (b.actually != null && typeof b.actually !== 'string') return res.status(400).json({ error: 'actually must be text' })
+    const row = await wrong(ctx, req.me, b)
+    if (!row) return res.status(404).json({ error: 'not your summary' })
+    L.info(`${req.me.display_name} said the summary was wrong${b.actually ? `: "${b.actually.slice(0, 80)}"` : ''}`)
+    res.json({ id: row.id, ...row.data, at: row.at })
+  })
+
+  // "Link your accounts?" (core/links.js): my answer to a link after a shadow merged by an email/phone match. POST { yes }
+  appApi.post('/links/:id', async (req, res) => {
+    if (typeof req.body?.yes !== 'boolean') return res.status(400).json({ error: 'yes must be true or false' })
+    const r = await ctx.links.answer(req.me.id, req.params.id, req.body.yes)
+    if (r.error) return res.status(404).json(r)
+    res.json(r)
+  })
+
+  // "Did you meet?" on a nudge I said yes to. POST { met: true|false } → { met, count }
+  appApi.post('/nudges/:id/met', (req, res) => {
+    if (typeof req.body?.met !== 'boolean') return res.status(400).json({ error: 'met must be true or false' })
+    const n = ctx.nudges.setMet(req.me.id, req.params.id, req.body.met)
+    if (!n) return res.status(404).json({ error: 'not one of your yeses' })
+    res.json({ met: !!n.met, count: ctx.nudges.metCount(req.me.id) })
+  })
+
   appApi.get('/corrections', (req, res) => {
     res.json(ctx.observations.recent(req.me.id, { kinds: ['correction'], limit: 20 }).map(r => ({ id: r.id, ...r.data, at: r.at })))
   })

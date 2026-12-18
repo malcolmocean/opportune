@@ -193,6 +193,37 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8 }
 .belief .wrong { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 99px; padding: 4px 11px; font-size: 12px; min-height: 30px }
 .belief .wrong:active { color: var(--fg) }
 
+/* home: my controls (porchlight, call me, later), small and side by side */
+.controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px }
+.ctl { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 104px; padding: 10px 6px 9px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); color: var(--fg); font: inherit; cursor: pointer; box-shadow: var(--shadow); text-align: center }
+.ctl .icon { display: grid; place-items: center; width: 44px; height: 46px; color: var(--muted) }
+.ctl .icon .lantern { width: 38px; height: 46px }
+.ctl b { font: 600 14px/1.2 var(--display) }
+.ctl .sub { font-size: 12px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere }
+.ctl[data-state="open"] { border-color: rgba(255,107,61,.55) }
+.ctl[data-on="on"] { border-color: var(--mint) }
+.ctl[data-on="on"] .icon { color: var(--mint) }
+
+/* home: the summary ("What I think is going on for you") and the facts it came from */
+.summary .gist-row { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 4px }
+.summary .gist { flex: 1; margin: 0; font: 500 16px/1.4 var(--display) }
+.summary .facts { margin-top: 4px }
+.summary > .link { margin: 2px 0 8px }
+
+/* home: the feed */
+.feed-item .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px }
+.feed-item .text { font-size: 15px; line-height: 1.4 }
+.feed-item .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px }
+.feed-item .people { display: flex; flex-direction: column; gap: 6px; margin-top: 8px }
+.feed-item .who { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px }
+.feed-item.link-ask { border-color: var(--mint) }
+.feed-item.link-ask h3, .feed-item.met h3 { margin: 0 0 4px }
+.friend .near { grid-column: 2; margin-top: 4px; color: var(--fg) }
+.shadows .row { padding: 8px 0; border-top: 1px solid var(--line) }
+.shadows h3 + .row { border-top: 0 }
+details.others { margin: 6px 0 12px }
+details.others > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 8px 4px; list-style-position: inside }
+
 /* home: friends */
 .friend { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; padding: 14px 16px }
 .friend .lantern { width: 52px; height: 65px }

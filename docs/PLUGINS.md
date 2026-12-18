@@ -153,6 +153,13 @@ add `caps: { [toldPersonId]: 'nudge' | 'feed-only' | 'never' }`. A cap only lowe
 Judge never says a cap applied. A trigger about a porchlight works per household (`ctx.households`): one opportunity
 per (friend, household), participants = the friend and the members they know.
 
+**The home feed** (`core/feed.js`) shows every live opportunity for the person told: feed-only, nudged, and the
+ones the Judge kept quiet about. So `summary` is also what the person reads (their own name becomes "you"; write
+"Malcolm is", "Malcolm's", "Malcolm and Eileen", not pronouns). The feed ranks by effort, then by how soon: give
+an event evidence item `{ kind: 'event', title, at, url? }` (or `window: { start }`, or `slot: { start }`) so it
+knows when. One event (same `url` or title, same people) shows once. A person off opportune in the opportunity who
+is not a participant (a guest-list match) goes in evidence as `shadowId`, so the feed can offer "Invite".
+
 The Judge (`core/judge.js`) gates (quiet hours, daily cap, no relationship, circle policy `never`). Circle policy
 `feed-only` is logged as a suppress with no LLM call. Otherwise one LLM call decides suppress / nudge / ask, with the
 person's own circles for each friend and the resolved policy (`circlePolicy`) in the prompt. Every verdict is logged

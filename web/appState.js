@@ -1,8 +1,11 @@
-// GET /api/app/state (server.js): what the home screen shows. My porchlight (the household's), my household, my call me,
+// GET /api/app/state (server.js): what the home screen shows. The feed (core/feed.js): what's going on with others, ranked;
+// the AI summary of my day (core/summary.js, cached, never waited on); My porchlight (the household's), my household, my call me,
 // and one row per friend household with its light, who is home ('home' | 'out' | 'unknown'), a distance band and call me.
 // Reveals state + remaining + distance band, never coordinates.
 import { porchlight, presence, homePresence, callMe } from '../queries/dropin/porchlight.js'
 import { belief } from '../core/belief.js'
+import { feed } from '../core/feed.js'
+import { summary } from '../core/summary.js'
 
 export function appState(ctx, me) {
   const remaining = l => (l.until ? Math.max(0, Math.round((new Date(l.until) - Date.now()) / 60000)) : null)
@@ -49,15 +52,21 @@ export function appState(ctx, me) {
   const lit = r => (r.callme.on ? 0 : 2) + (r.porchlight.state === 'open' ? 0 : 1)
   friends.sort((a, b) => lit(a.row) - lit(b.row) || (a.d ?? 1e9) - (b.d ?? 1e9))
   const friendRows = friends.map(x => x.row)
+  const myBelief = belief(ctx, me)
+  const f = feed(ctx, me, friendRows)
   return { me: { id: me.id, name: me.display_name, avatarUrl: me.avatar_url || null, hasHome: !!myPres.home, atHome: myPres.isHome, householdHome: homePresence(ctx, me.id).isHome,   // someone in my household is home: drop-ins can be yes onboarding: me.onboarding?.step || null,
       story: me.story || '', defaultNote: me.dropin_note || '',   // ingest { story } / { defaultNote } to set; porchlight.note below is the resolved one (status note, else defaultNote)
-      belief: belief(ctx, me),   // { facts: [{ key, value, basis }], at }: what the node thinks is going on, for the home screen's "wrong" buttons
+      belief: myBelief,   // { facts: [{ key, value, basis }], at }: what the node thinks is going on, for the "wrong" buttons under the summary
+      summary: summary(ctx, me, { feedItems: f.items, facts: myBelief.facts }),   // { text, ai, traceId, at, … }: "What I think is going on for you"
+      metCount: f.metCount,   // times I said yes to a nudge and then met up
       porchlight: { ...lightView(mine), then: mine.then || null },
       // my household: the others share my porchlight (either of us flips it); I see their call me and whether they are home
       household: myHousehold ? { id: myHousehold.id, name: myHousehold.name, label: myHousehold.label,
         members: myHousehold.members.filter(m => m.id !== me.id).map(m => ({ ...m, callme: callView(callMe(ctx, m), m.id, false), atHome: presence(ctx, m.id).isHome })) } : null,
       householdRequest: ctx.households.pendingFrom(me.id),
       callme: callView(callMe(ctx, me), me.id, false), hasPhone: !!phoneOf(me.id) },
+    feed: f.items,       // [{ id, type: 'friend'|'opportunity'|'link'|'met', kind, effort, rank, … }], cheapest and soonest first
+    shadows: f.shadows,  // friends from my sources who are not on opportune, for an invite that merges them
     friends: friendRows, nudges: ctx.nudges.recent(me.id, 20), now: new Date().toISOString() }
 }
 

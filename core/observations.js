@@ -15,6 +15,19 @@ const later = row => SCHEDULED_KINDS.includes(row.kind) && new Date(row.at).getT
 // - every read below leaves scoped rows out, unless the caller passes { viewer } and is that owner;
 // - triggers fired by a scoped row may tell only the owner (fire() drops anything else);
 // - a merge (core/identities.js) moves the rows to the real person and keeps owner_id.
+// Gmail and Partiful can both bring in one Partiful event (the invite mail, and the Partiful source itself). Reads show
+// the Partiful copy and hide the mail's when both have the same partiful.com/e/<id> URL for the same person and owner.
+// Nothing is deleted: disconnect Partiful and the mail's copy shows again.
+export const MAIL_SOURCES = ['gmailRsvp', 'googleGmail']
+const PARTIFUL_URL = /^https?:\/\/(?:www\.)?partiful\.com\/e\/([A-Za-z0-9_-]+)/i
+const partifulId = r => (r.kind === 'event' && typeof r.data?.url === 'string' ? PARTIFUL_URL.exec(r.data.url)?.[1] : null)
+export function hideMailCopies(rows) {
+  const key = r => `${r.person_id}|${r.owner_id || ''}|${partifulId(r)}`
+  const fromPartiful = new Set(rows.filter(r => r.source_id === 'partiful' && partifulId(r)).map(key))
+  if (!fromPartiful.size) return rows
+  return rows.filter(r => !(MAIL_SOURCES.includes(r.source_id) && partifulId(r) && fromPartiful.has(key(r))))
+}
+
 const scope = (viewer, p) => { if (viewer) { p.push(viewer); return '(owner_id is null or owner_id = ?)' } return 'owner_id is null' }
 
 export function makeObservations(db, ctx) {
@@ -105,17 +118,18 @@ export function makeObservations(db, ctx) {
       if (kinds?.length) { conds.push(`kind in (${kinds.map(() => '?').join(',')})`); p.push(...kinds) }
       if (since) { conds.push('(until >= ? or at >= ?)'); p.push(since, since) }
       if (until) { conds.push('at <= ?'); p.push(until) }
-      return db.all(`select * from observations where ${conds.join(' and ')} order by at desc, rowid desc limit ?`, ...p, limit).map(r => parseRow(r, ['data', 'raw']))   // rowid breaks same-ms ties (a motion + its fix)
+      const rows = db.all(`select * from observations where ${conds.join(' and ')} order by at desc, rowid desc limit ?`, ...p, limit).map(r => parseRow(r, ['data', 'raw']))   // rowid breaks same-ms ties (a motion + its fix)
+      return !kinds?.length || kinds.includes('event') ? hideMailCopies(rows) : rows
     },
     // events overlapping a window, for availability/plans
     eventsIn(personId, startIso, endIso, { viewer } = {}) {
       const p = [personId]
       const sc = scope(viewer, p)
-      return db.all(`select * from observations where person_id = ? and ${sc} and kind = 'event' and at < ? and coalesce(until, at) > ? order by at`, ...p, endIso, startIso).map(r => parseRow(r, ['data', 'raw']))
+      return hideMailCopies(db.all(`select * from observations where person_id = ? and ${sc} and kind = 'event' and at < ? and coalesce(until, at) > ? order by at`, ...p, endIso, startIso).map(r => parseRow(r, ['data', 'raw'])))
     },
     // all events across people with an attendee name/email match, for co-attendance
     eventsMatching({ title, start, url }) {
-      return db.all(`select * from observations where owner_id is null and kind = 'event' and (json_extract(data,'$.url') = ? or (json_extract(data,'$.title') = ? and substr(at,1,10) = ?))`, url || '', title || '', (start || '').slice(0, 10)).map(r => parseRow(r, ['data', 'raw']))
+      return hideMailCopies(db.all(`select * from observations where owner_id is null and kind = 'event' and (json_extract(data,'$.url') = ? or (json_extract(data,'$.title') = ? and substr(at,1,10) = ?))`, url || '', title || '', (start || '').slice(0, 10)).map(r => parseRow(r, ['data', 'raw'])))
     },
   }
   return O

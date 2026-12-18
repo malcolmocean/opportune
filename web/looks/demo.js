@@ -46,6 +46,11 @@
     if (myCall?.until <= Date.now()) myCall = null
     d.state.me.callme = myCall ? { on: true, until: new Date(myCall.until).toISOString(), remainingMin: Math.max(0, Math.ceil((myCall.until - Date.now()) / MIN)), note: myCall.note } : { on: false, until: null, remainingMin: null, note: null }
     if (myCall?.phone) d.state.me.hasPhone = true
+    // the home feed (core/feed.js on a node): here only the friends with something on, lit first, plus a summary
+    d.state.feed = d.state.friends.filter(f => f.callme?.on || f.porchlight?.state === 'open').map(f => ({ id: `friend:${f.id}`, type: 'friend', kind: f.callme?.on ? 'callMe' : 'porchlight', effort: 'very-cheap', live: true, rank: 0, friend: f }))
+    d.state.shadows = d.state.shadows || []
+    const on = d.state.feed.map(i => i.friend.name)
+    d.state.me.summary = { text: `You look to be home, with a quiet evening ahead.${on.length ? ` ${on.slice(0, 2).join(' and ')} ${on.length === 1 ? 'has' : 'have'} something on right now, if you feel like company.` : ''}`, ai: true, traceId: 'demo', at: d.state.now }
     return d.state
   }
   const untilOf = s => {
@@ -64,6 +69,7 @@
     if (path === '/api/manage/me') return { body: d.manage }
     if (path === '/api/manage/map') return { body: d.map }
     if (path === '/api/app/corrections') { if (method === 'POST') corrections.unshift({ ...body, at: new Date().toISOString() }); return { body: method === 'POST' ? { ok: true } : corrections } }
+    if (path === '/api/app/summary/wrong') { corrections.unshift({ key: 'summary', believed: d.state.me.summary?.text, actually: body?.actually || null, at: new Date().toISOString() }); return { body: { ok: true } } }
     if (path === '/api/app/party-links' && method === 'GET') return { body: { links: [] } }
     if (path === '/api/app/me' && method === 'PATCH') { d.session.declinedSources = body.declinedSources || []; return { body: { declinedSources: d.session.declinedSources } } }
     if (path === '/api/manage/policy' && method === 'PATCH') { Object.assign(d.manage.policy, body); return { body: { policy: d.manage.policy } } }

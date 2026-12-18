@@ -97,3 +97,6 @@
 :root[data-look="athome"] .way-form .btn { background: var(--cream); color: var(--ink) }
 :root[data-look="athome"] .perm h1 { color: var(--fg) }
 :root[data-look="athome"] .screen-map .map { border-radius: 0; box-shadow: var(--shadow) }
+/* home: my controls sit on the dark ground as cream cards, so they take the card's ink */
+:root[data-look="athome"] .ctl { --fg: var(--ink); --muted: #6b675f; border: 0; border-radius: 0; color: var(--fg) }
+:root[data-look="athome"] .ctl b { font-family: var(--display) }

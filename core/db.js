@@ -212,6 +212,34 @@ create table if not exists source_deliveries (   -- core/sources.js: the last fe
   trace json,                       -- an LLM step's full trace (sources/webhook): prompt version, input, output, model
   created_at text not null
 );
+create table if not exists links (   -- core/links.js: "link your accounts?" after a shadow merged by an email/phone match
+  owner_id text not null references people(id),    -- had the shadow; their edge is grantsLocked until both say yes
+  person_id text not null references people(id),   -- the member the shadow merged into
+  owner_says text,                  -- yes | no | null (not answered)
+  person_says text,                 -- yes | no | null
+  shadow_id text,
+  created_at text not null,
+  done_at text,                     -- both said yes (linked) or one said no (closed)
+  primary key (owner_id, person_id)
+);
+create index if not exists links_person on links(person_id);
+create table if not exists llm_traces (   -- the full trace of an LLM step (core/traces.js): what went in, what came out, how it was rated
+  id text primary key,
+  person_id text,
+  process text not null,            -- summary | ...
+  prompt_version text,
+  system_sha text,                  -- the system prompt is kept once per sha in kv prompt:<sha>
+  model text,
+  input text,
+  output text,
+  error text,
+  duration_ms integer,
+  rating text,                      -- wrong | right
+  rating_note text,
+  rated_at text,
+  at text not null
+);
+create index if not exists llm_traces_person on llm_traces(person_id, process, at desc);
 create index if not exists source_deliveries_sc on source_deliveries(source_config_id, at desc);
 `
 
@@ -234,7 +262,9 @@ const MIGRATIONS = [
   ['people', 'avatar_source', 'text'],
   ['contacts', 'source_id', 'text'],                      // which source added the row (googleContacts; null = the phone app), so a disconnect can delete its rows                     // 'google' (refreshed on each Google sign-in) | 'custom' (the person set it; Google never overwrites it)
   ['observations', 'source_config_id', 'text'],            // which of the person's source configs brought it in (a person can have several webhooks); null for rows from before
-  ['opportunities', 'caps', 'json'],                       // { [personId]: 'nudge'|'feed-only'|'never' }: the other side's policy caps this person's verdict (a host's circles for a porchlight or call me)
+  ['opportunities', 'caps', 'json'],
+  ['nudges', 'met', 'integer'],                            // "Did you meet?" after a yes: 1 met, 0 didn't, null not answered (core/feed.js)
+  ['nudges', 'met_at', 'text'],                       // { [personId]: 'nudge'|'feed-only'|'never' }: the other side's policy caps this person's verdict (a host's circles for a porchlight or call me)
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

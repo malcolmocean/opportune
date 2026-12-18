@@ -5,6 +5,8 @@ import { makePeople } from './people.js'
 import { makeCircles } from './circles.js'
 import { makeIdentities } from './identities.js'
 import { makeHouseholds } from './households.js'
+import { makeLinks } from './links.js'
+import { makeTraces } from './traces.js'
 import { makeObservations } from './observations.js'
 import { makeOpportunities } from './opportunities.js'
 import { makeJudge } from './judge.js'
@@ -19,7 +21,7 @@ import { makeGoogle } from './google.js'
 import { log } from './log.js'
 import * as geo from './geo.js'
 
-// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
+// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.links, ctx.traces, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
 export async function buildContext(env = process.env, { dbPath } = {}) {
   const db = openDb(dbPath)
   const ctx = { db, env, events: new EventEmitter(), log, geo }
@@ -31,6 +33,8 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.identities = makeIdentities(db, ctx)   // uses ctx.people and ctx.nudges lazily
   ctx.people = makePeople(db, env, ctx.events, ctx.circles, ctx.identities)
   ctx.households = makeHouseholds(db, ctx)   // people who share one porchlight
+  ctx.links = makeLinks(db, ctx)   // "link your accounts?" after a shadow merged by an email/phone match
+  ctx.traces = makeTraces(db)   // full traces of LLM steps (the home summary)
   ctx.identities.migrate()   // once: mapsSharing's kv google-id map → identities
   ctx.identities.scopeObservations()   // once: older owner-sourced observations get their owner_id
   ctx.observations = makeObservations(db, ctx)

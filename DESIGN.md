@@ -203,6 +203,27 @@ Native apps are just sources with `setup: install-app` that POST to
 `/ingest/:sourceId` with a per-person source token. Payload shape is the plugin's
 business; it normalizes to Observations.
 
+### Google (Dec 2026)
+One OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, redirect `${NODE_URL}/auth/google/callback`) for sign-in
+and three sources. Each service is its own source with its own connect and disconnect, but a person has one Google
+account and one refresh token (`core/google.js`, kv `google:acct:<personId>`, sealed with `TOKEN_KEY` by
+`core/secrets.js`). Incremental auth (`include_granted_scopes`): adding a service later keeps the others.
+- `googleCalendar` (`calendar.events` + `calendar.calendarlist.readonly`): read events of the calendars shown in Google;
+  write one event on a tap ("Add to Google Calendar" after a yes). No invitation mail.
+- `googleContacts` (`contacts`): every contact with an email/phone → the owner's address book (`contacts`, so
+  contactJoined works); starred and labelled ones (setting `which`) → shadows via `ctx.identities.ingestContacts`; the
+  rest only attach ids to people the owner already has (`create: false`). Write: "Save to my Google contacts" on a friend.
+  Why not a shadow for every contact: an address book of thousands would bury the People list.
+- `googleGmail` (`gmail.readonly`): the same mail and parsers as `gmailRsvp` (`eventsFromMessages`), fetched through
+  the Gmail API. `gmailRsvp` (app password over IMAP) stays as the way without Google.
+- UI: one "Connect Google" button asks for every service not yet on; "Add only some Google services" asks for the
+  ticked ones. Google's consent screen lets people untick boxes: only services whose scopes all came back connect.
+- Sign in with Google: finds the person by their `google` identity, else by a verified email; else makes an account (with
+  the invite, if any). Ends in the email sign-in's claim code (`/app?claim=CODE`). The picture becomes `avatar_url` unless
+  `avatar_source` is `custom`. Sign-in alone keeps no token.
+- Disconnect deletes what the source brought in (observations, owned identities, address-book rows); the people it made
+  stay. The last Google service off → the token is revoked at Google. `/privacy` says all of this in plain words.
+
 ### Trigger (plugin)
 Deterministic. Runs on observation insert (`on: ['location']`) or cron.
 Emits `Opportunity { kind, participants, evidence: Observation[], expiresAt, effort?, score? }`.

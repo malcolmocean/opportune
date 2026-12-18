@@ -205,6 +205,9 @@ const MIGRATIONS = [
   ['invites', 'circle_id', 'text'],                        // the inviter's circle for the joiner; null = their default circle
   ['observations', 'owner_id', 'text'],                    // set: an owner's source saw this about the person (their Maps view of a friend); only that owner sees it
   ['invites', 'shadow_id', 'text'],                        // made from a shadow's row: accepting merges that shadow into the joiner (core/identities.js)
+  ['people', 'avatar_url', 'text'],                        // picture friends see; null = initials
+  ['people', 'avatar_source', 'text'],
+  ['contacts', 'source_id', 'text'],                      // which source added the row (googleContacts; null = the phone app), so a disconnect can delete its rows                     // 'google' (refreshed on each Google sign-in) | 'custom' (the person set it; Google never overwrites it)
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

@@ -134,7 +134,8 @@ export function makeIdentities(db, ctx) {
     // contacts sharing a landline stay two people); (3) a member who verified one of the contact's emails or phones (the
     // owner gets an edge to them, like a merge: no circle, no grants); (4) a friend whose display name matches the name, then
     // the nickname; (5) a new shadow. Then every id is recorded as the owner's view of that person.
-    resolveContact(owner, contact, { sourceId = null } = {}) {
+    // create: false → only people the owner already has an edge to (no new shadow, no new edge); { person: null } when none.
+    resolveContact(owner, contact, { sourceId = null, create = true } = {}) {
       const ids = (contact.ids || []).map(i => ({ kind: i.kind, value: norm(i.kind, i.value) })).filter(i => i.kind && i.value)
       const sourceIds = ids.filter(i => !MERGE_KINDS.includes(i.kind))
       let person = null, created = false
@@ -149,7 +150,7 @@ export function makeIdentities(db, ctx) {
       if (!person) {
         for (const i of ids.filter(i => MERGE_KINDS.includes(i.kind))) {
           const m = I.personFor(i.kind, i.value, { verified: true })
-          if (m && m.id !== owner.id && !m.remote && !isShadow(m)) { person = m; break }
+          if (m && m.id !== owner.id && !m.remote && !isShadow(m) && (create || ctx.people.rel(owner.id, m.id))) { person = m; break }
         }
         if (person && !ctx.people.rel(owner.id, person.id)) {
           ctx.people.setRel(owner.id, person.id, { tier: 'friend', circles: [], grants: LOCKED_GRANTS, note: contact.note || '', via: { shadow: { id: null, by: 'match', at: now(), grantsLocked: true } } })
@@ -160,6 +161,7 @@ export function makeIdentities(db, ctx) {
         person = friends.find(f => sameName(f.display_name, contact.name)) || friends.find(f => contact.nickname && sameName(f.display_name, contact.nickname)) || null
         if (person) person = ctx.people.get(person.id)
       }
+      if (!person && !create) return { person: null, created: false }
       if (!person) {
         person = I.makeShadow(owner, { name: contact.name || contact.nickname || contact.fallbackName, sourceId, pictureUrl: contact.pictureUrl || null, note: contact.note || '', extra: contact.shadowExtra || {} })
         created = true
@@ -171,11 +173,13 @@ export function makeIdentities(db, ctx) {
     // For each contact: resolve to a person, then ingest what `observations(person, contact)` returns under that person's id,
     // scoped to the owner (only the owner and the owner's triggers see it; see core/observations.js).
     // → { ingested, skipped, created: [names], matched: [names], people: [{ person, created }] }
-    async ingestContacts(owner, contacts = [], { sourceId, observations = () => [] } = {}) {
+    // create: false → contacts that match no one the owner knows are skipped (see resolveContact).
+    async ingestContacts(owner, contacts = [], { sourceId, observations = () => [], create = true } = {}) {
       const summary = { ingested: 0, skipped: 0, created: [], matched: [], people: [] }
       for (const c of contacts) {
         if (!c) { summary.skipped++; continue }
-        const { person, created } = I.resolveContact(owner, c, { sourceId })
+        const { person, created } = I.resolveContact(owner, c, { sourceId, create })
+        if (!person) { summary.skipped++; continue }
         summary[created ? 'created' : 'matched'].push(person.display_name)
         summary.people.push({ person, created })
         const obs = (await observations(person, c)) || []

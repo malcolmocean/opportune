@@ -14,10 +14,11 @@ import { makeAgent } from './agent.js'
 import { makeSources } from './sources.js'
 import { makeDigest, settingsHint } from './cron.js'
 import { makeLlm } from './llm.js'
+import { makeGoogle } from './google.js'
 import { log } from './log.js'
 import * as geo from './geo.js'
 
-// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
+// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
 export async function buildContext(env = process.env, { dbPath } = {}) {
   const db = openDb(dbPath)
   const ctx = { db, env, events: new EventEmitter(), log, geo }
@@ -38,6 +39,7 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.agent = makeAgent(db, ctx)
   ctx.sources = makeSources(db, ctx)
   ctx.digest = makeDigest(db, ctx)
+  ctx.google = makeGoogle(ctx)   // OAuth + tokens for the Google sources and Google sign-in
   ctx.events.on('federation:suggest', async ({ from, to, suggest, kind, why }) => {
     if (!to || to.remote || to.onboarding?.step !== 'done' || !suggest) return
     const key = `suggested:${to.id}:${suggest.plugin || kind}`

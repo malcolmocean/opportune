@@ -6,6 +6,7 @@ import { startCron } from './core/cron.js'
 import { log } from './core/log.js'
 import { isValidTz } from './core/geo.js'
 import { mountEmail } from './channels/email/index.js'
+import { mountGoogle } from './web/google.js'
 import { mountLookComments } from './core/lookComments.js'
 
 const L = log('server')
@@ -15,6 +16,7 @@ app.use(express.json({ limit: '2mb', verify: (req, _res, buf) => { req.rawBody =
 app.use(express.urlencoded({ extended: true }))
 app.use('/web', express.static('web'))
 app.use('/', express.static('site', { index: 'index.html' }))   // landing page, if present
+app.get('/privacy', (_req, res) => res.sendFile('privacy.html', { root: 'site' }))   // Google's consent screen links here
 
 // ---- federation surface ----
 app.get('/.well-known/opportune', (_req, res) => res.json(ctx.federation.wellKnown()))
@@ -90,7 +92,7 @@ app.get('/api/app/state', async (req, res) => {
     const l = porchlight(ctx, f), pres = presence(ctx, f.id), call = callMe(ctx, f)
     const d = myPres.loc && pres.home ? ctx.geo.distanceM(myPres.loc.data, pres.home) : null
     // circles: MY circles for them (private to me); never anything about how they rate me
-    return { d, row: { id: f.id, name: f.display_name, circles: ctx.circles.of(me.id, f.id).map(c => c.name), story: f.story || null,
+    return { d, row: { id: f.id, name: f.display_name, avatarUrl: f.avatar_url || null, circles: ctx.circles.of(me.id, f.id).map(c => c.name), story: f.story || null,
       porchlight: { state: l.state, source: l.source, until: l.until || null, remainingMin: remaining(l), strength: strength(l), note: l.note || null },
       callme: callView(call, f.id, true),
       home: pres.isHome ? 'home' : pres.loc ? 'out' : 'unknown', hasHome: !!pres.home,
@@ -100,7 +102,7 @@ app.get('/api/app/state', async (req, res) => {
   const lit = r => (r.callme.on ? 0 : 2) + (r.porchlight.state === 'open' ? 0 : 1)
   friends.sort((a, b) => lit(a.row) - lit(b.row) || (a.d ?? 1e9) - (b.d ?? 1e9))
   const friendRows = friends.map(x => x.row)
-  res.json({ me: { id: me.id, name: me.display_name, hasHome: !!myPres.home, atHome: myPres.isHome, onboarding: me.onboarding?.step || null,
+  res.json({ me: { id: me.id, name: me.display_name, avatarUrl: me.avatar_url || null, hasHome: !!myPres.home, atHome: myPres.isHome, onboarding: me.onboarding?.step || null,
       story: me.story || '', defaultNote: me.dropin_note || '',   // ingest { story } / { defaultNote } to set; porchlight.note below is the resolved one (status note, else defaultNote)
       belief: belief(ctx, me),   // { facts: [{ key, value, basis }], at }: what the node thinks is going on, for the home screen's "wrong" buttons
       porchlight: { state: mine.state, source: mine.source, until: mine.until || null, then: mine.then || null, remainingMin: remaining(mine), strength: strength(mine), note: mine.note || null },
@@ -122,6 +124,9 @@ app.post('/app/claim', async (req, res) => {
 
 // ---- email magic-link sign-in and address verification (channels/email): /app/email/request, /app/email/verify/:code, /api/app/email ----
 mountEmail(app, ctx)
+
+// ---- Google: sign-in and the Google sources (web/google.js, core/google.js): /app/google/*, /api/app/google/*, /auth/google/callback ----
+mountGoogle(app, ctx)
 
 // ---- dev / admin-only routes: open when NODE_ENV !== 'production', else need the admin token (?token= or x-admin-token) ----
 const dev = (req, res, next) => (devOk(ctx, req) ? next() : res.status(401).json({ error: 'admin token required' }))

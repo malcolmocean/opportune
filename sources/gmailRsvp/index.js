@@ -6,9 +6,9 @@ import { parseEmail } from './parsers.js'
 // invitations → `event` observations with attendee names, so coAttendance can spot friends on guest lists
 // even when those friends aren't on the system yet.
 
-const DEFAULT_SINCE_DAYS = 30
+export const DEFAULT_SINCE_DAYS = 30
 const MAX_MESSAGES_PER_POLL = 300
-const SENDER_FILTERS = [
+export const SENDER_FILTERS = [
   { from: 'partiful.com' }, { from: 'lu.ma' }, { from: 'luma.com' }, { from: 'eventbrite' },
   { from: 'calendar-notification@google.com' }, { header: { Sender: 'calendar-notification@google.com' } },
   { subject: 'Invitation:' }, { subject: 'Updated invitation' },
@@ -16,8 +16,8 @@ const SENDER_FILTERS = [
 
 export default {
   id: 'gmailRsvp',
-  name: 'Event emails (Gmail)',
-  description: 'Reads Partiful, Luma, Eventbrite and Google Calendar emails from your Gmail inbox over IMAP. Events feed co-attendance (including guest names of friends not yet on the system), plans and taste.',
+  name: 'Event emails (Gmail app password)',
+  description: 'The no-Google-sign-in way: reads Partiful, Luma, Eventbrite and Google Calendar emails from your Gmail inbox over IMAP with an app password. If you connected Gmail through Google, you don\'t need this. Events feed co-attendance (including guest names of friends not yet on the system), plans and taste.',
   repo: 'https://github.com/malcolmocean/opportune/tree/main/sources/gmailRsvp',
   kinds: ['event'],
   intervalMin: 20,
@@ -69,26 +69,33 @@ export default {
       try { await client.logout() } catch { client.close() }
     }
 
-    const byKey = new Map()
-    let skipped = 0
-    for (const source of messages) {
-      let parsed
-      try { parsed = await simpleParser(source) } catch (e) { skipped++; L.warn(`mail parse failed: ${e.message}`); continue }
-      const ev = parseEmail(toEmail(parsed), { tz: person.tz || 'UTC', selfEmail: email })
-      if (!ev) { skipped++; continue }
-      const prev = byKey.get(ev.dedupeKey)
-      byKey.set(ev.dedupeKey, prev ? mergeEvents(prev, ev) : ev)
-    }
-    // Merge with what we already know about each event (an earlier mail may have listed more guests).
-    const out = []
-    for (const ev of byKey.values()) {
-      const existing = ctx.db.get('select data from observations where person_id = ? and source_id = ? and dedupe_key = ?', person.id, 'gmailRsvp', ev.dedupeKey)
-      const merged = existing ? mergeEvents(safeJson(existing.data), ev) : ev
-      out.push(toObservation(merged))
-    }
-    L.info(`${person.display_name || person.id}: ${out.length} events (${skipped} emails skipped)`)
-    return out
+    return eventsFromMessages(ctx, person, messages, { selfEmail: email, sourceId: 'gmailRsvp' })
   },
+}
+
+// Raw RFC 822 messages → event observations. Shared with sources/googleGmail (the same mail, read through the Gmail API).
+// Several mails about one event merge, and so does what an earlier poll of this source already stored (an earlier
+// mail may have listed more guests).
+export async function eventsFromMessages(ctx, person, messages, { selfEmail, sourceId }) {
+  const L = ctx.log(sourceId)
+  const byKey = new Map()
+  let skipped = 0
+  for (const source of messages) {
+    let parsed
+    try { parsed = await simpleParser(source) } catch (e) { skipped++; L.warn(`mail parse failed: ${e.message}`); continue }
+    const ev = parseEmail(toEmail(parsed), { tz: person.tz || 'UTC', selfEmail })
+    if (!ev) { skipped++; continue }
+    const prev = byKey.get(ev.dedupeKey)
+    byKey.set(ev.dedupeKey, prev ? mergeEvents(prev, ev) : ev)
+  }
+  const out = []
+  for (const ev of byKey.values()) {
+    const existing = ctx.db.get('select data from observations where person_id = ? and source_id = ? and dedupe_key = ?', person.id, sourceId, ev.dedupeKey)
+    const merged = existing ? mergeEvents(safeJson(existing.data), ev) : ev
+    out.push(toObservation(merged))
+  }
+  L.info(`${person.display_name || person.id}: ${out.length} events (${skipped} emails skipped)`)
+  return out
 }
 
 // Normalize a mailparser result into the plain shape the pure parsers take.

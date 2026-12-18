@@ -94,7 +94,7 @@ export async function mountWeb(app, ctx) {
     }
     return out
   }
-  const manifestView = m => ({ id: m.id, name: m.name, description: m.description, kinds: m.kinds, repo: m.repo, hasIngest: !!m.ingest, hasPoll: !!m.poll,
+  const manifestView = m => ({ id: m.id, name: m.name, description: m.description, kinds: m.kinds, repo: m.repo, hasIngest: !!m.ingest, hasPoll: !!m.poll, google: m.google || null,
     setup: (m.setup || []).map(s => ({ key: s.key, type: s.type, label: s.label, choices: s.choices, instructions: s.instructions })) })
   const decisionsFor = (id, limit = 50) => ctx.judge.reviewable(id, null, { limit })
     .map(d => ({ id: d.id, verdict: d.verdict, reasoning: d.reasoning, rating: d.rating, ratingNote: d.rating_note, ratedAt: d.rated_at, createdAt: d.created_at,
@@ -232,6 +232,7 @@ export async function mountWeb(app, ctx) {
     if (config != null && typeof config !== 'object') return res.status(400).json({ error: 'config must be an object' })
     // "Change settings" on a connected source resubmits the form; the API never echoes secrets, so a blank secret means keep the one we have
     const existing = ctx.sources.forPerson(req.me.id).find(s => s.source_id === sourceId)
+    if (m.google && !existing?.enabled) return res.status(400).json({ error: 'connect this one with Google (Sources → Connect Google)' })   // its settings can change once it is connected
     const cfg = {}
     for (const step of m.setup || []) {
       let v = config?.[step.key]

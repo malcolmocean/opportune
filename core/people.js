@@ -75,11 +75,12 @@ export function makePeople(db, env, events, circles, identities) {
 
     // contacts: the owner's address book (from the phone app), owner-scoped, used to
     // (a) notice when someone in your contacts joins, (b) name guest-list emails.
-    addContacts(ownerId, list) {
+    addContacts(ownerId, list, { sourceId = null } = {}) {
       let n = 0
+      const add = (kind, v, name) => { db.run('insert or ignore into contacts (owner_id, kind, value, name, created_at, source_id) values (?,?,?,?,?,?)', ownerId, kind, v, name || null, now(), sourceId); n++ }
       for (const c of list || []) {
-        for (const e of c.emails || []) { const v = normEmail(e); if (v) { db.run('insert or ignore into contacts (owner_id, kind, value, name, created_at) values (?,?,?,?,?)', ownerId, 'email', v, c.name || null, now()); n++ } }
-        for (const ph of c.phones || []) { const v = normPhone(ph); if (v) { db.run('insert or ignore into contacts (owner_id, kind, value, name, created_at) values (?,?,?,?,?)', ownerId, 'phone', v, c.name || null, now()); n++ } }
+        for (const e of c.emails || []) { const v = normEmail(e); if (v) add('email', v, c.name) }
+        for (const ph of c.phones || []) { const v = normPhone(ph); if (v) add('phone', v, c.name) }
       }
       events?.emit('contacts:added', { ownerId, count: n })
       return n

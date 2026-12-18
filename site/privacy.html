@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>opportune · privacy</title>
+<meta name="description" content="What opportune reads, what it writes, where it keeps it, who sees what, and how to delete it.">
+<link rel="icon" type="image/png" sizes="32x32" href="/web/favicon-32.png">
+<!-- Served at /privacy (server.js). Google's OAuth consent screen links here, so keep the Google section and the
+     Limited Use sentence accurate whenever a Google source changes (sources/google*, core/google.js). -->
+<style>
+  :root { color-scheme: light dark; --bg: #f6efe0; --ink: #2a2118; --muted: #6d5f4e; --line: #dccfb5; --card: #fffaf0; --accent: #b4532a }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1814; --ink: #efe6d6; --muted: #b3a690; --line: #3a332a; --card: #24201b; --accent: #e39a6b } }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px }
+  header a { color: inherit; text-decoration: none; font-weight: 600 }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 18px 0 6px }
+  h2 { font-size: 1.25rem; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--line) }
+  h3 { font-size: 1.05rem; margin: 22px 0 4px }
+  p, li { max-width: 68ch }
+  .muted { color: var(--muted) }
+  a { color: var(--accent) }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 12px 0 }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 10px 0 }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line) }
+  th { font-weight: 600 }
+  @media (max-width: 620px) { table, tbody, tr, td { display: block } thead { display: none } tr { padding: 8px 0; border-bottom: 1px solid var(--line) } td { border: 0; padding: 2px 0 } td:first-child { font-weight: 600 } }
+</style>
+</head>
+<body>
+<main>
+<header><a href="/"><img src="/web/icon.png" alt="" width="28" height="28" style="vertical-align:middle"> opportune</a></header>
+
+<h1>Privacy</h1>
+<p class="muted">Last changed 18 December 2026. This page is about the opportune node at opportune.club. Other people can run their own node with the same code; their node keeps its own data.</p>
+
+<div class="card">
+  <p><b>The short version.</b> opportune looks at the sources you connect (your calendar, your event emails, your contacts, where your phone is) to notice easy chances to see your friends. It keeps that data on this node. Your friends never get your data. They get answers that you allow, such as "likely free Thursday" or "the porchlight is on". Nothing is sold, and there are no ads. You can disconnect any source at any time, and what it brought in is deleted.</p>
+</div>
+
+<h2>What each source reads and writes</h2>
+<p>You choose each source. Nothing is connected until you connect it.</p>
+<table>
+  <thead><tr><th>Source</th><th>Reads</th><th>Writes</th></tr></thead>
+  <tbody>
+    <tr><td>Sign in with Google</td><td>Your Google account id, name, email address and profile picture.</td><td>Nothing.</td></tr>
+    <tr><td>Google Calendar</td><td>Events on the calendars you show in Google, from 30 days back to 60 days ahead: title, time, place, guests, and whether you said yes. The list of your calendars.</td><td>One event on your main calendar, only when you tap "Add to Google Calendar". Nobody gets an invitation email from it.</td></tr>
+    <tr><td>Google Contacts</td><td>Your contacts: names, nicknames, email addresses, phone numbers, photos, starred state and labels.</td><td>One contact, only when you tap "Save to my Google contacts" on a friend. It adds the name, and the emails and phone numbers that your own sources already know for that friend.</td></tr>
+    <tr><td>Gmail</td><td>Only emails from Partiful, Luma, Eventbrite and calendar invitations. From those: the event, the time, the place, and the guest names.</td><td>Nothing. Read only: opportune never sends, deletes, labels or changes your mail.</td></tr>
+    <tr><td>Gmail app password (the way without Google sign-in)</td><td>The same event emails, over IMAP.</td><td>Nothing.</td></tr>
+    <tr><td>Calendar link (ICS)</td><td>The events in the calendar link you paste.</td><td>Nothing.</td></tr>
+    <tr><td>Your location (the opportune app, Overland, OwnTracks)</td><td>Where your phone is, when your phone sends it.</td><td>Nothing.</td></tr>
+    <tr><td>Google Maps location sharing</td><td>The locations of friends who already share their location with you in Google Maps.</td><td>Nothing.</td></tr>
+    <tr><td>Chats (Matrix, opjack)</td><td>Your own direct messages, to find plans people tell you about.</td><td>Only when you ask it to send a message for you.</td></tr>
+    <tr><td>Tweets</td><td>Your public tweets, to find where you will be.</td><td>Nothing.</td></tr>
+    <tr><td>Telegram, email, push</td><td>Your answers to nudges.</td><td>Nudges to you.</td></tr>
+  </tbody>
+</table>
+
+<h2>Google data in particular</h2>
+<p>opportune asks Google for each service separately. You can connect Calendar and not Gmail, for example. Google shows a box for each one, and you can untick any of them.</p>
+<ul>
+  <li>Google gives opportune a token to read (and, for Calendar and Contacts, to write) on your behalf. The token is encrypted and kept on this node. It never goes to your browser or to anyone else.</li>
+  <li>opportune uses Google data only to show you chances to see your friends, and for the two writes above when you tap them.</li>
+  <li>Your contact list and the text of your emails do not go to any AI model. Short summaries of a chance to meet (names, a place, a time) can go to Anthropic's Claude API, which decides whether a nudge is worth sending. Anthropic does not train its models on that data.</li>
+  <li>Nobody reads your Google data. The people who run this node can get to the database for repairs, and they do not look at personal data unless you ask them to.</li>
+</ul>
+<p><b>opportune's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</b></p>
+
+<h2>Where it is kept</h2>
+<p>In one database on the server that runs this node, and nowhere else. Passwords and tokens for your sources are encrypted. Data goes over HTTPS.</p>
+
+<h2>Who sees what</h2>
+<ul>
+  <li><b>You</b> see everything your sources bring in.</li>
+  <li><b>Your friends</b> see only what you allow each of them: for example, that your porchlight is on, or an answer such as "likely free Thursday". They never see your calendar, your email, your contacts, or where you are, unless you turn on live location for them.</li>
+  <li><b>Your circles</b> (how you group friends) are private. Friends never see which circle they are in.</li>
+  <li><b>People in your sources</b> (a contact, a guest on an event) can show up in your People list as "not on opportune". What your sources say about them is visible only to you, also after they join.</li>
+</ul>
+
+<h2>How to delete</h2>
+<ul>
+  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect". This stops the source and deletes what it brought in. People it added stay in your People list as names; you can remove them.</li>
+  <li><b>Google:</b> "Disconnect all of Google" in Sources also takes back the token at Google. You can take back the access yourself too, at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+  <li><b>Your whole account:</b> email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a> from the address on your account. We delete your account and its data within 30 days.</li>
+</ul>
+
+<h2>Changes</h2>
+<p>The date at the top of this page shows the last change.</p>
+</main>
+</body>
+</html>

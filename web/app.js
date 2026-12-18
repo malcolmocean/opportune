@@ -24,6 +24,10 @@ const ls = {
   get: k => { try { return localStorage.getItem(k) } catch { return null } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} },
 }
+const ss = {   // sessionStorage: this tab only, gone when it closes
+  get: k => { try { return sessionStorage.getItem(k) } catch { return null } },
+  set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v) } catch {} },
+}
 const KEY = 'opportune.token'
 const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null } catch { return null } }
 let toastT
@@ -128,6 +132,7 @@ function renderOnboard(msg) {
   if (msg) root.append(h('div', { class: 'banner' }, msg))
   if (googleResult) { root.append(h('div', { class: 'banner' }, googleResult.text)); googleResult = null }
   root.append(googleSignInButton(invite))
+  if (opjackPending()) root.append(h('div', { class: 'banner' }, 'Sign in or join below to finish connecting opjack. If you sign in from an email link that opens in another tab, press "Connect opportune" on your opjack account page again once you\'re in.'))
 
   const ways = []
   const way = (id, title, sub, form) => {
@@ -865,7 +870,9 @@ function progressCard() {
 }
 function renderSources() {
   const root = $('#s-sources'); root.replaceChildren()
-  root.append(head('Sources', ['Settings', 'settings']), progressCard(),
+  root.append(head('Sources', ['Settings', 'settings']))
+  if (opjackResult) root.append(h('div', { class: 'banner', role: 'status', style: opjackResult.ok ? null : 'border-color:var(--ember)' }, h('span', {}, opjackResult.text), h('button', { class: 'x', 'aria-label': 'dismiss', onclick: () => { opjackResult = null; renderSources() } }, '×')))
+  root.append(progressCard(),
     h('p', { class: 'small muted', style: 'margin:-4px 0 14px 4px' }, 'Everything stays on your node. Friends\' agents only ever get answers ("likely free Thursday"), never the data.'))
   if (googleResult) root.append(h('div', { class: 'banner', role: 'status', style: googleResult.ok ? null : 'border-color:var(--ember)' }, h('span', {}, googleResult.text), h('button', { class: 'x', 'aria-label': 'dismiss', onclick: () => { googleResult = null; renderSources() } }, '×')))
   const { items: all } = sourceModel()
@@ -943,6 +950,10 @@ function setupForm(m, sc) {
       if (cur && s.choices?.includes(cur)) sel.value = cur
       field.append(sel, instr); setTimeout(() => sel.dispatchEvent(new Event('change')), 0)
     } else if (s.type === 'secret') {
+      // opjack: one click instead of pasting. Its account page mints a read token and sends it back to /app/opjack (see opjackHandoff below).
+      if (m.id === 'opjack' && s.key === 'token') field.append(h('div', { class: 'form-foot', style: 'margin:4px 0 8px' },
+        h('a', { class: 'btn small', href: opjackAccountUrl(sc?.config?.url), onclick: e => { e.currentTarget.href = opjackAccountUrl(form.elements.url?.value || sc?.config?.url) } }, 'Connect with opjack'),
+        h('span', { class: 'small muted' }, 'or paste a token (read, plus send if you want opportune to send for you):')))
       field.append(h('input', { type: 'password', name: s.key, id, autocomplete: 'off', placeholder: sc && cur ? 'unchanged' : '' }))
     } else {
       const inp = h('input', { type: s.type === 'url' ? 'url' : 'text', name: s.key, id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' })
@@ -1080,6 +1091,41 @@ function openCalendarSheet(text) {
   } }, 'Add')
   openSheet(h('h3', {}, 'Add to Google Calendar'), h('div', { class: 'lbl' }, 'What'), title, h('div', { class: 'lbl' }, 'When'), start, dur, h('div', { class: 'lbl' }, 'Where'), where, err,
     h('div', { class: 'foot', style: 'gap:8px' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel'), save))
+}
+
+// One-click opjack. opjack's account page ("Connect opportune") mints a read token and lands on
+// /app/opjack/#token=<secret>. The fragment never reaches a server; we take it out of the address bar at once,
+// hold it in this tab's sessionStorage only until someone is signed in, then POST it to /api/app/opjack.
+const OPJACK_KEY = 'opportune.opjackToken'
+const OPJACK_TTL_MS = 30 * 60e3
+let opjackResult = null   // { ok, text }: shown at the top of Sources after a hand-off
+const opjackAccountUrl = url => {
+  let b = String(url || 'https://client.opjack.com').trim().replace(/\/+$/, '')
+  if (!/^https?:\/\//.test(b)) b = `https://${b}`
+  return `${b}/account?app=opportune`
+}
+function opjackPending() {
+  try { const p = JSON.parse(ss.get(OPJACK_KEY)); if (p?.token && p.exp > Date.now()) return p.token } catch {}
+  ss.set(OPJACK_KEY, null); return null
+}
+function opjackHandoff() {
+  if (location.pathname.replace(/\/+$/, '') !== '/app/opjack') return
+  const t = (new URLSearchParams(location.hash.slice(1)).get('token') || '').trim()
+  history.replaceState(null, '', `/app${location.search}#sources`)
+  if (t) ss.set(OPJACK_KEY, JSON.stringify({ token: t, exp: Date.now() + OPJACK_TTL_MS }))
+  else opjackResult = { ok: false, text: 'opjack didn\'t hand over a token. Try "Connect opportune" on your opjack account page again, or paste a token on the opjack card below.' }
+}
+// After start(): someone is signed in, so save the pending token as their opjack source's token and show how it went.
+async function finishOpjack() {
+  if (!token) return   // start() can end signed out (a dead link); keep the token for the next sign-in
+  const t = opjackPending()
+  if (!t) return
+  ss.set(OPJACK_KEY, null)
+  try {
+    const r = await req('/api/app/opjack', { method: 'POST', body: { token: t } })
+    opjackResult = { ok: true, text: r.checked ? `opjack is connected${r.user ? ` as ${r.user}` : ''}. Your DMs get checked every 3 minutes.` : 'opjack token saved, but opjack couldn\'t be reached to check it just now. If it doesn\'t work, the opjack card below will say so after the next check.' }
+  } catch (e) { opjackResult = { ok: false, text: `Couldn't connect opjack: ${e.message}. Try "Connect opportune" on your opjack account page again, or paste a token on the opjack card below.` } }
+  show('sources')
 }
 
 // ======================================================================
@@ -1255,6 +1301,7 @@ function copyRow(text) {
 }
 function signOut(msg) {
   if (!msg && !confirm('Sign out on this device?')) return
+  if (!msg) ss.set(OPJACK_KEY, null)   // signing out on purpose drops a half-finished opjack hand-off; a stale link (msg) keeps it for the next sign-in
   for (const k of [KEY, 'opportune.telegramLink', 'opportune.hello', 'opportune.porch.total']) ls.set(k, null)
   ls.set('opportune.signedOut', '1')
   token = null; session = null; state = null; manage = null; extraNudges = []
@@ -1290,6 +1337,7 @@ async function start() {
   $('#tabbar').hidden = false
   show(tabFromHash())
   clearInterval(refreshT); refreshT = setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}) }, 60e3)
+  await finishOpjack()
 }
 
 // Signed in and opened someone's invite (a party QR, a link a friend sent): connect us instead of showing onboarding.
@@ -1315,6 +1363,7 @@ function readToken() {
 }
 
 applyTheme()
+opjackHandoff()
 googleReturn()
 const claimCode = new URL(location.href).searchParams.get('claim')
 if (claimCode) {

@@ -15,7 +15,7 @@ Owner-only source for two patterns in DESIGN.md §1:
 It does the same job as `sources/matrix`, for people whose chats come through
 [opjack](https://client.opjack.com): a hosted, bridge-first chat client that holds one Matrix
 session per user, bridges WhatsApp, Signal, Telegram and friends into it, and exposes a small
-REST API. One read-only token covers every network. Compared to talking to Matrix directly:
+REST API. One token covers every network. Compared to talking to Matrix directly:
 no `/sync` filter dance, no sync token, and no E2EE problem (opjack reads the rooms as you),
 so it polls more often (every 3 minutes). Plain `fetch`, no SDK.
 
@@ -24,7 +24,7 @@ so it polls more often (every 3 minutes). Plain `fetch`, no SDK.
 | key | type | value |
 |---|---|---|
 | `url` | url, optional | opjack server. Blank → `OPJACK_URL` from the node's env → `https://client.opjack.com`. A bare host is fine. |
-| `token` | secret, optional | A **read-only** opjack token (see below). Blank → `OPJACK_TOKEN` from the node's env. That env token is the node owner's own; leave it blank only if you *are* the node owner. |
+| `token` | secret, optional | An opjack token with `read`, plus `send` if opportune should be able to send for you (see below). Blank → `OPJACK_TOKEN` from the node's env. That env token is the node owner's own; leave it blank only if you *are* the node owner. |
 | `household` | text, optional | Comma-separated names of the people who count as one party with you (e.g. your partner), as their names appear in chats. People who share your surname are counted in without this. |
 | `networks` | text, optional | Comma-separated networks to watch (`whatsapp,signal,telegram`). Default: all. Compared case-insensitively against each chat's `network`. |
 
@@ -32,9 +32,20 @@ Polls every 3 minutes. The first poll only looks at the last hour (or, if core a
 `last_poll_at` for this source, from there); after that it is strictly incremental from the
 newest message timestamp it has seen.
 
-## Minting a read-only token
+## Minting a token
 
-opjack tokens carry scopes; this source only needs `read`. Never paste your meta/admin token.
+opjack tokens carry scopes; reading chats needs `read`, and `send` lets opportune act for you. Never paste your meta/admin token.
+
+**One click.** On the opjack card under Sources, *Connect with opjack* opens
+`<opjack url>/account?app=opportune` (the `url` setting, or `https://client.opjack.com`). Its
+*Connect opportune* button mints a token with the scopes opjack's config gives opportune (`read` and
+`send`) and sends the browser to `https://<node>/app/opjack/#token=<secret>`. The token is only
+in the `#fragment`, so it never reaches a server in a URL. `web/app.js` takes it out of the address
+bar at once, holds it in that tab's `sessionStorage` (30 minutes at most) until someone is
+signed in, and posts it to `POST /api/app/opjack`, which checks it with opjack's `GET /v1/info`
+(it must carry `read`) and saves it as `token`, keeping `url` and `networks`. If opjack can't be
+reached the token is saved unchecked and the next poll reports any problem. On the opjack side
+the app's URL is configured as `https://<node>/app/opjack`. Pasting, below, still works.
 
 **Account page.** Sign in at <https://client.opjack.com/account>, under *Tokens* add one named
 `opportune` with only the **read** scope, copy the secret (it is shown once).
@@ -44,7 +55,7 @@ opjack tokens carry scopes; this source only needs `read`. Never paste your meta
 ```sh
 curl -X POST https://client.opjack.com/v1/tokens \
   -H "Authorization: Bearer <meta token>" -H "Content-Type: application/json" \
-  -d '{"name":"opportune","scopes":["read"]}'
+  -d '{"name":"opportune","scopes":["read","send"]}'
 ```
 
 `GET /v1/info` with the new token shows its scopes. Revoke it from the same account page (or

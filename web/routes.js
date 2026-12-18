@@ -56,6 +56,7 @@ export async function mountWeb(app, ctx) {
   const page = name => (_req, res) => res.type('html').send(readFileSync(join(here, name), 'utf8'))
   app.get('/web/map', page('map.html'))
   app.get('/app', page('app.html'))   // the user-facing app (web/app.js); see docs/APP-BRIDGE.md
+  app.get('/app/opjack', page('app.html'))   // one-click opjack: opjack's account page lands here as /app/opjack/#token=<read token>; web/app.js takes it from there
   app.get('/app/print', page('print.html'))   // party flyer + business cards for my party link (web/print.js); signed in with the app's token
   // the old management page is folded into the app; old links (and #people/#review/#sources hashes, which browsers keep across a redirect) still land
   app.get('/web/manage', (req, res) => res.redirect(302, `/app${req.query.token ? `?token=${encodeURIComponent(String(req.query.token))}` : ''}`))
@@ -318,6 +319,30 @@ export async function mountWeb(app, ctx) {
     const ans = await ctx.query.ask({ from: me.id, to: f.id, kind: 'dropin', text })
     L.info(`${me.display_name} → ${f.display_name} dropin: ${ans.answer}`)
     res.json({ friend: { id: f.id, name: f.display_name }, answer: ans.answer, reason: ans.reason || null, text: ans.text || null, confidence: ans.confidence ?? null, revealed: ans.revealed || {} })
+  })
+
+  // One-click opjack. opjack's account page ("Connect opportune") mints a read token and sends the browser to
+  // /app/opjack/#token=<secret>; web/app.js lifts it out of the fragment and posts it here. It is checked with opjack
+  // (GET /v1/info) and then saved as the opjack source's token, the same field a pasted token goes into, keeping the
+  // url/networks already set. The token is never logged or echoed back. If opjack can't be reached it is saved anyway
+  // (checked: false) and the next poll reports any problem, like a pasted one.
+  appApi.post('/opjack', async (req, res) => {
+    const m = ctx.plugins.sources.opjack
+    if (!m?.check) return res.status(404).json({ error: 'this node doesn\'t have the opjack source' })
+    const t = typeof req.body?.token === 'string' ? req.body.token.trim() : ''
+    if (!t || t.length > 500 || /\s/.test(t)) return res.status(400).json({ error: 'no opjack token came through' })
+    const existing = ctx.sources.forPerson(req.me.id).find(s => s.source_id === 'opjack')
+    const config = { ...(existing?.config || {}), token: t }
+    let who = null
+    try { who = await m.check(ctx, config) } catch (e) {
+      if (e.code === 'bad_token') return res.status(400).json({ error: e.status === 403 ? 'opjack says that token can\'t read your chats' : 'opjack didn\'t accept that token' })
+      L.warn(`${req.me.display_name}: couldn't check an opjack token (${e.message}); saving it anyway`)
+    }
+    if (who && !who.scopes.includes('read')) return res.status(400).json({ error: 'that opjack token doesn\'t have the "read" scope' })
+    const sc = ctx.sources.connect(req.me.id, 'opjack', config)
+    if (who) ctx.db.run('update source_configs set last_error = null where id = ?', sc.id)   // a fresh, working token: the old token's error no longer applies
+    L.info(`${req.me.display_name} connected opjack via the opjack hand-off${who ? ` (${who.user || 'unknown user'}, ${who.scopes.join('+')})` : ' (unchecked)'}`)
+    res.json({ sourceId: 'opjack', checked: !!who, user: who?.user || null, scopes: who?.scopes || null, config: redact(sc.config, m) })
   })
 
   // Sources the person has said "not for me" to: hidden on the Sources screen and out of the progress denominator. kv, not a column.

@@ -32,10 +32,17 @@ export default {
   intervalMin: 3,
   setup: [
     { key: 'url', type: 'url', label: `opjack server URL (default ${DEFAULT_URL}; blank = OPJACK_URL from the node's env, or the default)`, default: DEFAULT_URL, optional: true },
-    { key: 'token', type: 'secret', label: 'Read-only opjack token: mint one at https://client.opjack.com/account with just the "read" scope (blank = OPJACK_TOKEN from the node\'s env, which is the node owner\'s own token)', optional: true },
+    { key: 'token', type: 'secret', label: 'opjack token. "Connect with opjack" fills this in for you; or mint one at https://client.opjack.com/account with "read" (and "send", to let opportune send for you) and paste it (blank = OPJACK_TOKEN from the node\'s env, which is the node owner\'s own token)', optional: true },
     { key: 'networks', type: 'text', label: 'Networks to watch, comma-separated (whatsapp,signal,telegram…; optional, default all)', optional: true, parse: parseList },
     { key: 'household', type: 'text', label: 'Your household, comma-separated names as they appear in chats (e.g. your partner: "Jess"). They count as one party with you, so a group of you, your partner and another couple reads like a DM. People who share your surname are counted in automatically.', optional: true, parse: parseList },
   ],
+
+  // Who a token belongs to and what it may do (GET /v1/info). Used by the one-click hand-off (POST /api/app/opjack in
+  // web/routes.js) to check a token before storing it. Throws { code: 'bad_token' } when opjack rejects it.
+  async check(ctx, config) {
+    const info = await client(config, ctx.env).get('/v1/info')
+    return { user: info.user?.name || info.user?.id || null, scopes: Array.isArray(info.scopes) ? info.scopes : [] }
+  },
 
   async poll(ctx, person, config, lastPollIso) {
     const L = ctx.log('opjack')
@@ -238,7 +245,7 @@ function client({ url, token } = {}, env = {}) {
   let base = String(url || env.OPJACK_URL || DEFAULT_URL).trim().replace(/\/+$/, '')
   if (!/^https?:\/\//.test(base)) base = 'https://' + base
   const bearer = String(token || '').trim() || String(env.OPJACK_TOKEN || '').trim()
-  if (!bearer) throw Object.assign(new Error('opjack: no token (paste a read-only token from https://client.opjack.com/account, or set OPJACK_TOKEN)'), { code: 'bad_token' })
+  if (!bearer) throw Object.assign(new Error('opjack: no token (paste a token from https://client.opjack.com/account, or set OPJACK_TOKEN)'), { code: 'bad_token' })
   return {
     async get(path, params = {}) {
       const u = new URL(base + path)
@@ -248,7 +255,7 @@ function client({ url, token } = {}, env = {}) {
         let code = ''
         try { code = (await r.json()).code || '' } catch {}
         const msg = `opjack ${path} → ${r.status}${code ? ' ' + code : ''}`
-        if (r.status === 401) throw Object.assign(new Error(`${msg} (token rejected; mint a new read-only token at ${base}/account and re-paste it)`), { code: 'bad_token', status: 401 })
+        if (r.status === 401) throw Object.assign(new Error(`${msg} (token rejected; mint a new token at ${base}/account and re-paste it)`), { code: 'bad_token', status: 401 })
         if (r.status === 403) throw Object.assign(new Error(`${msg} (token lacks the "read" scope)`), { code: 'bad_token', status: 403 })
         throw Object.assign(new Error(msg), { status: r.status })
       }

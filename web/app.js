@@ -259,7 +259,7 @@ function renderHome() {
     lamp, h('h1', {}, STATE_WORDS[pl.state] || pl.state), h('div', { class: 'sub' }, sub),
     pl.note && h('div', { class: 'note' }, `“${pl.note}”`),
     h('div', { class: 'hint' }, 'tap to change'))
-  root.append(hero, beliefCard())
+  root.append(hero, callMeCard(), beliefCard())
 
   // sources progress, until everything is connected or declined (then it lives in Settings only)
   if (manage) { const { done, total } = sourceModel(); if (done < total) root.append(progressCard()) }
@@ -275,7 +275,9 @@ function renderHome() {
   }
 
   // friends
-  root.append(h('h2', {}, 'Friends\' porchlights'))
+  const calling = state.friends.filter(f => f.callme?.on).length
+  root.append(h('h2', {}, 'What\'s going on with others'))
+  if (calling) root.append(h('p', { class: 'small muted', style: 'margin:-4px 0 12px 4px' }, calling === 1 ? 'One friend has "call me" on right now.' : `${calling} friends have "call me" on right now.`))
   if (!state.friends.length) root.append(h('div', { class: 'card empty' }, 'No one has shared a porchlight with you yet. ', h('button', { class: 'link', onclick: openInviteSheet }, 'Invite someone'), ', or ask a friend for an invite.'))
   for (const f of state.friends) root.append(friendCard(f))
 }
@@ -329,12 +331,17 @@ function friendCard(f) {
     : pl.state === 'ask' ? 'Ask first' : 'Porchlight off'
   const whereWords = { home: 'home', out: 'out', unknown: f.hasHome ? 'not sure if home' : 'no home set' }
   const where = [f.distanceBand, whereWords[f.home]].filter(Boolean).join(' · ')
-  const card = h('div', { class: 'card friend', 'data-state': pl.state, 'data-id': f.id },
+  const call = f.callme || { on: false }
+  const card = h('div', { class: 'card friend', 'data-state': pl.state, 'data-call': call.on ? 'on' : 'off', 'data-id': f.id },
     lanternEl(pl.state, { strength: pl.strength, size: 52 }),
     h('div', {}, h('div', { class: 'name' }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name), f.wantMore && h('span', { class: 'star', title: 'you want to see more of them' }, '★'), f.theyWantMore && !f.wantMore && h('span', { class: 'small muted' }, 'wants more of you')),
+      call.on && h('div', { class: 'callme-line' }, `Call me on${call.remainingMin != null ? ` · ${fmtMin(call.remainingMin)} left` : ''}`, call.note && h('span', { class: 'note' }, ` “${call.note}”`)),
       h('div', { class: 'state' }, stateLine), where && h('div', { class: 'where' }, where), pl.note && h('div', { class: 'note' }, `“${pl.note}”`), f.story && storyEl(f.story)))
+  const act = h('div', { class: 'act' })
+  if (call.on) act.append(call.phone
+    ? h('a', { class: 'btn small volt', href: `tel:${call.phone.replace(/[^\d+]/g, '')}`, 'data-pid': 'call-friend' }, `Call ${f.name}`)
+    : h('span', { class: 'small muted', style: 'flex-basis:100%' }, `${f.name} hasn't shared a phone number. Reach them on your usual app.`))
   if (pl.state === 'open') {
-    const act = h('div', { class: 'act' })
     const btn = h('button', { class: 'btn small', onclick: async () => {
       btn.disabled = true; btn.textContent = 'asking…'
       try {
@@ -344,8 +351,8 @@ function friendCard(f) {
       } catch (e) { fail(e) } finally { btn.disabled = false; btn.textContent = 'Heading over' }
     } }, 'Heading over')
     act.append(btn, h('span', { class: 'small muted' }, 'asks their agent first'))
-    card.append(act)
   }
+  if (act.children.length) card.append(act)
   return card
 }
 // A friend's story (what they're generally up for and when), clamped to two lines with a "more" toggle when longer.
@@ -356,6 +363,41 @@ function storyEl(text) {
   return h('div', {}, el, more)
 }
 const answerWords = (a, f) => ({ yes: 'Come on by', likely: 'Probably fine, they\'re being asked', unlikely: 'Not a great moment', no: 'Not now', unsupported: 'Their agent can\'t say' }[a.answer] || a.answer)
+
+// "Call me": a second signal beside the porchlight. It says "I'm up for a phone call right now", from anywhere.
+// POSTs { callme: { on, minutes?, note?, phone? } } to the ingest URL. Friends see it at the top of their home screen,
+// with a Call button (tel:) while it is on. The phone number only goes to friends while it is on.
+const PHONE_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>'
+function callMeCard() {
+  const c = state.me.callme || { on: false }
+  const sub = c.on ? `${fmtMin(c.remainingMin)} left${c.note ? ` · “${c.note}”` : ''}` : 'Tell friends you are up for a call, for a while.'
+  return h('div', { class: 'card callme', 'data-on': c.on ? 'on' : 'off', 'data-pid': 'callme-card', role: 'button', tabindex: '0', 'aria-label': 'change call me', onclick: openCallSheet, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCallSheet() } } },
+    h('span', { class: 'icon', html: PHONE_SVG }),
+    h('div', {}, h('b', {}, c.on ? 'Call me: on' : 'Call me: off'), h('div', { class: 'small muted' }, sub)),
+    h('span', { class: 'hint' }, c.on ? 'change' : 'turn on'))
+}
+function openCallSheet() {
+  const c = state.me.callme || { on: false }
+  const note = h('input', { type: 'text', placeholder: 'e.g. “walking the dog”', maxlength: 140, 'aria-label': 'note for friends' })
+  note.value = c.on && c.note ? c.note : ''
+  const phone = state.me.hasPhone ? null : h('input', { type: 'tel', placeholder: '+1 555 123 4567', autocomplete: 'tel', 'aria-label': 'your phone number' })
+  const go = minutes => setCall({ on: true, minutes, note: note.value.trim() || undefined, phone: phone?.value.trim() || undefined })
+  const chip = (label, min) => h('button', { class: 'chip', onclick: () => go(min) }, label)
+  openSheet(h('h3', {}, 'Call me'), h('p', { class: 'small muted', style: 'margin:0' }, 'Friends see that you are up for a call, with a button that calls your phone. It turns off by itself.'),
+    h('div', { class: 'lbl' }, 'On for'),
+    h('div', { class: 'chips' }, chip('20 min', 20), chip('1h', 60), chip('2h', 120)),
+    h('div', { class: 'lbl' }, 'Note'), note,
+    phone && h('div', { class: 'lbl' }, 'Your phone number'), phone,
+    phone && h('p', { class: 'small muted', style: 'margin:4px 0 0' }, 'Friends get it only while "call me" is on. Leave it blank and they see that you are free, but must reach you some other way.'),
+    h('div', { class: 'foot', style: 'gap:8px' }, c.on && h('button', { class: 'btn ghost small', onclick: () => setCall({ on: false }) }, 'Turn off'), h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
+}
+async function setCall(body) {
+  try {
+    await ingest({ callme: body })
+    closeSheet(); toast(body.on ? 'call me on' : 'call me off')
+    await refresh()
+  } catch (e) { fail(e) }
+}
 
 // Set / change my porchlight. POSTs { status } to the ingest URL; the server picks the window.
 function openPorchSheet() {

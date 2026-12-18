@@ -17,6 +17,10 @@
       - ??
 
 - porchlight & call me should support "starting in N minutes, I'll be available for M minutes"
+
+- "call me" is built (Dec 2026). Next: opt-in state detection that ASKS the person "turn on call me?"
+  - e.g. a long drive, a walk, a commute. Never turn it on by itself, never tell friends the state
+  - "driving alone" is hard to detect, so it is a prompt to the person, not a signal to friends
   - often that's much easier to coordinate than LETS GO FOR A WALK RN - gives people chance to notice and shift gears
 
 - make sure that the system is ready to allow someone to migrate between nodes

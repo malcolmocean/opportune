@@ -97,7 +97,7 @@
 :root[data-look="soundboard"] .tag { border-radius: 3px; background: var(--felt); color: var(--felt-ink); border: 0; font: 500 11.5px var(--body); padding: 3px 8px }
 :root[data-look="soundboard"] .tag.on { background: var(--mint); color: var(--felt-ink) }
 :root[data-look="soundboard"] .tag.err { background: var(--underfelt); color: #fff4de }
-:root[data-look="soundboard"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select:not(.btn)) { background-color: #fffaec; border-color: rgba(90,58,31,.38); border-radius: 4px }
+:root[data-look="soundboard"] :is(input[type=text], input[type=url], input[type=tel], input[type=password], input[type=number], input[type=email], textarea, select:not(.btn)) { background-color: #fffaec; border-color: rgba(90,58,31,.38); border-radius: 4px }
 :root[data-look="soundboard"] input:focus, :root[data-look="soundboard"] textarea:focus { border-color: var(--steel); box-shadow: 0 0 0 3px rgba(233,162,59,.45) }
 :root[data-look="soundboard"] select.auto, :root[data-look="soundboard"] input[type=number], :root[data-look="soundboard"] .field .instr, :root[data-look="soundboard"] .fb-list, :root[data-look="soundboard"] .fb-shot img, :root[data-look="soundboard"] .qr-big { border-radius: 4px }
 :root[data-look="soundboard"] .slider input, :root[data-look="soundboard"] .filter input { accent-color: var(--steel) }

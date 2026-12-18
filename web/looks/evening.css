@@ -111,7 +111,7 @@
 :root[data-look="evening"] .tag.err { color: var(--seal-ink); border-color: var(--seal-ink) }
 :root[data-look="evening"] :is(.src .err, .way-form .err) { color: var(--seal-ink) }
 :root[data-look="evening"] .answer.no, :root[data-look="evening"] .answer.unlikely { border-color: var(--seal-ink) }
-:root[data-look="evening"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select) { background-color: rgba(255,252,240,.5); border: 1px solid var(--p-muted) }
+:root[data-look="evening"] :is(input[type=text], input[type=url], input[type=tel], input[type=password], input[type=number], input[type=email], textarea, select) { background-color: rgba(255,252,240,.5); border: 1px solid var(--p-muted) }
 :root[data-look="evening"] input:focus, :root[data-look="evening"] textarea:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(244,169,74,.5) }
 :root[data-look="evening"] input { border-radius: 2px !important }
 :root[data-look="evening"] input.code { font-family: var(--display); font-weight: 700 }

@@ -75,27 +75,36 @@ app.get('/api/app/state', async (req, res) => {
   const { personForToken } = await import('./web/routes.js')
   const me = personForToken(ctx, req.query.token || req.get('x-manage-token') || '')
   if (!me) return res.status(401).json({ error: 'token required' })
-  const { porchlight, presence } = await import('./queries/dropin/porchlight.js')
+  const { porchlight, presence, callMe } = await import('./queries/dropin/porchlight.js')
   const { belief } = await import('./core/belief.js')
   const remaining = l => (l.until ? Math.max(0, Math.round((new Date(l.until) - Date.now()) / 60000)) : null)
   const strength = l => (l.state !== 'open' ? null : l.until == null ? 'steady' : remaining(l) > 45 ? 'strong' : remaining(l) > 10 ? 'fading' : 'last-call')
   const mine = porchlight(ctx, me), myPres = presence(ctx, me.id)
+  // a friend's phone number goes out only while their "call me" is on: that is the invitation to use it
+  const phoneOf = id => ctx.people.identities(id).find(i => i.channel === 'phone')?.external_id || null
+  const callView = (c, id, withPhone) => ({ on: c.on, until: c.until || null, remainingMin: c.on ? c.remainingMin : null, note: c.note || null, ...(withPhone ? { phone: c.on ? phoneOf(id) : null } : {}) })
   // sorted by open-first then distance server-side; the exact metres never leave (a band is enough, and it would let a friend triangulate a home)
   const friends = ctx.people.connections(me.id).filter(f => !f.remote && f.onboarding?.step !== 'shadow').map(f => {
     const rel = f.incoming   // what they let me do
     if (!rel?.effectiveGrants?.askDropin) return null
-    const l = porchlight(ctx, f), pres = presence(ctx, f.id)
+    const l = porchlight(ctx, f), pres = presence(ctx, f.id), call = callMe(ctx, f)
     const d = myPres.loc && pres.home ? ctx.geo.distanceM(myPres.loc.data, pres.home) : null
     return { d, row: { id: f.id, name: f.display_name, wantMore: !!f.outgoing?.want_more, theyWantMore: !!f.incoming?.want_more, story: f.story || null,
       porchlight: { state: l.state, source: l.source, until: l.until || null, remainingMin: remaining(l), strength: strength(l), note: l.note || null },
+      callme: callView(call, f.id, true),
       home: pres.isHome ? 'home' : pres.loc ? 'out' : 'unknown', hasHome: !!pres.home,
       distanceBand: d == null ? null : d < 500 ? 'a block away' : d < 2000 ? 'nearby' : d < 8000 ? 'across town' : 'far' } }
-  }).filter(Boolean).sort((a, b) => (a.row.porchlight.state === 'open' ? 0 : 1) - (b.row.porchlight.state === 'open' ? 0 : 1) || (a.d ?? 1e9) - (b.d ?? 1e9)).map(x => x.row)
+  }).filter(Boolean)
+  // lit first: "call me" on, then porchlight open, then by distance
+  const lit = r => (r.callme.on ? 0 : 2) + (r.porchlight.state === 'open' ? 0 : 1)
+  friends.sort((a, b) => lit(a.row) - lit(b.row) || (a.d ?? 1e9) - (b.d ?? 1e9))
+  const friendRows = friends.map(x => x.row)
   res.json({ me: { id: me.id, name: me.display_name, hasHome: !!myPres.home, atHome: myPres.isHome, onboarding: me.onboarding?.step || null,
       story: me.story || '', defaultNote: me.dropin_note || '',   // ingest { story } / { defaultNote } to set; porchlight.note below is the resolved one (status note, else defaultNote)
       belief: belief(ctx, me),   // { facts: [{ key, value, basis }], at }: what the node thinks is going on, for the home screen's "wrong" buttons
-      porchlight: { state: mine.state, source: mine.source, until: mine.until || null, then: mine.then || null, remainingMin: remaining(mine), strength: strength(mine), note: mine.note || null } },
-    friends, nudges: ctx.nudges.recent(me.id, 20), now: new Date().toISOString() })
+      porchlight: { state: mine.state, source: mine.source, until: mine.until || null, then: mine.then || null, remainingMin: remaining(mine), strength: strength(mine), note: mine.note || null },
+      callme: callView(callMe(ctx, me), me.id, false), hasPhone: !!phoneOf(me.id) },
+    friends: friendRows, nudges: ctx.nudges.recent(me.id, 20), now: new Date().toISOString() })
 })
 
 // ---- app link code: Telegram shows a short code; the app claims it and gets the same bundle as /app/register ----

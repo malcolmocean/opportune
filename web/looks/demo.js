@@ -27,6 +27,7 @@
     return d
   })
   let mine = null        // my porchlight, when I set one: { state, until (ms) | null, note }
+  let myCall = null      // my "call me", when it is on: { until (ms), note, phone }
   const corrections = []
   const strength = (state, left) => (state !== 'open' ? null : left == null ? 'steady' : left > 45 ? 'strong' : left > 10 ? 'fading' : 'last-call')   // as server.js
   const myLight = d => {
@@ -39,6 +40,12 @@
     d.state.now = new Date().toISOString(); d.state.me.porchlight = myLight(d)
     // the friends' lights do not run down: each keeps the time it had left
     for (const f of d.state.friends) if (f.porchlight?.remainingMin != null) f.porchlight.until = new Date(Date.now() + f.porchlight.remainingMin * MIN).toISOString()
+    for (const f of d.state.friends) if (f.callme?.remainingMin != null) f.callme.until = new Date(Date.now() + f.callme.remainingMin * MIN).toISOString()
+    const lit = f => (f.callme?.on ? 0 : 2) + (f.porchlight?.state === 'open' ? 0 : 1)   // as server.js: "call me" first, then open porchlights
+    d.state.friends.sort((a, b) => lit(a) - lit(b))
+    if (myCall?.until <= Date.now()) myCall = null
+    d.state.me.callme = myCall ? { on: true, until: new Date(myCall.until).toISOString(), remainingMin: Math.max(0, Math.ceil((myCall.until - Date.now()) / MIN)), note: myCall.note } : { on: false, until: null, remainingMin: null, note: null }
+    if (myCall?.phone) d.state.me.hasPhone = true
     return d.state
   }
   const untilOf = s => {
@@ -77,6 +84,7 @@
     }
     if (path.startsWith('/ingest/')) {
       const b = body || {}
+      if (b.callme) myCall = b.callme.on ? { until: Date.now() + (b.callme.minutes || 60) * MIN, note: b.callme.note || null, phone: b.callme.phone || null } : null
       if (b.status) mine = { state: b.status.porchlight, until: untilOf(b.status), note: b.status.note || null }
       if (b.nudgeResponse) for (const list of [d.state.nudges, d.manage.nudges]) { const n = list.find(c => c.id === b.nudgeResponse.nudgeId); if (n) Object.assign(n, { response: b.nudgeResponse.key, responded_at: new Date().toISOString() }) }
       if ('defaultNote' in b) d.state.me.defaultNote = b.defaultNote || ''

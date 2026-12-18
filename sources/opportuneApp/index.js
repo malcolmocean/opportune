@@ -7,9 +7,9 @@ import { handleAppPayload } from '../../channels/fcm/index.js'
 export default {
   id: 'opportuneApp',
   name: 'opportune Android app',
-  description: 'Our Android app: background location, native push nudges with yes/veto buttons, porchlight toggle. One URL to paste.',
+  description: 'Our Android app: background location, native push nudges with yes/veto buttons, porchlight and "call me" toggles. One URL to paste.',
   repo: 'https://github.com/malcolmocean/opportune/tree/main/apps/android',
-  kinds: ['location', 'motion', 'status'],
+  kinds: ['location', 'motion', 'status', 'callme'],
   setup: [
     { key: 'installed', type: 'install-app', label: 'Install the opportune Android app, open it, choose "I already use the Telegram bot", and type this code.' },
   ],

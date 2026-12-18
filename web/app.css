@@ -126,7 +126,7 @@ main { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 4px var(
 .toggle[disabled] { opacity: .5 }
 
 /* inputs */
-input[type=text], input[type=url], textarea { width: 100%; min-height: var(--tap); padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--fg); outline: none }
+input[type=text], input[type=url], input[type=tel], textarea { width: 100%; min-height: var(--tap); padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--fg); outline: none }
 input:focus, textarea:focus { border-color: var(--volt); box-shadow: 0 0 0 3px rgba(74,116,255,.25) }
 textarea { resize: vertical; min-height: 64px }
 input.code { font: 500 22px var(--mono); letter-spacing: .3em; text-transform: uppercase; text-align: center }
@@ -210,6 +210,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8 }
 .answer.yes, .answer.likely { border-color: var(--mint); color: var(--mint) }
 .answer.no, .answer.unlikely { border-color: rgba(255,107,61,.5) }
 .answer b { color: var(--fg) }
+
+/* home: "call me" (mine under the hero; friends' as a line + Call button on their card) */
+.callme { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; cursor: pointer; user-select: none }
+.callme .icon { color: var(--muted); display: grid; place-items: center }
+.callme[data-on="on"] { border-color: var(--mint) }
+.callme[data-on="on"] .icon, .callme[data-on="on"] b { color: var(--mint) }
+.callme .hint { font: 500 11px var(--mono); color: var(--muted); letter-spacing: .08em; text-transform: uppercase }
+.friend .callme-line { font-size: 14px; font-weight: 600; color: var(--mint); margin-top: 1px }
+.friend .callme-line .note { font-weight: 400; font-size: inherit; color: var(--fg); margin: 0 }
+.friend[data-call="on"] { border-color: var(--mint) }
 
 /* nudges */
 .nudge .text { font-size: 16px }

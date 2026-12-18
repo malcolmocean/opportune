@@ -65,7 +65,7 @@
 :root[data-look="athome"] .seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream) }
 :root[data-look="athome"] .toggle[aria-checked="true"] { background: var(--ochre) }
 :root[data-look="athome"] .tag { font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 4px 8px 2px }
-:root[data-look="athome"] :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=email], textarea, select) { background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); padding-left: 2px; font-family: var(--display) }
+:root[data-look="athome"] :is(input[type=text], input[type=url], input[type=tel], input[type=password], input[type=number], input[type=email], textarea, select) { background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); padding-left: 2px; font-family: var(--display) }
 :root[data-look="athome"] input:focus, :root[data-look="athome"] textarea:focus { box-shadow: 0 2px 0 var(--ochre); border-color: var(--ink) }
 :root[data-look="athome"] :is(.belief h3, .belief .k, .corrections h3, .corrections .k, .sheet .lbl, .fb-lbl, .fb-head) { font-family: var(--mono); letter-spacing: .2em; font-weight: 600 }
 :root[data-look="athome"] .belief .fact { grid-template-columns: 98px 1fr auto }

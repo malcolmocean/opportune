@@ -1,5 +1,5 @@
 import locationPost from '../../sources/locationPost/index.js'
-import { nextLocalHour } from '../../queries/dropin/porchlight.js'
+import { nextLocalHour, CALLME_DEFAULT_MIN, CALLME_MAX_MIN } from '../../queries/dropin/porchlight.js'
 
 // Native push via Firebase Cloud Messaging. The Android app (apps/android) registers its FCM token by
 // POSTing { fcmToken } to its opportuneApp ingest URL; nudges go out as data messages and the app renders
@@ -81,7 +81,7 @@ export async function warnIfBroken(ctx) {
 
 // Everything the Android app POSTs to its ingest URL lands here (via sources/opportuneApp). Returns Observation[].
 // Shapes: [{lat,lng,...}] | {lat,lng,...} | { fcmToken, device? } | { nudgeResponse: { nudgeId, key } }
-//         | { status: { porchlight, note? } } | { contacts: [{ name, emails, phones }] }. Keys may be combined.
+//         | { status: { porchlight, note? } } | { callme: { on, minutes?, note?, phone? } } | { contacts: [{ name, emails, phones }] }. Keys may be combined.
 export async function handleAppPayload(ctx, person, body, config = {}) {
   if (!body) return []
   if (Array.isArray(body) || body.lat != null) return locationPost.ingest(ctx, person, config, body)
@@ -105,6 +105,16 @@ export async function handleAppPayload(ctx, person, body, config = {}) {
     else if (hours) until = new Date(Date.now() + hours * 3600e3).toISOString()
     else if (st.porchlight === 'open') until = new Date(Date.now() + PORCHLIGHT_HOURS * 3600e3).toISOString()
     out.push({ kind: 'status', at: st.at || new Date().toISOString(), until, data: { porchlight: st.porchlight, note: st.note || null } })
+  }
+  if (body.callme && typeof body.callme.on === 'boolean') {
+    // { on: true, minutes?, note? } → open for `minutes` (default CALLME_DEFAULT_MIN). { on: false } holds until the next one.
+    // phone: the number friends call. Saved as the person's phone identity (the same one Telegram's "share contact" sets).
+    const c = body.callme
+    if (typeof c.phone === 'string' && /\d{6,}/.test(c.phone.replace(/\D/g, ''))) ctx.people.bind(person.id, 'phone', c.phone.trim().slice(0, 40), { from: 'callme' })
+    const min = Math.min(Math.max(Number(c.minutes) > 0 ? Number(c.minutes) : CALLME_DEFAULT_MIN, 5), CALLME_MAX_MIN)
+    const note = typeof c.note === 'string' && c.note.trim() ? c.note.trim().slice(0, 140) : null
+    out.push(c.on ? { kind: 'callme', at: new Date().toISOString(), until: new Date(Date.now() + min * 60e3).toISOString(), data: { on: true, note } }
+      : { kind: 'callme', at: new Date().toISOString(), until: null, data: { on: false } })
   }
   if (body.home && Number.isFinite(body.home.lat) && Number.isFinite(body.home.lng)) {
     ctx.db.run(`delete from places where owner_id = ? and name = 'home'`, person.id)

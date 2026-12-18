@@ -14,7 +14,7 @@ test('plugins load: fcm channel and opportuneApp source', async () => {
   const { ctx } = await setup()
   assert.equal(ctx.plugins.channels.fcm.id, 'fcm')
   assert.equal(ctx.plugins.sources.opportuneApp.id, 'opportuneApp')
-  assert.deepEqual(ctx.plugins.sources.opportuneApp.kinds, ['location', 'motion', 'status'])
+  assert.deepEqual(ctx.plugins.sources.opportuneApp.kinds, ['location', 'motion', 'status', 'callme'])
   assert.equal(ctx.plugins.sources.opportuneApp.setup[0].type, 'install-app')
 })
 

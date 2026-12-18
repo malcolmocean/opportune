@@ -67,3 +67,16 @@ export function presence(ctx, personId) {
   const loc = ctx.observations.latest(personId, 'location', { within: HOME_FRESH_MS })
   return { loc, home, isHome: atHome(ctx, personId, loc, home) }
 }
+
+// "Call me": a separate, explicit signal ("I'm up for a phone call right now"), kept apart from the porchlight
+// (a porchlight is about my door; a call works from anywhere). Stored as kind 'callme' observations:
+// { on: true, note? } with an `until`, or { on: false } with none (holds until the next one).
+// Returns { on, until?, remainingMin?, note? }.
+export const CALLME_DEFAULT_MIN = 60
+export const CALLME_MAX_MIN = 8 * 60
+export function callMe(ctx, person) {
+  const row = ctx.observations.latest(person.id, 'callme', { activeOnly: true })
+  if (!row?.data?.on || !row.until) return { on: false }
+  const remainingMin = Math.max(0, Math.round((new Date(row.until) - Date.now()) / 60000))
+  return { on: true, until: row.until, remainingMin, ...(row.data.note ? { note: row.data.note } : {}) }
+}

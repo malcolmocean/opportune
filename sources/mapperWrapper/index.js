@@ -4,8 +4,8 @@
 // on this node. MapperWrapper POSTs { source: 'mapperwrapper', profile, at, people[] } to this
 // source's ingest URL every few minutes; the secret token in that URL is the only credential.
 //
-// Contacts go through mapsSharing's ingestContacts, so friend matching, shadow people and the
-// google id → person map are shared: switching an owner from mapsSharing to this keeps their people.
+// Contacts go through mapsSharing's ingestContacts (core/identities.js underneath), so friend matching, shadow people
+// and the Maps share id → person map are shared: switching an owner from mapsSharing to this keeps their people.
 import { ingestContacts, ownerObservations } from '../mapsSharing/index.js'
 
 export const SOURCE_ID = 'mapperWrapper'

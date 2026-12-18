@@ -21,14 +21,20 @@ export const STORY_MAX = 2000        // people.story: what I'm generally up for 
 export const DROPIN_NOTE_MAX = 500   // people.dropin_note: standing note shown to friends who might drop in
 
 // `circles` (core/circles.js) holds who is in which of my circles; setRel and acceptInvite place friends in them.
-export function makePeople(db, env, events, circles) {
+// `identities` (core/identities.js) holds emails, phones, channel ids and sources' ids; acceptInvite merges a shadow through it.
+export function makePeople(db, env, events, circles, identities) {
   const nodeUrl = env.NODE_URL || 'http://localhost:3400'
   // Local people freeze node_url at creation; when NODE_URL changes (new domain) their rows follow it. Remote people keep theirs.
   db.run('update people set node_url = ? where remote = 0 and node_url != ?', nodeUrl, nodeUrl)
   const inviteUrl = code => `${nodeUrl}/i/${code}`
   const P = {
     nodeUrl,
-    get(id) { return parseRow(db.get('select * from people where id = ?', id), ['policy', 'onboarding']) },
+    // a merged shadow's id still works: it returns the person it merged into (core/identities.js merge)
+    get(id) {
+      let r = parseRow(db.get('select * from people where id = ?', id), ['policy', 'onboarding'])
+      for (let i = 0; i < 5 && r?.onboarding?.step === 'merged' && r.onboarding.mergedInto; i++) r = parseRow(db.get('select * from people where id = ?', r.onboarding.mergedInto), ['policy', 'onboarding']) || r
+      return r
+    },
     all({ local = true } = {}) {
       return db.all(`select * from people where remote = ?`, local ? 0 : 1).map(r => parseRow(r, ['policy', 'onboarding']))
     },
@@ -60,16 +66,11 @@ export function makePeople(db, env, events, circles) {
       return P.update(id, patch)
     },
 
-    // identities: how channels find a person
-    identify(channel, externalId) {
-      const r = db.get('select person_id from identities where channel = ? and external_id = ?', channel, String(externalId))
-      return r ? P.get(r.person_id) : null
-    },
-    bind(personId, channel, externalId, meta = {}) {
-      const ext = channel === 'email' ? normEmail(externalId) : channel === 'phone' ? normPhone(externalId) : String(externalId)
-      const existed = db.get('select 1 from identities where channel = ? and external_id = ? and person_id = ?', channel, ext, personId)
-      db.run('insert or replace into identities (person_id, channel, external_id, meta) values (?,?,?,?)', personId, channel, ext, JSON.stringify(meta))
-      if (!existed) events?.emit('identity:bound', { personId, channel, externalId: ext })
+    // identities: how channels find a person. Thin wrappers over core/identities.js (own identities only).
+    identify(channel, externalId) { return identities.personFor(channel, externalId) },
+    // verified: the person proved it (default). Pass { verified: false } for a value they only typed in.
+    bind(personId, channel, externalId, meta = {}, { verified = true, sourceId = channel } = {}) {
+      return identities.upsert(personId, channel, externalId, { verified, sourceId, meta })
     },
 
     // contacts: the owner's address book (from the phone app), owner-scoped, used to
@@ -103,7 +104,7 @@ export function makePeople(db, env, events, circles) {
       const v = kind === 'email' ? normEmail(value) : normPhone(value)
       return db.all('select owner_id, name from contacts where kind = ? and value = ?', kind, v).map(r => ({ ownerId: r.owner_id, name: r.name }))
     },
-    identities(personId) { return db.all('select * from identities where person_id = ?', personId).map(r => parseRow(r, ['meta'])) },
+    identities(personId) { return identities.of(personId) },   // own only; rows carry channel/external_id as well as kind/value
 
     // relationships
     // .travel is the resolved value (per-person, else the most eager circle, else 1); .policy is the per-person override only
@@ -158,10 +159,13 @@ export function makePeople(db, env, events, circles) {
 
     // invites: one-time codes, or party links (maxUses > 1: one printed QR, many people, each becomes a friend)
     // circle: the inviter's circle for whoever joins (id, key or name); null = the inviter's default circle at accept time
-    invite(inviterId, { inviteeName, circle = null, tier = 'friend', days = 14, maxUses = 1, label, kind } = {}) {
+    // shadowId: made from my shadow's row (one-time invites only); accepting it merges that shadow into the joiner
+    invite(inviterId, { inviteeName, circle = null, tier = 'friend', days = 14, maxUses = 1, label, kind, shadowId = null } = {}) {
       const code = randomBytes(6).toString('base64url')
       const circleId = circle && circles ? circles.find(inviterId, circle)?.id || null : null
-      db.insert('invites', { code, inviter_id: inviterId, invitee_name: inviteeName || null, want_more: 0, circle_id: circleId, tier, max_uses: maxUses, uses: 0, label: label || null, kind: maxUses > 1 ? kind || 'print' : null, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_at: now() })
+      const shadow = shadowId && maxUses === 1 && P.rel(inviterId, shadowId) && db.get('select id, onboarding from people where id = ?', shadowId)
+      const shadowOk = shadow && JSON.parse(shadow.onboarding || '{}').step === 'shadow'
+      db.insert('invites', { code, inviter_id: inviterId, invitee_name: inviteeName || null, want_more: 0, circle_id: circleId, shadow_id: shadowOk ? shadowId : null, tier, max_uses: maxUses, uses: 0, label: label || null, kind: maxUses > 1 ? kind || 'print' : null, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_at: now() })
       return { code, url: inviteUrl(code) }
     },
     peekInvite(code) {
@@ -172,14 +176,24 @@ export function makePeople(db, env, events, circles) {
     acceptInvite(code, joinerId) {
       const inv = P.peekInvite(code)
       if (!inv || inv.inviter_id === joinerId) return null
-      const already = !!P.rel(inv.inviter_id, joinerId)
+      // made from a shadow's row: that shadow is the joiner (no guessing). Its edges, observations and identities move to them.
+      // The invite's circle applies; with none, the circles I gave the shadow stay (in none: my default circle, below).
+      const merged = inv.shadow_id && identities ? identities.merge(inv.shadow_id, joinerId, { by: 'invite' }) : null
+      if (merged && circles && inv.circle_id && circles.get(inv.inviter_id, inv.circle_id)) circles.set(inv.inviter_id, joinerId, [inv.circle_id])
+      const mergedEdge = merged && P.rel(inv.inviter_id, joinerId)
+      if (mergedEdge && circles && !circles.of(inv.inviter_id, joinerId).length) circles.place(inv.inviter_id, joinerId)
+      if (mergedEdge) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, via: { ...mergedEdge.via, joined: { invite: code, label: inv.label || inv.invitee_name || null, at: now() } } })
+      const prior = P.rel(inv.inviter_id, joinerId)
+      // an edge from a shadow merge with no invite gives no grants; this invite is the owner saying yes, so they open up
+      if (prior?.via?.shadow?.grantsLocked) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, grants: {}, via: { ...prior.via, shadow: { ...prior.via.shadow, grantsLocked: false } } })
+      const already = !mergedEdge && !!prior
       // a second scan of the same party QR by someone already connected doesn't spend a use
       if (!(already && inv.max_uses > 1)) db.run('update invites set used_by = ?, uses = ? where code = ?', joinerId, usesOf(inv) + 1, code)
       // Connection is mutual: both edges, each side in its own default circle. The inviter's edge goes into the
       // circle the invite named (an invite from before circles with want_more set: Seek out), and remembers how
       // they met: which link (party QR, a card) and when.
       const inviterCircle = inv.circle_id && circles?.get(inv.inviter_id, inv.circle_id) ? inv.circle_id : inv.want_more && !inv.circle_id ? 'seek' : undefined
-      if (!already) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, circle: inviterCircle, via: { joined: { invite: code, label: inv.label || inv.invitee_name || null, at: now() } } })
+      if (!prior) P.setRel(inv.inviter_id, joinerId, { tier: inv.tier, circle: inviterCircle, via: { joined: { invite: code, label: inv.label || inv.invitee_name || null, at: now() } } })
       if (!P.rel(joinerId, inv.inviter_id)) P.setRel(joinerId, inv.inviter_id, { tier: inv.tier })
       events?.emit('invite:accepted', { code, inviterId: inv.inviter_id, joinerId, party: inv.max_uses > 1 })
       return P.get(inv.inviter_id)

@@ -100,5 +100,5 @@ const guestOpp = (person, ev, o, a, match) => {
 const VIA_LABEL = {
   contacts: () => 'from your contacts',
   invite: () => 'who you invited to Opportune',
-  shadow: m => m.shadow?.onboarding?.via === 'mapsSharing' ? 'who shares their Maps location with you' : 'not on Opportune yet',
+  shadow: m => ['mapsSharing', 'mapperWrapper'].includes(m.shadow?.onboarding?.via) ? 'who shares their Maps location with you' : 'not on Opportune yet',
 }

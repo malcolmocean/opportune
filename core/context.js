@@ -3,6 +3,7 @@ import { openDb } from './db.js'
 import { loadPlugins } from './plugins.js'
 import { makePeople } from './people.js'
 import { makeCircles } from './circles.js'
+import { makeIdentities } from './identities.js'
 import { makeObservations } from './observations.js'
 import { makeOpportunities } from './opportunities.js'
 import { makeJudge } from './judge.js'
@@ -16,7 +17,7 @@ import { makeLlm } from './llm.js'
 import { log } from './log.js'
 import * as geo from './geo.js'
 
-// Everything a plugin gets: ctx.db, ctx.people, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
+// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.geo, ctx.log(...)
 export async function buildContext(env = process.env, { dbPath } = {}) {
   const db = openDb(dbPath)
   const ctx = { db, env, events: new EventEmitter(), log, geo }
@@ -24,7 +25,9 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.llm = makeLlm(env, db)
   ctx.circles = makeCircles(db)
   ctx.circles.migrate()   // once: want_more → Seek out / Happy to see
-  ctx.people = makePeople(db, env, ctx.events, ctx.circles)
+  ctx.identities = makeIdentities(db, ctx)   // uses ctx.people and ctx.nudges lazily
+  ctx.people = makePeople(db, env, ctx.events, ctx.circles, ctx.identities)
+  ctx.identities.migrate()   // once: mapsSharing's kv google-id map → identities
   ctx.observations = makeObservations(db, ctx)
   ctx.opportunities = makeOpportunities(db, ctx)
   ctx.judge = makeJudge(db, ctx)

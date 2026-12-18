@@ -164,7 +164,8 @@ export async function mountWeb(app, ctx) {
     const me = req.me, fid = req.params.id
     const rel = ctx.people.rel(me.id, fid), f = ctx.people.get(fid)
     if (!rel || !f) return res.status(404).json({ error: 'not a friend' })
-    const inv = ctx.people.invite(me.id, { inviteeName: f.display_name, circle: ctx.circles.of(me.id, fid)[0]?.id || null, tier: rel.tier })
+    // from a shadow's row: the link carries the shadow's id, so accepting it merges the shadow into whoever joins (core/identities.js)
+    const inv = ctx.people.invite(me.id, { inviteeName: f.display_name, circle: ctx.circles.of(me.id, fid)[0]?.id || null, tier: rel.tier, shadowId: isShadow(f) ? f.id : null })
     res.json(inv)
   })
 
@@ -333,7 +334,10 @@ export async function mountWeb(app, ctx) {
     if (!name) return res.status(400).json({ error: 'a name, so the link can say who it\'s for' })
     const circle = req.body?.circle == null ? null : ctx.circles.get(req.me.id, String(req.body.circle))
     if (req.body?.circle != null && !circle) return res.status(400).json({ error: 'not one of your circles' })
-    const inv = ctx.people.invite(req.me.id, { inviteeName: name, circle: circle?.id || null })
+    // shadow: one of my shadows (a friend not on opportune) this link is for; accepting it merges them into whoever joins
+    const shadow = req.body?.shadow == null ? null : ctx.people.friendsOf(req.me.id).find(f => f.id === String(req.body.shadow) && isShadow(f))
+    if (req.body?.shadow != null && !shadow) return res.status(400).json({ error: 'not one of your friends who is off opportune' })
+    const inv = ctx.people.invite(req.me.id, { inviteeName: name, circle: circle?.id || null, shadowId: shadow?.id || null })
     L.info(`${req.me.display_name} made an invite link for ${name} via /app`)
     const lands = circle || ctx.circles.defaultCircle(req.me.id)
     res.json({ name, circle: lands ? { id: lands.id, name: lands.name } : null, ...inv })

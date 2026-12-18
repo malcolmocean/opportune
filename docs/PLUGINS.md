@@ -12,7 +12,8 @@ Every plugin function receives `ctx` first:
 | ctx member | what |
 |---|---|
 | `ctx.db` | sqlite wrapper: `get/all/run/insert/kvGet/kvSet` (see `core/db.js`) |
-| `ctx.people` | `get(id)`, `all()`, `create({displayName, tz})`, `update(id, patch)`, `setProfile(id, {story, dropinNote})` (trimmed, clamped to `STORY_MAX`/`DROPIN_NOTE_MAX`, `''` clears), `identify(channel, externalId)`, `bind(personId, channel, externalId)`, `identities(id)`, `addContacts(ownerId, [{name, emails, phones}])`, `contactName(ownerId, {email})`, `ownersWithContact('email', v)`, `friendsOf(id)` (outgoing edges), `connections(id)` (either direction, with `.outgoing`/`.incoming`), `rel(from,to)` (has `.effectiveGrants`, `.policy` = my per-person override, `.travel` resolved through circles), `setRel(from, to, patch)` (tier/note/grants/via/vouch, `circles: [ids, keys or names]`, `policy`, `travel`; a new edge lands in the owner's default circle), `mutual(a,b)`, `home(id)`, `places(id)`, `addPlace` (name `'home'` also sets `home_place_id`), `invite(id, {inviteeName, circle, tier, ...})`, `peekInvite(code)`, `acceptInvite(code, joinerId)`, `policy(id)`, `nodeUrl` |
+| `ctx.people` | `get(id)`, `all()`, `create({displayName, tz})`, `update(id, patch)`, `setProfile(id, {story, dropinNote})` (trimmed, clamped to `STORY_MAX`/`DROPIN_NOTE_MAX`, `''` clears), `identify(channel, externalId)`, `bind(personId, channel, externalId, meta, {verified = true})` (pass `verified: false` for a value the person only typed in), `identities(id)` (own identities; rows have `channel/external_id` and `kind/value/verified`), `addContacts(ownerId, [{name, emails, phones}])`, `contactName(ownerId, {email})`, `ownersWithContact('email', v)`, `friendsOf(id)` (outgoing edges), `connections(id)` (either direction, with `.outgoing`/`.incoming`), `rel(from,to)` (has `.effectiveGrants`, `.policy` = my per-person override, `.travel` resolved through circles), `setRel(from, to, patch)` (tier/note/grants/via/vouch, `circles: [ids, keys or names]`, `policy`, `travel`; a new edge lands in the owner's default circle), `mutual(a,b)`, `home(id)`, `places(id)`, `addPlace` (name `'home'` also sets `home_place_id`), `invite(id, {inviteeName, circle, tier, shadowId, ...})` (`shadowId`: my shadow this one-time link is for; accepting it merges them), `peekInvite(code)`, `acceptInvite(code, joinerId)`, `policy(id)`, `nodeUrl` |
+| `ctx.identities` | who is who across channels and sources (`core/identities.js`). `upsert(personId, kind, value, {verified, sourceId, ownerId, meta})` (own: no `ownerId`; owned: the owner whose source saw it), `get`, `of(personId, {ownerId, all})`, `personFor(kind, value, {verified})`, `ownedBy(ownerId, kind, value)` (null when several share it), `ownedAll`, `remove`, `resolveContact(owner, contact, {sourceId})`, `ingestContacts(owner, contacts, {sourceId, observations})`, `makeShadow`, `merge(shadowId, realId, {by})`, `matchShadows(realId)`, `isShadow(p)`, `norm(kind, value)`. See "People from your sources" below |
 | `ctx.circles` | a person's private circles of friends and their nudge policy (`core/circles.js`): `list(owner)`, `of(owner, friend)`, `set(owner, friend, refs)`, `resolve(owner, friend, {kind, effort})` → `{verdict: 'nudge'\|'feed-only'\|'never', circles, source, travel}`, `allows(owner, friend, kind)`, `friendsFor(owner, kind, friends?)` (drops `never`, most eager first), `travel(owner, friend)` |
 | `ctx.observations` | `ingest(personId, sourceId, obs[])`, `latest(personId, kind, {within, activeOnly})`, `recent(personId, {kinds, since, limit})`, `eventsIn(personId, startIso, endIso)` |
 | `ctx.query` | `ask({from,to,kind,text,window})`, `fanout(from, {...})` |
@@ -21,7 +22,7 @@ Every plugin function receives `ctx` first:
 | `ctx.llm` | `complete({system,messages})`, `json({...})`, `agent({system,messages,tools})`; `ctx.llm.enabled` |
 | `ctx.sources` | `forPerson(id)`, `connect(personId, sourceId, config)`, `ingestUrl(sourceConfig)` |
 | `ctx.geo` | `distanceM(a,b)`, `fmtDistance`, `minutesAgo` |
-| `ctx.events` | EventEmitter: `nudge:response`, `query:answered`, `federation:suggest`, `identity:bound` {personId, channel, externalId}, `contacts:added` |
+| `ctx.events` | EventEmitter: `nudge:response`, `query:answered`, `federation:suggest`, `identity:bound` {personId, kind, value, channel, externalId} (own identities only), `person:merged` {shadowId, realId, by: 'invite'\|'match'\|'owner', owners}, `contacts:added` |
 | `ctx.plugins` | all loaded manifests by kind and id |
 | `ctx.log(name)` | logger |
 
@@ -57,6 +58,29 @@ export default {
   async ingest?(ctx, person, config, body, req) → Observation[],   // POST /ingest/:id/:token
 }
 ```
+### People from your sources (shadows)
+
+Many sources see people who are not the owner: Maps contacts, Google contacts, Partiful guests, tweeters. Do not
+create people yourself. Hand each one to core, which finds the existing person or makes a **shadow** (a friend not on
+opportune, in none of the owner's circles: feed only) and merges it into the real person when they join:
+
+```js
+const r = await ctx.identities.ingestContacts(owner, contacts.map(c => ({
+  name: c.fullName, nickname: c.nick, pictureUrl: c.photo,
+  ids: [{ kind: 'googleContactId', value: c.id }, ...c.emails.map(value => ({ kind: 'email', value })), ...],
+  note: 'in your Google contacts',          // the owner's note on a new shadow's edge
+})), {
+  sourceId: 'googleContacts',
+  observations: (person, contact) => [],    // what to ingest under that person's id (optional)
+})
+// r: { ingested, skipped, created: [names], matched: [names], people: [{ person, created }] }
+```
+or one at a time with `ctx.identities.resolveContact(owner, contact, { sourceId })` → `{ person, created }`.
+Put a stable id from your service in `ids` (its own `kind`), not only email/phone: it is how the same contact is found
+again after a rename, and it keeps two contacts with one shared landline apart. Emails and phones from a source are
+never treated as verified; only an identity the person proved themself (`ctx.people.bind`, default `verified: true`)
+merges a shadow. `sources/mapsSharing` is the worked example.
+
 Setup `type`: `text | secret | url | choice | install-app`. For `install-app`, onboarding
 shows `ctx.sources.ingestUrl(sourceConfig)` for the person to paste into the app.
 

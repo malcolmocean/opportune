@@ -44,7 +44,7 @@ export default {
     } catch (e) {
       // A dead token (app uninstalled, token rotated) will never work again: drop it so the next nudge goes via telegram.
       if (['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument'].includes(e.code)) {
-        ctx.db.run('delete from identities where channel = ? and external_id = ?', 'fcm', identity.external_id)
+        ctx.identities.remove('fcm', identity.external_id)
         ctx.log('fcm').warn(`dropped dead token for ${person.display_name} (${e.code})`)
       }
       throw e
@@ -110,7 +110,7 @@ export async function handleAppPayload(ctx, person, body, config = {}) {
     // { on: true, minutes?, note? } → open for `minutes` (default CALLME_DEFAULT_MIN). { on: false } holds until the next one.
     // phone: the number friends call. Saved as the person's phone identity (the same one Telegram's "share contact" sets).
     const c = body.callme
-    if (typeof c.phone === 'string' && /\d{6,}/.test(c.phone.replace(/\D/g, ''))) ctx.people.bind(person.id, 'phone', c.phone.trim().slice(0, 40), { from: 'callme' })
+    if (typeof c.phone === 'string' && /\d{6,}/.test(c.phone.replace(/\D/g, ''))) ctx.people.bind(person.id, 'phone', c.phone.trim().slice(0, 40), { from: 'callme' }, { verified: false })   // typed in, not proved: never merges shadows
     const min = Math.min(Math.max(Number(c.minutes) > 0 ? Number(c.minutes) : CALLME_DEFAULT_MIN, 5), CALLME_MAX_MIN)
     const note = typeof c.note === 'string' && c.note.trim() ? c.note.trim().slice(0, 140) : null
     out.push(c.on ? { kind: 'callme', at: new Date().toISOString(), until: new Date(Date.now() + min * 60e3).toISOString(), data: { on: true, note } }

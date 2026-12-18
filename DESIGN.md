@@ -148,7 +148,36 @@ resolve(me → friend, kind, effort):
 A new trigger needs no new setting. Travel folds in the same way: per-person, else the highest of the friend's
 circles, else 1. Grants stay on the edge (with tier): they are what the friend may do with my data, and circles are
 what I get nudged about. Migration: `want_more` 1 → Seek out, 0 → Happy to see; a travel other than 1 became the
-per-person travel. A Maps-sharing shadow lands in no circle (feed-only) until its owner picks one.
+per-person travel. A shadow (any source's; see Identities) lands in no circle (feed-only) until its owner picks one.
+
+### Identities and shadow people (Dec 2026)
+`core/identities.js` (`ctx.identities`). One table, `identities(person_id, kind, value, verified, source_id, owner_id,
+meta)`, with two kinds of row:
+- **Own** (`owner_id` null): the person's own handles: telegram, fcm, email, phone. One person per (kind, value).
+  `verified` = they proved it (a sign-in link, Telegram's own-contact share, a channel token, their own Gmail). A phone
+  typed into the app is not verified. Channels find people by these (`people.identify/bind` wrap them).
+- **Owned** (`owner_id` set): what one owner's source saw for someone in their world: `mapsShareId`, `googleContactId`,
+  `partifulUserId`, `twitter`, an email or phone from their contacts. Usually one person per (owner, kind, value), but
+  two contacts can share one (a family landline), and then each keeps its row.
+
+A **shadow** is a friend who is not on opportune: a person row (`onboarding.step = 'shadow'`) plus the owner's edge,
+in none of the owner's circles, so it shows in the feed and nothing nudges until the owner acts. Each owner has their own
+shadow of a friend. Every source makes shadows the same way: `ctx.identities.resolveContact` / `ingestContacts`
+(a source id the owner's sources recorded → an email/phone recorded for exactly one person → a member who verified that
+email/phone → a friend with that name → a new shadow).
+
+**Merge** moves a shadow into the real person: each owner's edge (an edge already there wins; circles join),
+observations, identities, circle memberships, opportunities, decisions, nudges, query and chat logs. The shadow row
+stays as an alias: `people.get(shadowId)` returns the real person. A merge happens:
+- when an invite made from the shadow's row is accepted (`invites.shadow_id`). No guessing. The invite's circle
+  applies; with none, the circles the owner gave the shadow; with none, the owner's default circle.
+- when the real person gets a **verified** email or phone that an owner recorded for exactly one shadow. The owner's
+  circles for the shadow stay, else the default circle. The edge gives **no grants** (`via.shadow.grantsLocked`) until
+  the owner invites them: connection still starts with an invite. The owner gets a `contactJoined` opportunity.
+- when the match is ambiguous (several of one owner's shadows match, or the shadow also matches another member), the
+  owner is asked "which one is them?" (`merge:<shadowId>` / `merge:none`). Nothing guesses.
+
+Several owners may shadow the same friend; on join, all their edges land on the real person.
 
 ### Policy
 Per person: tier defaults, quiet hours, max nudges/day, drop-in default windows,

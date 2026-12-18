@@ -163,6 +163,7 @@ test('invite link for a shadow friend', async () => {
   assert.equal(inv.inviter_id, me.id)
   assert.equal(inv.invitee_name, 'Maps Person')
   assert.equal(inv.circle_id, ctx.circles.byKey(me.id, 'seek').id, 'the link carries my circle for them')
+  assert.equal(inv.shadow_id, shadow.id, 'and the shadow, so accepting it merges them (core/identities.js)')
 })
 
 test('rate a decision, only my own', async () => {

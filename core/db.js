@@ -22,13 +22,19 @@ create table if not exists people (
   onboarding json not null default '{}',
   created_at text not null
 );
-create table if not exists identities (
+create table if not exists identities (   -- core/identities.js: who is who, across channels and sources
   person_id text not null references people(id),
-  channel text not null,            -- 'telegram' | 'fcm' | 'email'
-  external_id text not null,
-  meta json default '{}',
-  primary key (channel, external_id)
+  kind text not null,               -- telegram | fcm | email | phone | mapsShareId | googleContactId | partifulUserId | twitter | ...
+  value text not null,              -- normalized (core/identities.js norm)
+  verified integer not null default 0,   -- 1: the person proved it (sign-in link, Telegram's own contact, a channel token); only these merge shadows
+  source_id text,                   -- the source or channel that recorded it
+  owner_id text references people(id),   -- null: the person's own (one person per kind+value); else the owner whose source saw it (several people may share one, e.g. a landline)
+  meta json not null default '{}',
+  created_at text not null
 );
+create unique index if not exists identities_self on identities(kind, value) where owner_id is null;
+create unique index if not exists identities_owned on identities(owner_id, kind, value, person_id) where owner_id is not null;
+create index if not exists identities_person on identities(person_id);
 create table if not exists source_configs (
   id text primary key,
   person_id text not null references people(id),
@@ -193,11 +199,12 @@ const MIGRATIONS = [
   ['invites', 'max_uses', `integer not null default 1`],   // >1: a party link (one QR, many people)
   ['invites', 'uses', `integer not null default 0`],       // rows from before this column count used_by as one use
   ['invites', 'label', 'text'],                            // what a party link is for ("Saturday's party", "cards")
-  ['invites', 'kind', 'text'],
-  ['opportunities', 'not_before', 'text'],
+  ['invites', 'kind', 'text'],                             // party links: 'print' (flyer, cards) or 'phone' (the QR sheet in the app); null for one-time invites
+  ['opportunities', 'not_before', 'text'],                 // held until then (an ask about tomorrow waits for 5pm; quiet hours hold to their end); null = judge now
   ['opportunities', 'effort', 'text'],                    // very-cheap | cheap | some: the trigger's, else KIND_EFFORT (core/circles.js)
   ['relationships', 'policy', `json not null default '{}'`],   // per-person override of circle policy: { nudgeUpTo, kinds, travel }
-  ['invites', 'circle_id', 'text'],                        // the inviter's circle for the joiner; null = their default circle               // held until then (an ask about tomorrow waits for 5pm; quiet hours hold to their end); null = judge now                             // party links: 'print' (flyer, cards) or 'phone' (the QR sheet in the app); null for one-time invites
+  ['invites', 'circle_id', 'text'],                        // the inviter's circle for the joiner; null = their default circle
+  ['invites', 'shadow_id', 'text'],                        // made from a shadow's row: accepting merges that shadow into the joiner (core/identities.js)
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {
@@ -205,9 +212,33 @@ export function openDb(path = process.env.DB_PATH || './data/opportune.db') {
   const db = new DatabaseSync(path)
   db.exec('pragma journal_mode = wal')
   db.exec('pragma foreign_keys = on')
+  const oldIdentities = identitiesV1(db)
   db.exec(SCHEMA)
   migrate(db)
+  if (oldIdentities) copyIdentitiesV1(db)
   return wrap(db)
+}
+
+// identities v1 was (person_id, channel, external_id, meta), one row per channel binding. v2 (core/identities.js) adds
+// kind/value/verified/source_id/owner_id so sources can record a shadow's email, phone or Maps id per owner.
+// The old table is renamed before SCHEMA runs (its indexes need the new columns), then copied over and dropped.
+function identitiesV1(db) {
+  const cols = db.prepare('pragma table_info(identities)').all().map(c => c.name)
+  if (!cols.includes('channel')) return false
+  db.exec('alter table identities rename to identities_v1')
+  return true
+}
+function copyIdentitiesV1(db) {
+  db.exec('begin')
+  try {
+    // a phone typed into the app (meta.from = 'callme') is the person's say-so, not proof; Telegram's own-contact share and the rest are
+    db.exec(`insert or ignore into identities (person_id, kind, value, verified, source_id, owner_id, meta, created_at)
+      select person_id, channel, external_id,
+        case when channel = 'phone' and json_extract(coalesce(meta, '{}'), '$.from') = 'callme' then 0 else 1 end,
+        channel, null, coalesce(meta, '{}'), '${now()}' from identities_v1`)
+    db.exec('drop table identities_v1')
+    db.exec('commit')
+  } catch (e) { db.exec('rollback'); throw e }
 }
 
 function migrate(db) {

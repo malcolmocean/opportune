@@ -3,7 +3,7 @@
 //
 // Twist: the observations this source produces are mostly about OTHER people (the contacts),
 // not the owner. poll() ingests each contact's location directly under that contact's person
-// id (matching an existing friend by name, or creating a "shadow" person), and returns only
+// id (core/identities.js: an existing friend, or a "shadow" person), and returns only
 // the owner's own location, which core ingests for the owner as usual.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -108,52 +108,36 @@ const tryJson = s => { try { return JSON.parse(String(s || '').trim()) } catch {
 
 // ---------- contacts → people → observations ----------
 
-// For each contact: resolve to a person, skip if we already have this fix, ingest under their id.
-// sourceId labels the observations (sources/mapperWrapper reuses this); the google id → person map is shared.
+// Contacts go through core (ctx.identities.ingestContacts): the Maps share id is an owned identity (kind mapsShareId),
+// so matching, shadow people and merges on join work the same as for every other source. sourceId labels the
+// observations (sources/mapperWrapper reuses this); the share id → person map is per owner, shared by both sources.
 export async function ingestContacts(ctx, owner, contacts = [], sourceId = SOURCE_ID) {
-  const summary = { ingested: 0, skipped: 0, created: [], matched: [] }
-  for (const c of contacts) {
-    if (c?.lat == null || c?.lng == null) { summary.skipped++; continue }
-    const { person, created } = resolveContact(ctx, owner, c)
-    if (created) summary.created.push(person.display_name)
-    else summary.matched.push(person.display_name)
-    const obs = toObservation(ctx, owner, person, c)
-    const last = ctx.observations.latest(person.id, 'location')
-    if (last && last.at === obs.at) { summary.skipped++; continue }
-    const rows = await ctx.observations.ingest(person.id, sourceId, [obs])
-    if (rows.length) summary.ingested++
-    else summary.skipped++
-  }
-  return summary
+  const located = contacts.filter(c => c?.lat != null && c?.lng != null)
+  const r = await ctx.identities.ingestContacts(owner, located.map(asContact), {
+    sourceId,
+    observations: (person, c) => {
+      const obs = toObservation(ctx, owner, person, c.raw)
+      const last = ctx.observations.latest(person.id, 'location')
+      return last && last.at === obs.at ? [] : [obs]
+    },
+  })
+  r.skipped += contacts.length - located.length
+  return r
 }
 
-// Existing friend whose display name matches the contact's full name (case-insensitive), else a shadow person.
-// Remembers google id → person id in kv so renames on either side don't mint duplicates.
-export function resolveContact(ctx, owner, contact) {
-  const key = contact.id ? `${SOURCE_ID}:${owner.id}:${contact.id}` : null
-  if (key) {
-    const knownId = ctx.db.kvGet(key)
-    const known = knownId && ctx.people.get(knownId)
-    if (known) return { person: known, created: false }
-  }
-  const friends = ctx.people.friendsOf(owner.id)
-  let person = friends.find(f => sameName(f.display_name, contact.fullName))
-    || friends.find(f => contact.nickname && sameName(f.display_name, contact.nickname))
-  let created = false
-  if (!person) {
-    const displayName = (contact.fullName || contact.nickname || '').trim() || `Maps contact ${String(contact.id || '').slice(-6) || '?'}`
-    person = ctx.people.create({ displayName, tz: owner.tz })
-    ctx.people.update(person.id, { onboarding: { step: 'shadow', via: SOURCE_ID, ownerId: owner.id, googleId: contact.id || null, pictureUrl: contact.pictureUrl || null } })
-    // in no circle: it can show in the feed, but nothing nudges until the owner puts them in one
-    ctx.people.setRel(owner.id, person.id, { tier: 'friend', circles: [], note: 'shares Google Maps location with you' })
-    created = true
-  }
-  if (key) ctx.db.kvSet(key, person.id)
-  return { person, created }
+// The existing friend or shadow for this Maps contact (see core/identities.js resolveContact).
+export function resolveContact(ctx, owner, contact, sourceId = SOURCE_ID) {
+  return ctx.identities.resolveContact(owner, asContact(contact), { sourceId })
 }
 
-const sameName = (a, b) => !!a && !!b && norm(a) === norm(b)
-const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, ' ')
+// a Maps contact → core's contact shape
+const asContact = c => ({
+  name: c.fullName, nickname: c.nickname, pictureUrl: c.pictureUrl || null, raw: c,
+  fallbackName: `Maps contact ${String(c.id || '').slice(-6) || '?'}`,
+  ids: c.id ? [{ kind: 'mapsShareId', value: c.id }] : [],
+  note: 'shares Google Maps location with you',
+  shadowExtra: { googleId: c.id || null },
+})
 
 // One location observation; placeName comes from the person's own places or the owner's (prefixed with the owner's name).
 export function toObservation(ctx, owner, person, c) {

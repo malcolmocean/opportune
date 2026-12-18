@@ -10,6 +10,7 @@ import { TOOLS, toolUrl } from '../core/tools.js'
 import { SERVICES as GOOGLE_SERVICES } from '../core/google.js'
 import QRCode from 'qrcode'
 import { mountChannelsApi } from './channels.js'
+import { issueSignIn } from '../channels/email/index.js'
 
 // Web surface: /app (web/app.js) is the whole UI: porchlight, nudges, people, sources, review, map, settings.
 // /api/manage/* and /api/app/* are its JSON, authenticated by one token (a manage token or the app's own ingest token).
@@ -22,6 +23,7 @@ const LOCATION_WINDOW_MS = 3 * 3600e3
 const MAX_MULTIPLE = 30     // webhook endpoints per person
 const PARTY_MAX_USES = 200   // a leaked flyer can't make more friends than this
 const LINK_KINDS = ['print', 'phone']
+const HANDOFF_TTL_MS = 10 * 60e3   // a sign-in hand-off code (Safari → the Home Screen app) lives this long, and works once
 const isShadow = p => p?.onboarding?.step === 'shadow'
 
 // Generate (or reuse) a manage token for a person.
@@ -349,6 +351,7 @@ export async function mountWeb(app, ctx) {
       telegramLinked,
       telegramLink: telegramLinked ? null : ctx.plugins.channels.telegram?.deepLink?.(ctx, `link-${sc.token}`) || null,
       pushBound: identities.some(i => i.channel === 'fcm'),
+      appPlatform: appInstalled ? sc.config.device.platform : null,   // 'android' | 'ios'
       appInstalled,   // the shell has registered from a phone, so location and push are covered from there even when this session is a browser
       locationPostUrl: loc ? ctx.sources.ingestUrl(loc) : null,
       contactsSynced: ctx.db.get('select count(*) c from contacts where owner_id = ?', me.id)?.c ?? 0,
@@ -514,6 +517,15 @@ export async function mountWeb(app, ctx) {
 
   appApi.get('/corrections', (req, res) => {
     res.json(ctx.observations.recent(req.me.id, { kinds: ['correction'], limit: 20 }).map(r => ({ id: r.id, ...r.data, at: r.at })))
+  })
+
+  // Sign-in hand-off: a signed-in page makes a one-time code (10 min) that another sign-in place redeems with
+  // POST /app/claim. The case it is for: an iPhone Home Screen app has its own storage, so the person who added it from
+  // Safari is signed out there. Safari shows the code; the Home Screen app's sign-in takes it (it can paste it).
+  appApi.post('/handoff', (req, res) => {
+    const code = issueSignIn(ctx, req.me, { ttlMs: HANDOFF_TTL_MS, handoff: true })
+    L.info(`${req.me.display_name} made a sign-in hand-off code`)
+    res.json({ code, expiresAt: new Date(Date.now() + HANDOFF_TTL_MS).toISOString() })
   })
 
   mountChannelsApi(appApi, ctx)   // Settings → where nudges reach you (web/channels.js)

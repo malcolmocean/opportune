@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-page="site" data-look-fixed="cutpaper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#efe2c8">
+<title>opportune · get it on your phone</title>
+<meta name="description" content="opportune on Android, on iPhone, in any browser, and the tools for people who like to tinker.">
+<link rel="icon" type="image/png" sizes="32x32" href="/web/favicon-32.png">
+<link rel="icon" type="image/png" sizes="384x384" href="/web/icon.png">
+<link rel="apple-touch-icon" href="/web/apple-touch-icon.png">
+<link rel="manifest" href="/web/app.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/look.css">
+<script src="/web/looks/looks.js"></script>
+<!-- "Get opportune", served at /get (web/get.js). Always the cut paper look. Everything that changes (the APK, its
+     version, the QR codes, the tool links under TOOLS_ORG) comes from GET /api/get; with no APK published the Android
+     card says so, and with TOOLS_ORG unset the tool cards have no links. The card for the visitor's phone goes first. -->
+<style>
+  .gt-head { padding-top: 40px }
+  .gt-head .lp-lede { max-width: 54ch }
+  .gt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 34px 28px; margin-top: 36px; align-items: start }
+  .gt-card { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px; padding: 28px 22px 22px; filter: var(--drop, none) }
+  .gt-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper, var(--card)); clip-path: polygon(0 4px, 62% 0, 100% 5px, calc(100% - 4px) 100%, 4px calc(100% - 3px)) }
+  .gt-card:nth-child(2n) { transform: rotate(.4deg) } .gt-card:nth-child(2n)::before { clip-path: polygon(3px 0, 100% 4px, calc(100% - 2px) calc(100% - 5px), 0 100%) }
+  .gt-card[data-mine] .gt-tag { display: inline-block }
+  .gt-tag { display: none; position: absolute; left: -8px; top: -12px; padding: 4px 11px 5px; font-size: 13px; font-weight: 700; background: var(--window, #ffd257); color: var(--ink, #1f3a5c); transform: rotate(-2deg) }
+  .gt-card h3 { font-size: 24px }
+  .gt-card p, .gt-card li { color: var(--muted); font-size: 16px; line-height: 1.45 }
+  .gt-card ol { margin: 0; padding-left: 20px } .gt-card li { margin-bottom: 6px } .gt-card li b { color: var(--fg) }
+  .gt-card .lp-cta { margin-top: 8px; gap: 14px }
+  .gt-meta { font-size: 14px !important }
+  .gt-qr { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; margin-top: 4px }
+  .gt-qr .code { background: #fff; padding: 8px; width: 112px; height: 112px } .gt-qr .code svg { width: 100%; height: 100%; display: block }
+  .gt-qr p { font-size: 14px } .gt-qr[hidden] { display: none }
+  .gt-soon { font-size: 14px !important; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 4px }
+  .gt-tools { padding-top: 56px } .gt-tools .lp-sub { max-width: 60ch }
+  .gt-tools .gt-card::before { background: var(--paper-2, var(--card)) }
+  .gt-tools code { font-size: 14px }
+  .gt-off { font-style: italic }
+  .share { display: inline-block; width: 15px; height: 18px; vertical-align: -3px }
+  @media (prefers-color-scheme: dark) { .gt-qr .code { background: #fff } }
+</style>
+</head>
+<body>
+<header class="lp-top">
+  <a class="brand" href="/"><img src="/web/icon.png" alt="" width="30" height="30"><span>opportune</span></a>
+  <nav><a href="/">Home</a><a href="/privacy">Privacy</a><a class="lp-btn small" href="/app">Open the app</a></nav>
+</header>
+
+<main id="top">
+  <section class="gt-head">
+    <h1>Get opportune <em>on your phone.</em></h1>
+    <p class="lp-lede">opportune is a web app: it works in any browser. On a phone it is better as an app, because it can show you nudges and, on Android, notice where you are while it is closed.</p>
+
+    <div class="gt-grid" id="cards">
+      <article class="gt-card" id="android" data-pid="get-android">
+        <span class="gt-tag">Your phone</span>
+        <h3>Android</h3>
+        <p>The app. It sends your rough whereabouts in the background, shows nudges with buttons, and has a porchlight widget for your home screen.</p>
+        <div id="androidBody"><p class="gt-meta">Looking for the newest version…</p></div>
+      </article>
+
+      <article class="gt-card" id="iphone" data-pid="get-iphone">
+        <span class="gt-tag">Your phone</span>
+        <h3>iPhone</h3>
+        <p>Put opportune on your Home Screen. Then it opens like an app and can show nudges (iOS 16.4 or later).</p>
+        <ol>
+          <li>Open <b id="appUrl">opportune.club/app</b> in <b>Safari</b> and sign in.</li>
+          <li>Tap <b>Share</b> <svg class="share" viewBox="0 0 15 18" aria-label="the Share icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 1v10M4 4.5 7.5 1 11 4.5"/><path d="M5 7H2v10h11V7h-3"/></svg>, then <b>Add to Home Screen</b>.</li>
+          <li>In Safari, go to Settings → You and tap <b>Show a code</b> next to "Sign in on another device". Tap the code to copy it.</li>
+          <li>Open opportune from your Home Screen, tap <b>I'm signed in somewhere else</b>, then <b>Paste</b>. The code works once, for 10 minutes.</li>
+        </ol>
+        <p class="gt-soon">A real iPhone app (with location in the background) comes later, through TestFlight. Until then, <span id="iphoneLocation">MapperWrapper or Overland can send your location</span>.</p>
+      </article>
+
+      <article class="gt-card" id="browser" data-pid="get-browser">
+        <span class="gt-tag">Your computer</span>
+        <h3>Any browser</h3>
+        <p>Everything except background location: your porchlight, nudges, people, sources and settings. Chrome, Edge and Firefox can also show notifications.</p>
+        <div class="lp-cta"><a class="lp-btn" href="/app">Open the app</a></div>
+        <div class="gt-qr" id="pageQr" hidden><div class="code" id="pageQrCode"></div><p>On your computer now? Scan this with your phone's camera to open this page there.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="gt-tools" id="tools">
+    <h2>For people who like to tinker</h2>
+    <p class="lp-sub">These run on your own computer or send from your own scripts. Each one brings more of your life in, so opportune notices more chances to see your friends.</p>
+    <div class="gt-grid" id="toolCards">
+      <article class="gt-card" data-pid="get-webhooks">
+        <h3>Webhooks</h3>
+        <p>Make a secret URL in the app (Settings → Sources → Webhook) and send to it from Zapier, Home Assistant, iOS Shortcuts or a script. Send our shape, or any JSON and let AI read it.</p>
+        <div class="lp-cta"><a class="lp-link" href="/app#sources">Make a webhook</a></div>
+      </article>
+    </div>
+    <p class="lp-small gt-off" id="toolsOff" hidden>MapperWrapper (Google Maps location sharing) and pairtaifail (Partiful) are coming soon.</p>
+  </section>
+</main>
+
+<script type="module">
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const ua = navigator.userAgent
+const isAndroid = /Android/i.test(ua)
+const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const mine = isAndroid ? 'android' : isIos ? 'iphone' : 'browser'
+$('#' + mine).dataset.mine = ''
+$('#cards').prepend($('#' + mine))   // the visitor's own phone first
+$('#appUrl').textContent = `${location.host}/app`
+
+const mb = n => n ? `${(n / 1048576).toFixed(1)} MB` : ''
+const when = iso => iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+let info = null
+try { const r = await fetch('/api/get'); if (r.ok) info = await r.json() } catch {}
+
+const a = info?.android
+$('#androidBody').innerHTML = a ? `
+  <div class="lp-cta"><a class="lp-btn" href="${esc(a.url)}" download>Download the app</a></div>
+  <p class="gt-meta">Version ${esc(a.versionName)}${a.size ? ` · ${mb(a.size)}` : ''}${a.publishedAt ? ` · ${when(a.publishedAt)}` : ''}${a.notes ? `<br>${esc(a.notes)}` : ''}</p>
+  <ol>
+    <li>Tap <b>Download the app</b>, then open the file.</li>
+    <li>If Android asks, let your browser <b>install unknown apps</b>, then tap <b>Install</b>.</li>
+    <li>Open opportune and sign in. Pick <b>Allow all the time</b> for location.</li>
+  </ol>
+  ${isAndroid ? '' : `<div class="gt-qr"><div class="code">${info.androidQrSvg}</div><p>Scan with your Android phone's camera to download it there.</p></div>`}
+  <p class="gt-soon">The app checks for a new version each time it opens, and offers it to you.</p>`
+  : '<p class="gt-meta">The Android app is not published on this node yet. Use the browser for now.</p>'
+
+if (!isAndroid && !isIos && info?.pageQrSvg) { $('#pageQrCode').innerHTML = info.pageQrSvg; $('#pageQr').hidden = false }
+
+const tools = info?.tools || []
+for (const t of tools) {
+  const card = document.createElement('article')
+  card.className = 'gt-card'; card.dataset.pid = `get-${t.id}`
+  card.innerHTML = `<h3>${esc(t.name)}</h3><p>${esc(t.what[0].toUpperCase() + t.what.slice(1))}. ${t.id === 'mapperwrapper' ? 'On iPhone, this is the way to send your own location in the background.' : 'Read only: it never answers or invites for you.'}</p>
+    <div class="lp-cta"><a class="lp-link" href="${esc(t.url)}">Get ${esc(t.name)}</a><a class="lp-link" href="/app#sources">Connect it</a></div>`
+  $('#toolCards').append(card)
+}
+$('#toolsOff').hidden = tools.length > 0
+if (!tools.some(t => t.id === 'mapperwrapper')) $('#iphoneLocation').textContent = 'Overland (free, in the App Store) can send your location; the app shows you how under Sources'
+</script>
+</body>
+</html>

@@ -120,6 +120,31 @@ Or open `apps/android` in Android Studio and press Run. Debug builds have WebVie
      -d '{"kind":"test","participants":["<personId>"],"summary":"Eileen is home and open, a block away."}'
    ```
 
+### 5. Publish it for friends (`/get`)
+
+```sh
+NOTES="what changed" scripts/release-android.sh                  # local node: data/downloads/android/
+NOTES="what changed" scripts/release-android.sh 157.230.169.110  # the box: /opt/opportune/data/downloads/android/
+```
+
+It builds the APK, writes `release.json` (versionCode, versionName, sha256, size, notes) and copies both where the
+node serves them: `/get` shows a download button and a QR code, and `/download/android/opportune.apk` is always the
+newest. Raise `versionCode` and `versionName` in `app/build.gradle.kts` before each release: the app inside the
+shell checks `GET /app/android/latest` on each start and shows "A new version of the app is out" when the number is
+higher. The person taps it, the browser downloads the APK, and Android installs it over the old one.
+
+**Release key.** Android installs an update only over an APK signed with the same key. Without
+`apps/android/keystore.properties` the script publishes a debug build signed with this Mac's
+`~/.android/debug.keystore` (back that file up: lose it, and every phone must uninstall to update). For a real key:
+
+```sh
+keytool -genkeypair -v -keystore apps/android/opportune-release.jks -alias opportune -keyalg RSA -keysize 2048 -validity 10000
+printf 'storeFile=opportune-release.jks\nstorePassword=…\nkeyAlias=opportune\nkeyPassword=…\n' > apps/android/keystore.properties
+```
+
+Both files are gitignored. Phones with the debug build must uninstall once to move to the release key. Add the new
+key's SHA-256 to `ANDROID_CERT_SHA256` for App Links (`keytool -list -v -keystore … | grep SHA256`).
+
 ## Payloads the shell sends
 
 | When | Body |

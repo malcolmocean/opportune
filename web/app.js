@@ -52,6 +52,7 @@ let manage = null      // GET /api/manage/me: friends, sources, decisions, nudge
 let perms = null       // native permissions, or the browser's best guess
 let extraNudges = []   // pushed in by the shell while open (onNativeNudge), until the next refresh has them
 let mapHandle = null, refreshT = null
+let appUpdate = null    // a newer Android APK than this shell (checkAppUpdate), shown on Home
 
 async function req(url, { method = 'GET', body, auth = true } = {}) {
   const r = await fetch(url, { method, headers: { ...(auth && token ? { 'x-manage-token': token } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
@@ -175,13 +176,22 @@ function renderOnboard(msg) {
       code.focus()
     }))
     way('email', 'Sign in with email', 'A link in your inbox, no password.', form) }
-  // 4. telegram claim
+  // 4. a code from a device that is signed in (POST /api/app/handoff there): the way in for the iPhone Home Screen app
+  { const e = err(), code = h('input', { type: 'text', class: 'code', name: 'code', placeholder: '6 letters', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: 6 })
+    const paste = navigator.clipboard?.readText && h('button', { type: 'button', class: 'btn small ghost', onclick: async () => {
+      try { const t = (await navigator.clipboard.readText()).trim().toUpperCase(); if (/^[A-Z0-9]{6}$/.test(t)) { code.value = t; form.requestSubmit() } else e.textContent = 'no code on the clipboard' } catch { e.textContent = 'type the code instead' }
+    } }, 'Paste')
+    const form = h('form', {}, h('p', { class: 'small muted', style: 'margin:0' }, isIos() && isStandalone() ? 'In Safari, open opportune, go to Settings → You → Sign in on another device, and copy the code.' : 'Where you are signed in, go to Settings → You → Sign in on another device. It shows a code.'),
+      h('div', { style: 'display:flex;gap:8px;align-items:center' }, code, paste), e, h('button', { type: 'submit', class: 'btn block' }, 'Sign in'))
+    form.addEventListener('submit', submit(form, e, () => claim(code.value.trim(), { typed: true })))
+    way('handoff', 'I\'m signed in somewhere else', isIos() && isStandalone() ? 'In Safari, say. It gives you a code for here.' : 'On another phone, a laptop or Safari: it gives you a code.', form) }
+  // 5. telegram claim
   { const e = err(), code = h('input', { type: 'text', class: 'code', name: 'code', placeholder: '6 letters', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: 6 })
     const form = h('form', {}, h('p', { class: 'small muted', style: 'margin:0' }, 'Send ', h('code', {}, '/sources'), ' to the bot, pick the app, and type the code it shows. It lasts 15 minutes.'), code, e, h('button', { type: 'submit', class: 'btn block ghost' }, 'Link'))
     form.addEventListener('submit', submit(form, e, () => claim(code.value.trim(), { typed: true })))
     way('telegram', 'I already use the Telegram bot', 'Same person, now with a porchlight on your phone.', form) }
 
-  open(invite ? 'invite' : 'fresh')
+  open(invite ? 'invite' : isIos() && isStandalone() && !isNative ? 'handoff' : 'fresh')   // the Home Screen app: its person is almost always signed in in Safari
   root.append(h('div', { class: 'nodeline' }, `node: ${nodeHost} · `, h('button', { class: 'link', onclick: () => {
     const v = prompt('Your node\'s address (your friends\' invites tell you theirs):', `https://${nodeHost}`)
     if (!v) return
@@ -282,6 +292,10 @@ function renderHome() {
   const me = state.me, pl = me.porchlight
   const hello = ls.get('opportune.hello')
   if (hello) root.append(h('div', { class: 'banner' }, hello, h('button', { class: 'x', 'aria-label': 'dismiss', onclick: e => { ls.set('opportune.hello', null); e.target.closest('.banner').remove() } }, '×')))
+  if (appUpdate && ls.get('opportune.updateSkip') !== String(appUpdate.versionCode)) root.append(h('div', { class: 'banner', 'data-pid': 'app-update' },
+    h('span', {}, `A new version of the app is out (${appUpdate.versionName}). `, appUpdate.notes ? h('span', { class: 'small muted' }, appUpdate.notes, ' ') : null,
+      h('button', { class: 'link', onclick: () => bridge.openExternal(appUpdate.url) }, 'Download it'), ', then open the file to install.'),
+    h('button', { class: 'x', 'aria-label': 'not now', onclick: e => { ls.set('opportune.updateSkip', String(appUpdate.versionCode)); e.target.closest('.banner').remove() } }, '×')))
   root.append(...[controlsRow(), householdCard(), summaryCard()].filter(Boolean))
 
   if (isNative && !perms?.notifications) {
@@ -1037,9 +1051,9 @@ function sourceCard({ m, sc, kind }) {
   card.append(h('div', { class: 'head' }, h('div', { class: 'name' }, m.name), tag))
 
   if (m.id === 'opportuneApp') {
-    if (kind === 'connected') card.append(h('p', { class: 'desc' }, isNative ? 'Location, notifications and contacts come through this app. Nothing to paste anywhere.' : 'An Android phone is registered for push and background location.'))
-    else card.append(h('p', { class: 'desc' }, 'Background location and nudges with yes/veto buttons, from your pocket. This browser already counts as the app for everything else.'),
-      h('div', { class: 'foot' }, h('button', { class: 'btn small', onclick: () => bridge.openExternal('https://github.com/malcolmocean/opportune/tree/main/apps/android') }, 'Get the Android app'), declineBtn(m.id)))
+    if (kind === 'connected') card.append(h('p', { class: 'desc' }, isNative ? 'Location, notifications and contacts come through this app. Nothing to paste anywhere.' : `Your ${session.appPlatform === 'ios' ? 'iPhone' : 'phone'} has the app, for background location and nudges.`))
+    else card.append(h('p', { class: 'desc' }, isIos() ? 'The iPhone app is not out yet. Put opportune on your Home Screen for nudges; for location in the background, use Overland below.' : 'Background location and nudges with yes/veto buttons, from your pocket. This browser already counts as the app for everything else.'),
+      h('div', { class: 'foot' }, h('button', { class: 'btn small', onclick: () => bridge.openExternal(`${location.origin}/get`) }, isIos() ? 'How to get it' : 'Get the app'), declineBtn(m.id)))
     return card
   }
   if (kind === 'covered') { card.append(h('p', { class: 'desc' }, 'Your location already arrives through this app. Overland and OwnTracks are for iPhones and browsers.')); return card }
@@ -1415,6 +1429,7 @@ async function renderSettings() {
   root.append(h('h2', {}, 'You'), h('div', { class: 'card' },
     row(me.displayName || '(unnamed)', null),
     row('Email', me.email ? 'for sign-in links on a new device' : 'so you can sign in on another device', me.email ? h('span', { class: 'small muted' }, me.email) : emailForm()),
+    row('Sign in on another device', isIos() && !isStandalone() && !isNative ? 'such as opportune on your Home Screen: it has its own sign-in' : 'a one-time code for a phone, a laptop or the Home Screen app', h('button', { class: 'btn small ghost', onclick: openHandoffSheet }, 'Show a code')),
     row('Timezone', 'from this device; quiet hours and digests follow it', h('span', { class: 'small muted' }, me.tz)),
     storyRow(),
     row('Node', null, h('code', {}, new URL(me.nodeUrl || location.origin).host))))
@@ -1436,12 +1451,13 @@ async function renderSettings() {
           if (p.contacts) { bridge.stopContacts(); toast('contacts sharing off'); perms = { ...p, contacts: false }; renderSettings() }
           else { bridge.requestContacts(); toast('answer the system prompt') }
         } }), 'people'),
-      row('Push', platform === 'ios' ? 'no push on iPhone yet: nudges show up when the app checks in, and in Telegram' : null,
-        platform === 'ios' ? status(session.telegramLinked, 'via Telegram', 'app only') : status(session.pushBound, 'registered', 'waiting for the app to register'), 'push'))
+      platform === 'ios'
+        ? row('Push', 'no push in the iPhone app yet: nudges show when the app checks in, and through the channels under Where nudges reach you', h('button', { class: 'btn small ghost', onclick: () => $('#channels')?.scrollIntoView({ behavior: 'smooth' }) }, 'Channels'), 'push')
+        : row('Push', null, status(session.pushBound, 'registered', 'waiting for the app to register'), 'push'))
   } else {
     permCard.append(
       row('Location (this browser)', 'one-off fixes for "set home" and "heading over"', perms?.location ? status(true) : h('button', { class: 'btn small ghost', onclick: async () => { try { await currentLocation(); renderSettings() } catch (e) { fail(e) } } }, 'Allow'), 'pin'),
-      row('Background location', 'browsers can\'t. The Android app does it; on iPhone, Overland posts to your node. Both are under Sources.', goBtn('Sources', 'sources'), 'pocket'),
+      row('Background location', isIos() ? 'browsers can\'t. On iPhone, Overland or MapperWrapper can send it: see Sources.' : 'browsers can\'t. The Android app does it; on iPhone, Overland does. See Sources.', goBtn('Sources', 'sources'), 'pocket'),
       row('Push', 'notifications from this browser, or from opportune on your Home Screen', h('button', { class: 'btn small ghost', onclick: () => $('#channels')?.scrollIntoView({ behavior: 'smooth' }) }, 'Set up'), 'push'))
   }
   root.append(h('h2', {}, isNative ? 'Permissions' : 'This device'), permCard)
@@ -1530,7 +1546,7 @@ async function channelsCard(card, row) {
   const unlink = (id, what) => btn('Unlink', async () => { if (!confirm(`Stop nudges in ${what}?`)) return; redraw(await req(`/api/app/channels/${id}`, { method: 'DELETE' })); toast(`${what} unlinked`) })
 
   function controls(c) {
-    if (c.id === 'fcm') return c.linked ? [muted(c.detail || 'linked')] : [muted(platform === 'ios' ? 'Android only' : 'install the Android app')]
+    if (c.id === 'fcm') return c.linked ? [muted(c.detail || 'linked')] : [platform === 'ios' || isIos() ? muted('Android only') : btn('Get it', () => bridge.openExternal(`${location.origin}/get`))]
     if (c.id === 'webpush') {
       if (!c.ready) return [muted(notSetUp(c))]
       if (isNative) return [muted(c.linked ? c.detail : 'from a browser, not in the app')]
@@ -1605,9 +1621,32 @@ function openHomeScreenGuide() {
       step(1, 'Open this page in <b>Safari</b>.'),
       step(2, `Tap the Share button ${share} in the toolbar.`),
       step(3, 'Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.'),
-      step(4, 'Open <b>opportune</b> from your Home Screen. It has its own sign-in: ask for an email sign-in link, then type the code from the email.'),
+      step(4, 'Open <b>opportune</b> from your Home Screen. It has its own sign-in: tap <b>I\'m signed in somewhere else</b> and paste this code.'),
+      handoffBox(),
       step(5, 'In opportune, go to Settings → Where nudges reach you, and tap <b>Turn on here</b>. Tap <b>Allow</b>.')),
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Got it')))
+}
+
+// Sign-in hand-off (POST /api/app/handoff): a one-time code, 10 minutes, that another device's sign-in takes ("I'm signed in
+// somewhere else"). Made on a tap, not on open, so a code exists only when someone asks for one. Tap the code to copy it.
+function handoffBox() {
+  const box = h('div', { class: 'handoff' })
+  const make = async () => {
+    box.replaceChildren(h('span', { class: 'small muted' }, 'Making a code…'))
+    try {
+      const r = await req('/api/app/handoff', { method: 'POST' })
+      const code = h('button', { class: 'handoff-code', 'aria-label': `sign-in code ${r.code.split('').join(' ')}, tap to copy`, onclick: async () => { try { await navigator.clipboard.writeText(r.code); toast('copied') } catch { toast('select it and copy') } } }, r.code)
+      box.replaceChildren(code, h('span', { class: 'small muted' }, 'Tap it to copy. It works once, for 10 minutes. ', h('button', { class: 'link', onclick: make }, 'New code')))
+    } catch (e) { box.replaceChildren(h('span', { class: 'small', style: 'color:var(--ember)' }, e.message), h('button', { class: 'btn small ghost', onclick: make }, 'Try again')) }
+  }
+  box.append(h('button', { class: 'btn small', onclick: make }, 'Show my sign-in code'))
+  return box
+}
+function openHandoffSheet() {
+  openSheet(h('h3', {}, 'Sign in on another device'),
+    h('p', { class: 'small muted', style: 'margin:0' }, 'On the other device, open opportune and tap ', h('b', {}, 'I\'m signed in somewhere else'), '. Then type or paste this code. Anyone with the code can sign in as you, so do not send it to anyone.'),
+    handoffBox(),
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
 }
 
 // Settings → You → "What you're generally up for": state.me.story, plain text friends and agents read. ingest({ story }); '' clears.
@@ -1695,6 +1734,21 @@ async function start() {
   clearInterval(refreshT); refreshT = setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}) }, 60e3)
   await finishOpjack()
   refreshWebPush()
+  checkAppUpdate()
+}
+
+// Android shell: is a newer APK out on this node (GET /app/android/latest, web/get.js)? Home shows a banner until it is
+// installed or the person closes it for that version. The shell's versionCode comes from getDeviceInfo().
+async function checkAppUpdate() {
+  if (!isNative || platform !== 'android') return
+  const have = Number(bridge.deviceInfo()?.versionCode)
+  if (!have) return
+  try {
+    const r = await fetch('/app/android/latest', { cache: 'no-store' })
+    if (r.status !== 200) return
+    const latest = await r.json()
+    if (Number(latest.versionCode) > have) { appUpdate = latest; if (current === 'home') renderHome() }
+  } catch {}
 }
 
 // Signed in and opened someone's invite (a party QR, a link a friend sent): connect us instead of showing onboarding.

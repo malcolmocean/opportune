@@ -1,4 +1,5 @@
 {
+  "id": "/app",
   "name": "opportune",
   "short_name": "opportune",
   "description": "Hanging out should be cheap. Your porchlight, your friends' porchlights, and the nudges in between.",
@@ -9,8 +10,23 @@
   "background_color": "#efe2c8",
   "theme_color": "#efe2c8",
   "icons": [
-    { "src": "/web/icon.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
-    { "src": "/web/icon.png", "sizes": "384x384", "type": "image/png", "purpose": "maskable" },
-    { "src": "/web/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/web/icon.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/web/icon.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/web/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }

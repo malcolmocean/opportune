@@ -123,9 +123,10 @@ export function appSource(ctx, person) {
   return ctx.sources.forPerson(person.id).find(s => s.source_id === 'opportuneApp' && s.enabled) || ctx.sources.connect(person.id, 'opportuneApp', {})
 }
 
-export function issueSignIn(ctx, person) {
+// ttlMs: the iPhone hand-off (POST /api/app/handoff) uses a shorter life than the 15 min of an emailed link.
+export function issueSignIn(ctx, person, { ttlMs = CODE_TTL_MS, handoff = false } = {}) {
   const code = makeCode(ctx)
-  ctx.db.kvSet(`applink:${code}`, { id: appSource(ctx, person).id, exp: Date.now() + CODE_TTL_MS })
+  ctx.db.kvSet(`applink:${code}`, { id: appSource(ctx, person).id, exp: Date.now() + ttlMs, ...(handoff ? { handoff: true } : {}) })
   return code
 }
 

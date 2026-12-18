@@ -114,7 +114,7 @@ header.top p { margin: 4px 0 0; color: var(--mute) }
   <section class="crit">
     <h2>Where I think the streamlining should go next</h2>
     <ol>
-      <li><b>Lead with the hook, not the setup.</b> The invite already says "Jess wants to see more of you." The first thing the bot asks should build on that: "Want to see more of Jess too?" (one tap, sets wantMore both ways), then "Who else?" The calendar and location asks come <i>after</i> the person has said something they care about.</li>
+      <li><b>Lead with the hook, not the setup.</b> The invite already says "Jess invited you." The first thing the bot asks should build on that: which circle Jess goes in for you (one tap; Happy to see is the default), then "Who else?" The calendar and location asks come <i>after</i> the person has said something they care about.</li>
       <li><b>Sources step is the long pole.</b> Pasting an ICS URL on a phone is the worst moment in the flow. Two fixes: a one-tap "connect Google Calendar" OAuth button on the manage page (we chose to defer OAuth, but it's the right call for the second week, not the first), and making the Android app the default source for location so nobody pastes anything.</li>
       <li><b>Kill the porchlight question.</b> Default to "ask me each time". The drop-in flow already graduates to auto-yes after three yeses. The question only adds a decision.</li>
       <li><b>App → Telegram should be a QR, not a paste.</b> The app-first path exists server-side now (register, then "Link Telegram" deep link). The app UI for it is not built; today the app still expects a URL pasted from Telegram. That's backwards for anyone who installs the app first.</li>
@@ -133,16 +133,16 @@ const UI = t => ({ who: 'ui', t })
 const lanes = [
   { id: 'invite', title: 'Starts from an invite link', sub: 'Jess typed /invite Eileen and sent her the link.', nodes: [
     { id: 'invite-page', title: 'Landing page', status: 'changed', what: 'Served by the node at /i/<code>. Shows the inviter by name, explains in two lines, offers both paths. The code is one-time.',
-      msgs: [UI('Jess wants to see more of you.\n\nopportune is a small, private system that notices when hanging out would be cheap: you\'re both heading to the same thing, you\'re a block from their place and they\'re home, you\'re both free Thursday.\n\n[ Join via Telegram ]\nOr get the Android app and paste this code when it asks: 7Kp2xQ')],
+      msgs: [UI('Jess invited you to opportune.\n\nopportune is a small, private system that notices when hanging out would be cheap: you\'re both heading to the same thing, you\'re a block from their place and they\'re home, you\'re both free Thursday.\n\n[ Join via Telegram ]\nOr get the Android app and paste this code when it asks: 7Kp2xQ')],
       note: 'Changed tonight: added the app path with the code. Proposed: the app link should be a deep link that carries the code so nobody types it.' },
     { id: 'invite-choose', title: 'Pick a door', status: 'built', what: 'Telegram opens the bot with the code in /start. The app path registers against the node with the code.', msgs: [UI('→ Telegram: t.me/OpportuneRobot?start=7Kp2xQ\n→ App: POST /app/register { inviteCode: 7Kp2xQ }')] },
   ]},
   { id: 'telegram', title: 'Starts in Telegram', sub: 'Found the bot directly, or came from the invite page.', nodes: [
     { id: 'tg-start', title: '/start', status: 'changed', what: 'Creates the person, binds the Telegram identity, remembers the invite code if there was one. One message, one tap.',
-      msgs: [ME('/start 7Kp2xQ'), B('Hi. Jess wants to see more of you, and asked me to help make that cheap.\n\nI\'m opportune: I notice when hanging out would be easy (same event, a block away, both free Thursday) and nudge you. Only people who opt in to each other. Nothing public.\n\nTap to confirm your name, or type a different one.', ['I\'m Eileen K'])],
+      msgs: [ME('/start 7Kp2xQ'), B('Hi. Jess invited you, so the two of you are connected once you\'re in.\n\nI\'m opportune: I notice when hanging out would be easy (same event, a block away, both free Thursday) and nudge you. Only people who opt in to each other. Nothing public.\n\nTap to confirm your name, or type a different one.', ['I\'m Eileen K'])],
       note: 'Changed tonight: name confirm is a button instead of a typed reply. Proposed: skip it entirely for Telegram users.' },
-    { id: 'tg-linked', title: 'Invite accepted', status: 'built', what: 'Both edges created. Jess→Eileen has wantMore. Eileen→Jess does not, yet.', msgs: [B('Linked with Jess.')],
-      note: 'Proposed: ask "Want to see more of Jess too?" right here. It\'s the emotional hook and it\'s one tap.' },
+    { id: 'tg-linked', title: 'Invite accepted', status: 'built', what: 'Both edges created, so the connection is mutual. Jess put Eileen in one of her circles when she made the invite; Eileen\'s side starts in her default circle (Happy to see). Circles are private.', msgs: [B('Linked with Jess.')],
+      note: 'Proposed: ask "Which circle is Jess in for you?" right here. It\'s the emotional hook and it\'s one tap.' },
   ]},
   { id: 'app', title: 'Starts in the app', sub: 'Installed the Android app first. Location and push live here.', nodes: [
     { id: 'app-install', title: 'Install, open', status: 'proposed', what: 'Today the app asks for a URL pasted from Telegram. Proposed: first screen asks for an invite code (or scans the QR on the landing page), or "no code, start fresh".',
@@ -163,10 +163,10 @@ const shared = [
   { id: 'sources', title: 'Hook something up', status: 'built', what: 'Every source plugin renders itself here from its manifest. Each is one to three replies. "done" moves on. Can always come back with /sources.',
     msgs: [B('Hook up what you like. Each is one step; you can add more later with /sources. Say "done" when finished.', ['Calendar (ICS link)', 'Location (phone app)', 'Event emails (Gmail)', 'Google Maps sharing', 'Tweets', 'opportune Android app', 'Matrix / Beeper']), ME('Calendar (ICS link)'), B('Paste your calendar\'s secret ICS address (Google: calendar settings → "Secret address in iCal format"). Several? Separate with spaces.'), ME('https://calendar.google.com/calendar/ical/…/basic.ics'), B('Calendar (ICS link) connected. Found 41 items so far.\n\nAdd another, or say "done".')],
     note: 'This is the long pole. Seven buttons is too many for a first run. Proposed: show two (calendar, phone app) with "more…", and make the app the default location source.' },
-  { id: 'wantmore', title: 'Who do you want to see more of?', status: 'built', what: 'Free text, comma separated. Each name becomes a one-time invite link that says "X wants to see more of you." This is the growth loop.',
-    msgs: [B('Who do you want to see more of? Names, comma-separated. I\'ll make a one-time invite link for each. Or "skip".'), ME('Eileen, Sam, the Smiths'), B('One-time links (each says you want to see more of them):\n\nEileen: https://…/i/7Kp2xQ\nSam: https://…/i/mB91ac\nthe Smiths: https://…/i/Qq0lz2')],
+  { id: 'wantmore', title: 'Who do you want to see more of?', status: 'built', what: 'Free text, comma separated. Each name becomes a one-time invite link that says "X invited you." This is the growth loop.',
+    msgs: [B('Who do you want to see more of? Names, comma-separated. I\'ll make a one-time invite link for each. Or "skip".'), ME('Eileen, Sam, the Smiths'), B('One-time links (one for each person):\n\nEileen: https://…/i/7Kp2xQ\nSam: https://…/i/mB91ac\nthe Smiths: https://…/i/Qq0lz2')],
     note: 'Proposed: move this before sources. Also: if a name matches a phone contact, offer to text the link directly.' },
-  { id: 'porchlight', title: 'Drop-ins', status: 'built', what: 'Sets dropinDefault and dropinWindows in policy. Used by the drop-in flow when a wantMore friend is a block away.',
+  { id: 'porchlight', title: 'Drop-ins', status: 'built', what: 'Sets dropinDefault and dropinWindows in policy. Used by the drop-in flow when a friend whose circle lets drop-in nudges through is a block away.',
     msgs: [B('Drop-ins at your place: when are they generally welcome?', ['Weekday evenings', 'Weekends', 'Ask me each time', 'Not really'])],
     note: 'Proposed: remove. Default to "ask me each time"; trust graduation already offers auto-yes after three yeses.' },
   { id: 'done', title: 'Done', status: 'changed', what: 'Onboarding state flips to done. From here the person is talking to their agent; the three optional things are named once.',

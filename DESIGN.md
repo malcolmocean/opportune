@@ -496,6 +496,24 @@ same steps as the bot; whichever you start in, the other is a setup step.
 Michael's trust-graduation: the first time the agent would auto-answer a dropin
 it asks instead; after N yeses for that friend it offers `autoYesDropin`.
 
+### Getting the app, and signing in on a second device (Dec 2026)
+
+- **`/get`** (`site/get.html`, `web/get.js`): Android (an APK with a QR code), iPhone (the Home Screen web app now,
+  TestFlight later), any browser, then the power-user tools. The tool cards (MapperWrapper, pairtaifail) have links
+  only when `TOOLS_ORG` is set; webhooks are always there (they are in the app). The visitor's own phone goes first.
+- **Android releases are not in git or the deploy.** `scripts/release-android.sh [host]` builds the APK and puts it
+  with a `release.json` in `<DOWNLOADS_DIR>/android/` (default `data/downloads`, which the deploy keeps). The node
+  serves the newest at the stable URL `/download/android/opportune.apk` (the QR code points there).
+- **Update check**: inside the Android shell, the web app reads `GET /app/android/latest` and compares its
+  `versionCode` with `getDeviceInfo().versionCode`. A newer one → a banner on Home until it is installed or closed
+  for that version. No native change was needed. An update installs only over an APK with the same signing key.
+- **Sign-in hand-off**: a signed-in device makes a one-time code (`POST /api/app/handoff`, 10 minutes, the same
+  `applink:<CODE>` record and `/app/claim` as the emailed codes). The other device's sign-in has "I'm signed in
+  somewhere else" with a Paste button. The case it is for: the iPhone Home Screen app has its own storage, so it
+  opens signed out; its sign-in opens on this choice. A code is made only on a tap. `/app/claim` allows 20 wrong
+  codes per address in 10 minutes (Express trusts the local Caddy for the address). Google sign-in is not the
+  answer there: from a Home Screen app, the trip to Google does not reliably come back into the app.
+
 ## 6. Pipeline, concretely
 
 ```

@@ -9,15 +9,18 @@ import { mountEmail } from './channels/email/index.js'
 import { mountWhatsApp } from './channels/whatsapp/index.js'
 import { mountGoogle } from './web/google.js'
 import { mountLookComments } from './core/lookComments.js'
+import { mountGet } from './web/get.js'
 
 const L = log('server')
 const ctx = await buildContext()
 const app = express()
+app.set('trust proxy', 'loopback')   // Caddy (deploy/Caddyfile) is on localhost: req.ip is the visitor's address, for the /app/claim limit
 app.use(express.json({ limit: '2mb', verify: (req, _res, buf) => { req.rawBody = buf.toString() } }))
 app.use(express.urlencoded({ extended: true }))
 app.use('/web', express.static('web'))
 app.use('/', express.static('site', { index: 'index.html' }))   // landing page, if present
 app.get('/privacy', (_req, res) => res.sendFile('privacy.html', { root: 'site' }))   // Google's consent screen links here
+mountGet(app, ctx)   // /get (site/get.html), /api/get, the Android APK and its update check (web/get.js)
 
 // ---- federation surface ----
 app.get('/.well-known/opportune', (_req, res) => res.json(ctx.federation.wellKnown()))
@@ -83,11 +86,21 @@ app.get('/api/app/state', async (req, res) => {
 })
 
 // ---- app link code: Telegram shows a short code; the app claims it and gets the same bundle as /app/register ----
+// Codes are short (6 chars), so wrong guesses are limited per address: CLAIM_MISSES in CLAIM_WINDOW_MS, then 429.
+const claimMisses = new Map()   // ip → [times of wrong codes]
+const CLAIM_MISSES = 20, CLAIM_WINDOW_MS = 10 * 60e3
 app.post('/app/claim', async (req, res) => {
+  const ip = req.ip || req.socket?.remoteAddress || '?'
+  const recent = (claimMisses.get(ip) || []).filter(t => t > Date.now() - CLAIM_WINDOW_MS)
+  if (recent.length >= CLAIM_MISSES) return res.status(429).json({ error: 'too many wrong codes; wait a few minutes' })
   const code = String(req.body?.code || '').trim().toUpperCase()
   const scId = code && ctx.db.kvGet(`applink:${code}`)
   const sc = scId && ctx.sources.get(scId.id || scId)
-  if (!sc || (scId.exp && scId.exp < Date.now())) return res.status(404).json({ error: 'code not found or expired; ask for a fresh sign-in link or code' })
+  if (!sc || (scId.exp && scId.exp < Date.now())) {
+    recent.push(Date.now()); claimMisses.set(ip, recent)
+    if (claimMisses.size > 5000) claimMisses.clear()   // a crude cap on memory
+    return res.status(404).json({ error: 'code not found or expired; ask for a fresh sign-in link or code' })
+  }
   ctx.db.kvSet(`applink:${code}`, null)
   const p = ctx.people.get(sc.person_id)
   const { appUrl } = await import('./web/routes.js')

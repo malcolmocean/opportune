@@ -9,3 +9,6 @@ apps/android/app/google-services.json
 sources/*/.venv
 __pycache__
 data/
+apps/android/keystore.properties
+apps/android/*.jks
+apps/android/*.keystore

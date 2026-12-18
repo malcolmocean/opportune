@@ -37,7 +37,9 @@ test('a push ingests contacts under their people and the self fix under the owne
   assert.equal(own.source_id, SOURCE_ID)
   assert.equal(own.data.placeName, 'home')
 
-  const j = ctx.observations.latest(jess.id, 'location')
+  assert.equal(ctx.observations.latest(jess.id, 'location'), undefined, 'Malcolm\'s Maps view of Jess is his only')
+  const j = ctx.observations.latest(jess.id, 'location', { viewer: mal.id })
+  assert.equal(j.owner_id, mal.id)
   assert.equal(j.source_id, SOURCE_ID)
   assert.equal(j.data.battery, 64)
   assert.equal(j.data.charging, true)
@@ -45,7 +47,7 @@ test('a push ingests contacts under their people and the self fix under the owne
 
   const sam = resolveContact(ctx, mal, { id: 'g2', fullName: 'Sam Who' })
   assert.equal(sam.created, false, 'shadow person made on first push, remembered by google id')
-  assert.equal(ctx.observations.latest(sam.person.id, 'location').data.lat, 1)
+  assert.equal(ctx.observations.latest(sam.person.id, 'location', { viewer: mal.id }).data.lat, 1)
 
   assert.equal((await ctx.sources.ingest(SOURCE_ID, sc.token, payload)).length, 0, 'same fix twice is skipped')
 })

@@ -58,7 +58,6 @@ create table if not exists observations (
   dedupe_key text,
   created_at text not null
 );
-create unique index if not exists obs_dedupe on observations(person_id, source_id, dedupe_key) where dedupe_key is not null;
 create index if not exists obs_person_kind_at on observations(person_id, kind, at desc);
 create table if not exists places (
   id text primary key,
@@ -204,6 +203,7 @@ const MIGRATIONS = [
   ['opportunities', 'effort', 'text'],                    // very-cheap | cheap | some: the trigger's, else KIND_EFFORT (core/circles.js)
   ['relationships', 'policy', `json not null default '{}'`],   // per-person override of circle policy: { nudgeUpTo, kinds, travel }
   ['invites', 'circle_id', 'text'],                        // the inviter's circle for the joiner; null = their default circle
+  ['observations', 'owner_id', 'text'],                    // set: an owner's source saw this about the person (their Maps view of a friend); only that owner sees it
   ['invites', 'shadow_id', 'text'],                        // made from a shadow's row: accepting merges that shadow into the joiner (core/identities.js)
 ]
 
@@ -216,6 +216,9 @@ export function openDb(path = process.env.DB_PATH || './data/opportune.db') {
   db.exec(SCHEMA)
   migrate(db)
   if (oldIdentities) copyIdentitiesV1(db)
+  // dedupe per owner too: two owners' Maps views of one friend are two rows (needs owner_id, so after migrate)
+  db.exec(`drop index if exists obs_dedupe;
+    create unique index if not exists obs_dedupe_owner on observations(person_id, source_id, coalesce(owner_id, ''), dedupe_key) where dedupe_key is not null`)
   return wrap(db)
 }
 

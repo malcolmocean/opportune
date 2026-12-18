@@ -21,6 +21,7 @@ const L = log('identities')
 //   Several shadows of one owner match (a shared landline), or the shadow also matches a different member → ask the
 //   owner; never guess.
 // The shadow row stays as an alias (onboarding.step = 'merged', mergedInto); people.get(aliasId) returns the real person.
+// Observations an owner's source collected about the shadow move with it but keep their owner_id: only that owner sees them.
 
 export const MERGE_KINDS = ['email', 'phone']   // only verified identities of these kinds merge shadows
 
@@ -167,7 +168,8 @@ export function makeIdentities(db, ctx) {
       return { person: ctx.people.get(person.id), created }   // re-read: an upsert above may have merged the new shadow into a member
     },
 
-    // For each contact: resolve to a person, then ingest what `observations(person, contact)` returns under that person's id.
+    // For each contact: resolve to a person, then ingest what `observations(person, contact)` returns under that person's id,
+    // scoped to the owner (only the owner and the owner's triggers see it; see core/observations.js).
     // → { ingested, skipped, created: [names], matched: [names], people: [{ person, created }] }
     async ingestContacts(owner, contacts = [], { sourceId, observations = () => [] } = {}) {
       const summary = { ingested: 0, skipped: 0, created: [], matched: [], people: [] }
@@ -178,7 +180,8 @@ export function makeIdentities(db, ctx) {
         summary.people.push({ person, created })
         const obs = (await observations(person, c)) || []
         if (!obs.length) { summary.skipped++; continue }
-        const rows = await ctx.observations.ingest(person.id, sourceId, obs)
+        // about someone else: scoped to this owner (core/observations.js), so a merge never shows it to the person's other friends
+        const rows = await ctx.observations.ingest(person.id, sourceId, obs, { ownerId: person.id === owner.id ? null : owner.id })
         if (rows.length) summary.ingested++
         else summary.skipped++
       }
@@ -292,6 +295,7 @@ export function makeIdentities(db, ctx) {
         db.run('delete from identities where person_id = ?', shadowId)
         db.run('update or ignore observations set person_id = ? where person_id = ?', realId, shadowId)
         db.run('delete from observations where person_id = ?', shadowId)
+        db.run('update or ignore observations set owner_id = null where person_id = ? and owner_id = ?', realId, realId)   // their own shadow of themself
         const q = `"${shadowId}"`, r = `"${realId}"`
         db.run(`update opportunities set participants = replace(participants, ?, ?) where instr(participants, ?) > 0`, q, r, q)
         db.run('update opportunities set primary_id = ? where primary_id = ?', realId, shadowId)
@@ -321,6 +325,20 @@ export function makeIdentities(db, ctx) {
         db.run(`insert or ignore into identities (person_id, kind, value, verified, source_id, owner_id, meta, created_at) values (?,?,?,0,?,?,'{}',?)`, personId, 'mapsShareId', gid, 'mapsSharing', ownerId, now())
       }
       db.kvSet('identities:migrated:v2', now())
+    },
+    // once: observations that a source collected about someone other than the person who connected it (Maps views of
+    // friends, from before owner scope) get that owner. A shadow's owner is onboarding.ownerId; for anyone else, the first
+    // person who has that source connected and an edge to them. Rows where the person has the same source are left alone.
+    scopeObservations() {
+      if (db.kvGet('observations:scoped:v1')) return
+      for (const p of db.all(`select id, onboarding from people where json_extract(onboarding, '$.step') = 'shadow'`).map(r => parseRow(r, ['onboarding']))) {
+        if (p.onboarding.ownerId) db.run('update observations set owner_id = ? where person_id = ? and owner_id is null', p.onboarding.ownerId, p.id)
+      }
+      const by = `select sc.person_id from source_configs sc join relationships r on r.from_id = sc.person_id and r.to_id = observations.person_id
+                  where sc.source_id = observations.source_id and sc.person_id != observations.person_id order by sc.created_at limit 1`
+      db.run(`update observations set owner_id = (${by}) where owner_id is null and exists (${by})
+              and not exists (select 1 from source_configs s2 where s2.person_id = observations.person_id and s2.source_id = observations.source_id)`)
+      db.kvSet('observations:scoped:v1', now())
     },
   }
 

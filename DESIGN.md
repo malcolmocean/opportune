@@ -179,6 +179,14 @@ stays as an alias: `people.get(shadowId)` returns the real person. A merge happe
 
 Several owners may shadow the same friend; on join, all their edges land on the real person.
 
+**Owner scope.** What an owner's source collects about someone else (their Google Maps view of a friend, later Partiful
+guests' RSVPs) is stored under that person with `observations.owner_id` = the owner. The friend shared it with the owner,
+not with opportune or with their other friends. Reads (`ctx.observations.latest/recent/eventsIn/eventsMatching`) leave
+scoped rows out unless the caller passes `{ viewer }` and is that owner, so the friend's grants, agent, Judge and queries
+never see them. A trigger fired by a scoped row may tell only the owner (`core/observations.js` drops anything else);
+`nearby` reads friends with `viewer` = the person it tells. A merge keeps `owner_id`. Dedupe is per owner, so two owners'
+views of one friend are two rows.
+
 ### Policy
 Per person: tier defaults, quiet hours, max nudges/day, drop-in default windows,
 rate limits for inbound queries (per asker, per hour), what the agent may reveal

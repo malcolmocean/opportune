@@ -234,5 +234,66 @@ test('ingestContacts: observations from the callback land under each person', as
   })
   assert.deepEqual({ ingested: r.ingested, skipped: r.skipped, created: r.created }, { ingested: 1, skipped: 1, created: ['Rae'] })
   const rae = ctx.identities.ownedBy(mal.id, 'twitter', 'rae')
-  assert.equal(ctx.observations.latest(rae.id, 'mention').data.text, 'in SF')
+  assert.equal(ctx.observations.latest(rae.id, 'mention', { viewer: mal.id }).data.text, 'in SF')
+  assert.equal(ctx.observations.latest(rae.id, 'mention'), undefined, 'scoped to Malcolm')
+})
+
+test('owner scope: after a merge, the owner\'s Maps fixes of a friend stay the owner\'s only; the owner\'s triggers still use them', async () => {
+  const { ctx, mk } = await setup()
+  const mal = mk('Malcolm'), jo = mk('Jo')
+  ctx.people.addPlace(mal.id, { name: 'office', lat: 37.77, lng: -122.42 })
+  const ts = Date.now() - 60e3
+  const fix = (id, name, pt) => ({ id, fullName: name, lat: pt.lat, lng: pt.lng, timestamp: ts })
+  const { ingestContacts } = await import('../sources/mapsSharing/index.js')
+  await ingestContacts(ctx, mal, [fix('g-ei', 'Eileen', { lat: 37.7701, lng: -122.4201 })])
+  await ingestContacts(ctx, jo, [fix('g-ei2', 'Eileen', { lat: 37.7701, lng: -122.4201 })])   // Jo shares the same fix of her: kept apart
+  const shadow = ctx.identities.ownedBy(mal.id, 'mapsShareId', 'g-ei')
+  ctx.identities.upsert(shadow.id, 'email', 'eileen@example.com', { ownerId: mal.id })
+  const eileen = mk('Eileen')
+  const sam = mk('Sam')   // Eileen's friend, with every grant from her
+  ctx.people.setRel(eileen.id, sam.id, { tier: 'trusted' })
+  ctx.people.setRel(sam.id, eileen.id, { tier: 'trusted', circles: ['seek'] })
+  ctx.people.bind(eileen.id, 'email', 'eileen@example.com')
+  assert.equal(ctx.people.get(shadow.id).id, eileen.id, 'merged')
+
+  // stored under Eileen, scoped to Malcolm
+  assert.equal(ctx.observations.latest(eileen.id, 'location'), undefined, 'not Eileen\'s own data')
+  assert.equal(ctx.observations.recent(eileen.id).length, 0, 'her own agent and Judge see none of it')
+  assert.equal(ctx.observations.latest(eileen.id, 'location', { viewer: sam.id }), undefined)
+  assert.equal(ctx.observations.latest(eileen.id, 'location', { viewer: mal.id }).owner_id, mal.id)
+  // Sam asks Eileen's agent where she is: her grants allow it, but Malcolm's view is not hers to give
+  const ans = await ctx.query.ask({ from: sam.id, to: eileen.id, kind: 'whereabouts', text: 'where is she?' })
+  assert.equal(ans.answer, 'unsupported')
+  assert.equal(ans.revealed, undefined)
+
+  // Sam walks right past the fix: nothing. Malcolm does: he is told, and only he
+  await ctx.observations.ingest(sam.id, 'test', [{ kind: 'location', data: { lat: 37.7702, lng: -122.4202 } }])
+  assert.equal(ctx.db.all(`select * from opportunities where kind = 'nearby' and participants like ?`, `%${sam.id}%`).length, 0)
+  await ctx.observations.ingest(mal.id, 'test', [{ kind: 'location', data: { lat: 37.7703, lng: -122.4203 } }])
+  const opps = ctx.db.all(`select * from opportunities where kind = 'nearby'`).map(o => ({ ...o, participants: JSON.parse(o.participants) }))
+  assert.equal(opps.length, 1)
+  assert.equal(opps[0].primary_id, mal.id)
+
+  // a new Maps fix of Eileen from Malcolm's source fires triggers for Malcolm only, never for Sam
+  await ctx.observations.ingest(sam.id, 'test', [{ kind: 'location', data: { lat: 37.7800, lng: -122.4300 } }])
+  await ingestContacts(ctx, mal, [{ id: 'g-ei', fullName: 'Eileen', lat: 37.7801, lng: -122.4301, timestamp: Date.now() }])
+  const after = ctx.db.all(`select * from opportunities where kind = 'nearby'`).map(o => JSON.parse(o.participants))
+  assert.ok(after.every(ps => !ps.includes(sam.id)), 'Sam never hears of it')
+  assert.equal(ctx.observations.latest(eileen.id, 'location', { viewer: mal.id }).data.lat, 37.7801, 'lands on Eileen through the alias, still scoped')
+  assert.equal(ctx.observations.latest(eileen.id, 'location', { viewer: mal.id }).owner_id, mal.id)
+})
+
+test('scopeObservations: older Maps fixes stored under a friend get the owner who collected them', async () => {
+  const { ctx, mk } = await setup()
+  const mal = mk('Malcolm'), jess = mk('Jess')
+  ctx.people.setRel(mal.id, jess.id, {})
+  ctx.sources.connect(mal.id, 'mapsSharing', { email: 'm@example.com', cookies: '' })
+  const shadow = ctx.identities.makeShadow(mal, { name: 'Pat', sourceId: 'mapsSharing' })
+  ctx.observations.insert(jess.id, 'mapsSharing', { kind: 'location', data: { lat: 1, lng: 1 } })
+  ctx.observations.insert(shadow.id, 'mapsSharing', { kind: 'location', data: { lat: 2, lng: 2 } })
+  ctx.observations.insert(jess.id, 'manual', { kind: 'location', data: { lat: 3, lng: 3 } })   // Jess's own
+  ctx.db.run(`delete from kv where k = 'observations:scoped:v1'`)
+  ctx.identities.scopeObservations()
+  const rows = ctx.db.all('select person_id, source_id, owner_id from observations order by rowid')
+  assert.deepEqual(rows.map(r => r.owner_id), [mal.id, mal.id, null])
 })

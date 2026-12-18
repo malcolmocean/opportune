@@ -33,7 +33,8 @@ async function setup() {
   return { ctx, mal, jess }
 }
 const resetPoll = ctx => ctx.db.run('update source_configs set last_poll_at = null')
-const locs = (ctx, personId) => ctx.observations.recent(personId, { kinds: ['location'], limit: 100 }).filter(o => o.source_id === SOURCE_ID)
+// as the owner sees them: a friend's fixes from the owner's Maps view are scoped to the owner (core/observations.js)
+const locs = (ctx, personId, viewer = ctx.people.all().find(p => p.display_name === 'Malcolm')?.id) => ctx.observations.recent(personId, { kinds: ['location'], limit: 100, viewer }).filter(o => o.source_id === SOURCE_ID)
 
 test('normalizeCookies keeps google.com lines, uncomments #HttpOnly_, drops the rest; validateCookies needs a PSID', () => {
   const c = normalizeCookies(COOKIES)
@@ -124,7 +125,8 @@ test('poll: matches existing friends by name, creates shadow people, ingests und
   const el2 = locs(ctx, eileen.id)
   assert.equal(el2.length, 2)
   assert.equal(el2[0].data.placeName, null)
-  assert.equal(ctx.observations.latest(eileen.id, 'location').data.lat, 37.78)
+  assert.equal(ctx.observations.latest(eileen.id, 'location', { viewer: mal.id }).data.lat, 37.78)
+  assert.equal(ctx.observations.latest(eileen.id, 'location'), undefined, 'nobody else sees Malcolm\'s view of her')
 })
 
 test('poll error from the python bridge lands in source_configs.last_error', async () => {

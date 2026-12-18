@@ -117,7 +117,7 @@ export async function ingestContacts(ctx, owner, contacts = [], sourceId = SOURC
     sourceId,
     observations: (person, c) => {
       const obs = toObservation(ctx, owner, person, c.raw)
-      const last = ctx.observations.latest(person.id, 'location')
+      const last = ctx.observations.latest(person.id, 'location', { viewer: owner.id })
       return last && last.at === obs.at ? [] : [obs]
     },
   })

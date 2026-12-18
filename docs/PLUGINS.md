@@ -15,7 +15,7 @@ Every plugin function receives `ctx` first:
 | `ctx.people` | `get(id)`, `all()`, `create({displayName, tz})`, `update(id, patch)`, `setProfile(id, {story, dropinNote})` (trimmed, clamped to `STORY_MAX`/`DROPIN_NOTE_MAX`, `''` clears), `identify(channel, externalId)`, `bind(personId, channel, externalId, meta, {verified = true})` (pass `verified: false` for a value the person only typed in), `identities(id)` (own identities; rows have `channel/external_id` and `kind/value/verified`), `addContacts(ownerId, [{name, emails, phones}])`, `contactName(ownerId, {email})`, `ownersWithContact('email', v)`, `friendsOf(id)` (outgoing edges), `connections(id)` (either direction, with `.outgoing`/`.incoming`), `rel(from,to)` (has `.effectiveGrants`, `.policy` = my per-person override, `.travel` resolved through circles), `setRel(from, to, patch)` (tier/note/grants/via/vouch, `circles: [ids, keys or names]`, `policy`, `travel`; a new edge lands in the owner's default circle), `mutual(a,b)`, `home(id)`, `places(id)`, `addPlace` (name `'home'` also sets `home_place_id`), `invite(id, {inviteeName, circle, tier, shadowId, ...})` (`shadowId`: my shadow this one-time link is for; accepting it merges them), `peekInvite(code)`, `acceptInvite(code, joinerId)`, `policy(id)`, `nodeUrl` |
 | `ctx.identities` | who is who across channels and sources (`core/identities.js`). `upsert(personId, kind, value, {verified, sourceId, ownerId, meta})` (own: no `ownerId`; owned: the owner whose source saw it), `get`, `of(personId, {ownerId, all})`, `personFor(kind, value, {verified})`, `ownedBy(ownerId, kind, value)` (null when several share it), `ownedAll`, `remove`, `resolveContact(owner, contact, {sourceId})`, `ingestContacts(owner, contacts, {sourceId, observations})`, `makeShadow`, `merge(shadowId, realId, {by})`, `matchShadows(realId)`, `isShadow(p)`, `norm(kind, value)`. See "People from your sources" below |
 | `ctx.circles` | a person's private circles of friends and their nudge policy (`core/circles.js`): `list(owner)`, `of(owner, friend)`, `set(owner, friend, refs)`, `resolve(owner, friend, {kind, effort})` → `{verdict: 'nudge'\|'feed-only'\|'never', circles, source, travel}`, `allows(owner, friend, kind)`, `friendsFor(owner, kind, friends?)` (drops `never`, most eager first), `travel(owner, friend)` |
-| `ctx.observations` | `ingest(personId, sourceId, obs[])`, `latest(personId, kind, {within, activeOnly})`, `recent(personId, {kinds, since, limit})`, `eventsIn(personId, startIso, endIso)` |
+| `ctx.observations` | `ingest(personId, sourceId, obs[], {ownerId})`, `latest(personId, kind, {within, activeOnly, viewer})`, `recent(personId, {kinds, since, limit, viewer})`, `eventsIn(personId, startIso, endIso, {viewer})`. Rows with `owner_id` (an owner's source's view of someone else) are left out unless `viewer` is that owner; see "Owner scope" below |
 | `ctx.query` | `ask({from,to,kind,text,window})`, `fanout(from, {...})` |
 | `ctx.nudges` | `send(personId, {text, actions, decisionId}, {from})` (`from`: the local person it's on behalf of; signs the request when the target is remote), `respond(nudgeId, actionKey)` |
 | `ctx.judge` | `rate(decisionId, 'good'|'bad', note)`, `reviewable(personId, since?, {limit, verdict})` (decisions safe to show the person; relationship gates excluded) |
@@ -80,6 +80,13 @@ Put a stable id from your service in `ids` (its own `kind`), not only email/phon
 again after a rename, and it keeps two contacts with one shared landline apart. Emails and phones from a source are
 never treated as verified; only an identity the person proved themself (`ctx.people.bind`, default `verified: true`)
 merges a shadow. `sources/mapsSharing` is the worked example.
+
+**Owner scope.** Observations that `ingestContacts` ingests about someone other than the owner get `owner_id` = the
+owner: only the owner sees them, also after the person joins and merges. If you ingest about another person yourself,
+pass `ctx.observations.ingest(personId, sourceId, obs, { ownerId: owner.id })`. In a trigger, read other people with
+`{ viewer: personYouWillTell.id }` only when the opportunity goes to that person alone; a trigger fired by a scoped
+observation may emit only opportunities with `primary` = the owner and no one else but the person in `participants`
+(core drops the rest).
 
 Setup `type`: `text | secret | url | choice | install-app`. For `install-app`, onboarding
 shows `ctx.sources.ingestUrl(sourceConfig)` for the person to paste into the app.

@@ -28,6 +28,7 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.identities = makeIdentities(db, ctx)   // uses ctx.people and ctx.nudges lazily
   ctx.people = makePeople(db, env, ctx.events, ctx.circles, ctx.identities)
   ctx.identities.migrate()   // once: mapsSharing's kv google-id map → identities
+  ctx.identities.scopeObservations()   // once: older owner-sourced observations get their owner_id
   ctx.observations = makeObservations(db, ctx)
   ctx.opportunities = makeOpportunities(db, ctx)
   ctx.judge = makeJudge(db, ctx)

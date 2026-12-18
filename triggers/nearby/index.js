@@ -17,7 +17,8 @@ export default {
     if (inVehicle(o, history(ctx, person.id, o).motions)) return []
     const out = []
     for (const f of ctx.people.connections(person.id)) {   // either direction, so a shadow (Maps contact) moving near me counts too
-      const theirs = ctx.observations.latest(f.id, 'location', { within: FRESH_MS })
+      // viewer: my own sources' view of them counts (my Maps view of a friend); it is for me only, so only my side is told
+      const theirs = ctx.observations.latest(f.id, 'location', { within: FRESH_MS, viewer: person.id })
       if (!theirs?.data?.lat) continue
       if (inVehicle(theirs, history(ctx, f.id, theirs).motions)) continue
       const d = ctx.geo.distanceM(me, theirs.data)
@@ -28,6 +29,7 @@ export default {
       const sides = [{ p: person, loc: { at: o.at, data: me } }, { p: f, loc: theirs }]
       for (const [i, side] of sides.entries()) {
         const other = sides[1 - i]
+        if (theirs.owner_id && side.p.id !== theirs.owner_id) continue
         const canSeePlace = !!ctx.people.rel(other.p.id, side.p.id)?.effectiveGrants?.askWhereabouts
         const otherPlace = canSeePlace ? other.loc.data.placeName || null : null
         const myPlace = side.loc.data.placeName || null

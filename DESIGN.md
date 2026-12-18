@@ -171,7 +171,8 @@ observations, identities, circle memberships, opportunities, decisions, nudges, 
 stays as an alias: `people.get(shadowId)` returns the real person. A merge happens:
 - when an invite made from the shadow's row is accepted (`invites.shadow_id`). No guessing. The invite's circle
   applies; with none, the circles the owner gave the shadow; with none, the owner's default circle.
-- when the real person gets a **verified** email or phone that an owner recorded for exactly one shadow. The owner's
+- when the real person gets a **verified** email, phone or Partiful user id (`MERGE_KINDS`) that an owner recorded for
+  exactly one shadow. A Partiful user id is verified only when the node read it with the member's own token. The owner's
   circles for the shadow stay, else the default circle. The edge gives **no grants** (`via.shadow.grantsLocked`) until
   the owner invites them: connection still starts with an invite. The owner gets a `contactJoined` opportunity.
 - when the match is ambiguous (several of one owner's shadows match, or the shadow also matches another member), the
@@ -223,6 +224,31 @@ account and one refresh token (`core/google.js`, kv `google:acct:<personId>`, se
   `avatar_source` is `custom`. Sign-in alone keeps no token.
 - Disconnect deletes what the source brought in (observations, owned identities, address-book rows); the people it made
   stay. The last Google service off → the token is revoked at Google. `/privacy` says all of this in plain words.
+
+### Partiful, and tools on the member's own machine (Dec 2026)
+`sources/partiful`. Read only: the node's client (`client.js`) calls only `get*` functions and Firestore GETs, because
+Partiful writes (RSVP, invite, comment, edit) notify real people. Two ways in, one snapshot shape (`snapshot.js`):
+- **push**: pairtaifail runs on the member's machine, signed in to Partiful there, and POSTs
+  `{ source: 'pairtaifail', version: 1, me: { uid }, events: [event + guests] }` to the ingest URL
+  (`partiful push <url> --every 60`). The Partiful login never leaves their machine.
+- **poll**: the member pastes their Partiful refresh token. It is sealed with `TOKEN_KEY` at once (the setup step's
+  `parse`); the node reads every 2 hours (upcoming events, and past ones from the last 60 days, with guest lists) and
+  stores a rotated token sealed again.
+
+Out of a snapshot: my events → event observations for me (`dedupeKey partiful:<id>`, url `partiful.com/e/<id>` like
+`gmailRsvp`'s, attendees = people going, maybe or hosting). Guests → `ingestContacts` with `partifulUserId` (+ their
+Twitter handle): the guests I share 2+ events with become shadows by default (setting `which`: 2+, everyone, or only
+people I already have); the rest only attach to people I have. A guest's place on upcoming events → an event observation
+under them, scoped to me. My own `partifulUserId` → my own identity: verified on poll, unverified on push (a push can
+claim any id). A verified one merges shadows that other members made from their guest lists.
+
+**MapperWrapper** (`sources/mapperWrapper`) is the background-location sensor for iPhone users with no app: the push
+carries the owner's own phone (`isSelf`, Google's last report for the signed-in account), which becomes the owner's
+location. A self fix older than the owner's latest location from any source is dropped (Google's report can lag).
+
+Both tools live in their own repos under one GitHub org, set with `TOOLS_ORG` (`core/tools.js`); a source names its tool
+(`tool: 'pairtaifail'`) and the app links to it. Unset → no link. The tools are unofficial clients: each user signs in
+with their own account and takes that risk (each README says so).
 
 ### Trigger (plugin)
 Deterministic. Runs on observation insert (`on: ['location']`) or cron.

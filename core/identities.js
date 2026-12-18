@@ -17,13 +17,16 @@ const L = log('identities')
 //
 // A shadow merges into a real person (merge()):
 // - when an invite made from the shadow's row is accepted (invites.shadow_id; no guessing), or
-// - when the real person holds a verified email or phone that an owner's source recorded for exactly one shadow.
+// - when the real person holds a verified email, phone or Partiful user id (MERGE_KINDS) that an owner's source recorded
+//   for exactly one shadow.
 //   Several shadows of one owner match (a shared landline), or the shadow also matches a different member → ask the
 //   owner; never guess.
 // The shadow row stays as an alias (onboarding.step = 'merged', mergedInto); people.get(aliasId) returns the real person.
 // Observations an owner's source collected about the shadow move with it but keep their owner_id: only that owner sees them.
 
-export const MERGE_KINDS = ['email', 'phone']   // only verified identities of these kinds merge shadows
+// only verified identities of these kinds merge shadows. partifulUserId is verified only when this node read it with the
+// member's own Partiful token (sources/partiful poll), so it is as strong a proof as a sign-in link.
+export const MERGE_KINDS = ['email', 'phone', 'partifulUserId']
 
 export const norm = (kind, value) => {
   if (value == null) return null
@@ -239,7 +242,7 @@ export function makeIdentities(db, ctx) {
       db.kvSet(key, { shadowIds, at: now() })
       L.info(`ambiguous match for ${real.display_name}: asking ${ownerId} (${names.join(', ')})`)
       const send = ctx.nudges?.send(ownerId, {
-        text: `${real.display_name} just joined opportune. Their email or phone matches ${shadowIds.length > 1 ? 'more than one person' : 'someone'} you know from your connected sources (${names.join(', ')}). Which one is ${real.display_name}? I won't guess.`,
+        text: `${real.display_name} just joined opportune. Their email, phone or Partiful account matches ${shadowIds.length > 1 ? 'more than one person' : 'someone'} you know from your connected sources (${names.join(', ')}). Which one is ${real.display_name}? I won't guess.`,
         actions: [...shadowIds.map((id, i) => ({ key: `merge:${id}`, label: names[i] })), { key: 'merge:none', label: 'None of these' }],
       })
       Promise.resolve(send).then(n => n?.id && db.kvSet(`mergeask-nudge:${n.id}`, { ownerId, realId, shadowIds })).catch(e => L.warn('merge ask failed', e.message))

@@ -169,11 +169,12 @@ function nearestPlace(ctx, owner, person, pt) {
   return { id: best.id, name: mine ? best.name : `${ctx.people.get(best.owner_id)?.display_name || 'their friend'}'s ${best.name}` }
 }
 
-// The owner's own fix from get_authenticated_person(), returned so core ingests it for the owner. Deduped on `at`.
+// The owner's own fix from get_authenticated_person(), returned so core ingests it for the owner. Deduped on `at`, and
+// dropped when the owner already has a newer fix from any source (Google's own-location report can lag the phone's app).
 export function ownerObservations(ctx, owner, me) {
   if (!me || me.lat == null || me.lng == null) return []
   const obs = toObservation(ctx, owner, owner, me)
   const last = ctx.observations.latest(owner.id, 'location')
-  if (last && last.at === obs.at) return []
+  if (last && new Date(last.at).getTime() >= new Date(obs.at).getTime()) return []
   return [obs]
 }

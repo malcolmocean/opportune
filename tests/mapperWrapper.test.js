@@ -66,3 +66,21 @@ test('toContact maps MapperWrapper fields to the mapsSharing contact shape', () 
     { id: 'g1', lat: HOME.lat, lng: HOME.lng, acc: 15, timestamp: 5, pictureUrl: 'https://example.com/g1.jpg', battery: 64, charging: true, isSelf: false },
   )
 })
+
+test('the owner\'s own phone (isSelf) is the owner\'s location; an older self fix never moves them back in time', async () => {
+  const { ctx, mal, sc } = await setup()
+  const t1 = Date.now() - 10 * 60e3
+  await ctx.sources.ingest(SOURCE_ID, sc.token, body([self(HOME, t1)]))
+  const first = ctx.observations.latest(mal.id, 'location')
+  assert.equal(first.at, new Date(t1).toISOString())
+  assert.equal(first.source_id, SOURCE_ID)
+  assert.equal(first.owner_id, null, 'the owner\'s own data is not owner-scoped')
+
+  // the phone app reports a newer fix; then Google's own-location report, older than that, arrives
+  await ctx.observations.ingest(mal.id, 'locationPost', [{ kind: 'location', at: new Date(t1 + 5 * 60e3).toISOString(), data: { lat: 1, lng: 1 } }])
+  assert.equal((await ctx.sources.ingest(SOURCE_ID, sc.token, body([self({ lat: 2, lng: 2 }, t1 + 2 * 60e3)]))).length, 0)
+  assert.equal(ctx.observations.latest(mal.id, 'location').data.lat, 1)
+  // a newer self fix lands
+  assert.equal((await ctx.sources.ingest(SOURCE_ID, sc.token, body([self({ lat: 3, lng: 3 }, t1 + 8 * 60e3)]))).length, 1)
+  assert.equal(ctx.observations.latest(mal.id, 'location').data.lat, 3)
+})

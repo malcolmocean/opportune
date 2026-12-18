@@ -49,6 +49,8 @@ export default {
   id: 'gmailRsvp', name: 'Event emails (Gmail)', description: '...', repo: 'https://...',
   kinds: ['event'],
   intervalMin: 20,                        // for poll()
+  tool?: 'pairtaifail',                   // a power-user tool on the member's machine (core/tools.js); the app links to TOOLS_ORG/<repo>
+  ingestHelp?: 'In X, set Y to this URL.', // shown above the ingest URL's Copy button (a choice step's `instructions` win)
   setup: [                                // rendered by onboarding, stored in config
     { key: 'email', type: 'text', label: 'Gmail address' },
     { key: 'appPassword', type: 'secret', label: 'App password (myaccount.google.com/apppasswords)' },
@@ -77,6 +79,8 @@ const r = await ctx.identities.ingestContacts(owner, contacts.map(c => ({
 // r: { ingested, skipped, created: [names], matched: [names], people: [{ person, created }] }
 ```
 or one at a time with `ctx.identities.resolveContact(owner, contact, { sourceId })` → `{ person, created }`.
+Emails, phones and `partifulUserId` are `MERGE_KINDS`: a member who *verified* one (a sign-in link; a Partiful id the node
+read with their own token) merges the shadows that carry it. Pass `verified: true` only for proof like that.
 Pass `create: false` (to either) for contacts that should only attach to people the owner already has: no new shadow, no
 new edge (`sources/googleContacts` does this for contacts that are not starred or labelled).
 Put a stable id from your service in `ids` (its own `kind`), not only email/phone: it is how the same contact is found
@@ -91,7 +95,9 @@ pass `ctx.observations.ingest(personId, sourceId, obs, { ownerId: owner.id })`. 
 observation may emit only opportunities with `primary` = the owner and no one else but the person in `participants`
 (core drops the rest).
 
-Setup `type`: `text | secret | url | choice | install-app`. For `install-app`, onboarding
+Setup `type`: `text | secret | url | choice | install-app`. A `secret` that is a long-lived credential should be sealed
+in its step's `parse` (`seal(process.env, v)` from `core/secrets.js`; `sources/partiful` `sealToken`) and opened in
+`poll` with `ctx.env`. A choice step's `instructions` (by choice) show under the select and above the ingest URL. For `install-app`, onboarding
 shows `ctx.sources.ingestUrl(sourceConfig)` for the person to paste into the app.
 
 ## Trigger

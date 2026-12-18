@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { TIER_DEFAULTS } from '../core/people.js'
 import { EFFORTS, LEVELS, VERDICTS, KIND_EFFORT, KIND_LABELS } from '../core/circles.js'
 import { isValidTz } from '../core/geo.js'
+import { TOOLS, toolUrl } from '../core/tools.js'
 import QRCode from 'qrcode'
 
 // Web surface: /app (web/app.js) is the whole UI: porchlight, nudges, people, sources, review, map, settings.
@@ -95,6 +96,7 @@ export async function mountWeb(app, ctx) {
     return out
   }
   const manifestView = m => ({ id: m.id, name: m.name, description: m.description, kinds: m.kinds, repo: m.repo, hasIngest: !!m.ingest, hasPoll: !!m.poll, google: m.google || null,
+    tool: m.tool ? { id: m.tool, name: TOOLS[m.tool]?.name || m.tool, url: toolUrl(ctx.env, m.tool) } : null, ingestHelp: m.ingestHelp || null,
     setup: (m.setup || []).map(s => ({ key: s.key, type: s.type, label: s.label, choices: s.choices, instructions: s.instructions })) })
   const decisionsFor = (id, limit = 50) => ctx.judge.reviewable(id, null, { limit })
     .map(d => ({ id: d.id, verdict: d.verdict, reasoning: d.reasoning, rating: d.rating, ratingNote: d.rating_note, ratedAt: d.rated_at, createdAt: d.created_at,

@@ -901,13 +901,15 @@ function sourceCard({ m, sc, kind }) {
   if (kind === 'covered') { card.append(h('p', { class: 'desc' }, 'Your location already arrives through this app. Overland and OwnTracks are for iPhones and browsers.')); return card }
 
   card.append(h('p', { class: 'desc' }, m.description))
+  if (m.tool?.url) card.append(h('div', { class: 'cfg' }, 'Runs on your own computer: ', h('a', { href: m.tool.url, target: '_blank', rel: 'noopener' }, `get ${m.tool.name}`)))
   if (kind === 'connected') {
     const summary = cfgSummary(sc)
     if (summary) card.append(h('div', { class: 'cfg' }, summary))
     if (sc.lastPollAt) card.append(h('div', { class: 'cfg' }, `last checked ${when(sc.lastPollAt)}`))
     if (sc.lastError) card.append(h('div', { class: 'err' }, sc.lastError))
     if (sc.ingestUrl) {
-      const instr = (m.setup || []).find(s => s.type === 'choice')?.instructions?.[sc.config?.app]
+      const step = (m.setup || []).find(s => s.type === 'choice' && s.instructions?.[sc.config?.[s.key]])
+      const instr = step?.instructions?.[sc.config[step.key]] || m.ingestHelp
       card.append(h('div', { class: 'cfg', style: 'margin-top:8px' }, instr ? `${instr.replace(/the URL below/i, 'this URL')}` : 'Point the app at this URL:'), copyRow(sc.ingestUrl))
     }
     card.append(h('details', {}, h('summary', {}, 'Change settings'), setupForm(m, sc)))

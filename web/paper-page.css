@@ -1,0 +1,22 @@
+/* A small page in the cut paper look (web/looks/cutpaper.css): the invite pages (web/invite.html, web/invite-gone.html).
+   Ground, and one sheet of paper with a snipped outline; the sheet carries the small hard shadow. */
+:root { --ground: #efe2c8; --paper: #f4efe2; --paper-2: #e5d6b6; --ink: #1f3a5c; --muted: #3d5672; --window: #ffd257; --brick-ink: #a93f2a; --leaf: #3f7a63;
+  --drop: drop-shadow(3px 4px 0 rgba(74,53,36,.22)); --display: "Young Serif", Georgia, serif; --body: "Figtree", "Helvetica Neue", system-ui, sans-serif; color-scheme: light }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 var(--body); -webkit-font-smoothing: antialiased; padding: 22px 18px 64px }
+main { max-width: 560px; margin: 0 auto }
+.brand { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font: 400 23px var(--display); margin-bottom: 26px }
+.brand img { width: 30px; height: 30px }
+.sheet { position: relative; isolation: isolate; padding: 30px 26px 26px; filter: var(--drop); transform: rotate(-.3deg) }
+.sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); clip-path: polygon(0 5px, 62% 0, 100% 6px, calc(100% - 4px) 100%, 4px calc(100% - 3px)) }
+.sheet .tag { position: absolute; left: -8px; top: -13px; padding: 4px 11px 5px; font-size: 13px; font-weight: 700; background: var(--window); transform: rotate(-2deg); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)) }
+h1 { font: 400 clamp(28px, 7vw, 38px)/1.1 var(--display); margin: 0 0 14px; text-wrap: balance }
+p { margin: 0 0 12px; color: var(--muted); text-wrap: pretty } p b { color: var(--ink) }
+.small { font-size: 14.5px }
+.btns { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin: 20px 0 18px }
+.btn { position: relative; isolation: isolate; display: inline-flex; align-items: center; min-height: 50px; padding: 12px 24px; color: var(--paper); font-weight: 600; text-decoration: none; filter: var(--drop); transition: transform .1s steps(2) }
+.btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink); clip-path: polygon(0 4px, 100% 0, calc(100% - 5px) 100%, 4px calc(100% - 3px)) }
+.btn:active { transform: translate(1px, 2px) }
+.link { color: var(--ink); font-weight: 600; text-underline-offset: 4px }
+code { background: var(--paper-2); padding: 1px 6px; font-size: .92em; color: var(--ink) }
+a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }

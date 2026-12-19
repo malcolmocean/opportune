@@ -146,7 +146,7 @@ mountLookComments(app, ctx, dev)
 // ---- invites land here; hand off to a channel's onboarding ----
 app.get('/i/:code', (req, res) => {
   const inv = ctx.people.peekInvite(req.params.code)
-  if (!inv) return res.status(404).send('This invite has been used or expired.')
+  if (!inv) return res.status(404).type('html').send(readFileSync('web/invite-gone.html', 'utf8'))
   const inviter = ctx.people.get(inv.inviter_id)
   const tg = ctx.plugins.channels.telegram?.deepLink?.(ctx, req.params.code)
   const who = esc(inviter.display_name || 'A friend')

@@ -5,92 +5,99 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>opportune onboarding flow</title>
 <meta name="description" content="Every message a new person sees, from each starting point, with inline comments.">
-<link rel="icon" href="img/icon.png">
+<link rel="icon" href="/web/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Figtree:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Young+Serif&display=swap">
 <style>
+/* The cut paper look (web/looks/cutpaper.css): ground, and sheets of paper laid on it. A sheet is a ::before with a
+   snipped outline; the element carries the small hard shadow. Yellow = built, leaf = changed, plum = proposed. */
 :root {
-  --night: #090b22; --night-2: #11143a; --glass: rgba(255,255,255,.055); --line: rgba(190,196,255,.16);
-  --ink: #eeedf8; --mute: #a4a8cf; --ember: #ff6b3d; --magenta: #d63fc6; --volt: #4a74ff; --mint: #4ad99a;
-  --display: "Bricolage Grotesque", system-ui, sans-serif; --body: "Figtree", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
-  color-scheme: dark;
+  --ground: #efe2c8; --paper: #f4efe2; --paper-2: #e5d6b6; --ink: #1f3a5c; --shut: #2f4763; --window: #ffd257; --brick: #d9683f; --brick-ink: #a93f2a; --leaf: #3f7a63; --pink: #f2b79a; --plum: #c98aa0;
+  --mute: #3d5672; --line: rgba(31,58,92,.2); --glass: rgba(31,58,92,.06);
+  --drop: drop-shadow(3px 4px 0 rgba(74,53,36,.22)); --drop-s: drop-shadow(2px 2.5px 0 rgba(74,53,36,.2));
+  --display: "Young Serif", Georgia, serif; --body: "Figtree", "Helvetica Neue", system-ui, sans-serif;
+  --cut: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px)); color-scheme: light;
 }
-:root[data-theme="light"] { --night: #f6f5ff; --night-2: #ffffff; --glass: rgba(0,0,0,.04); --line: rgba(20,24,80,.14); --ink: #15173a; --mute: #5a5e8a; color-scheme: light }
 * { box-sizing: border-box }
-body { margin: 0; background: var(--night); color: var(--ink); font-family: var(--body); line-height: 1.5; font-size: 1.0625rem }
-h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; margin: 0; text-wrap: balance }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--body); line-height: 1.5; font-size: 1.0625rem; -webkit-font-smoothing: antialiased }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; text-wrap: balance }
 a { color: inherit }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 16px 96px }
-header.top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 28px }
-header.top img { width: 44px; height: 44px; border-radius: 12px }
-header.top h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.3rem) }
-header.top p { margin: 4px 0 0; color: var(--mute) }
-.legend { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 30px; font-size: .9rem }
-.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-family: var(--mono); font-size: .74rem; letter-spacing: .02em; text-transform: uppercase }
-.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50% }
-.badge.built::before { background: var(--mint) }
-.badge.changed::before { background: var(--volt) }
-.badge.proposed::before { background: var(--ember) }
-.badge.gone::before { background: var(--mute) }
-.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px }
-@media (max-width: 900px) { .lanes { grid-template-columns: 1fr } }
-.lane { border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: linear-gradient(180deg, var(--glass), transparent) }
-.lane h2 { font-size: 1.2rem; margin-bottom: 4px }
-.lane .sub { color: var(--mute); font-size: .92rem; margin: 0 0 14px }
-.converge { text-align: center; margin: 28px 0 10px; color: var(--mute); font-family: var(--mono); font-size: .85rem }
-.converge::before, .converge::after { content: ""; display: block; width: 2px; height: 28px; margin: 6px auto; background: linear-gradient(180deg, var(--ember), var(--magenta), var(--volt)) }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 18px 96px }
+header.top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 26px }
+header.top img { width: 44px; height: 44px }
+header.top h1 { font-size: clamp(1.7rem, 1.2rem + 1.8vw, 2.5rem); line-height: 1.1 }
+header.top p { margin: 6px 0 0; color: var(--mute) }
+.legend { display: flex; gap: 10px 12px; flex-wrap: wrap; align-items: center; margin: 14px 0 26px; font-size: .92rem; color: var(--mute) }
+.badge { display: inline-block; padding: 3px 10px 4px; font-size: .78rem; font-weight: 700; white-space: nowrap; color: var(--ink); background: var(--paper-2); clip-path: var(--cut) }
+.badge.built { background: var(--window) }
+.badge.changed { background: var(--leaf); color: var(--paper) }
+.badge.proposed { background: var(--plum) }
+.badge.gone { background: transparent; box-shadow: inset 0 0 0 1px var(--line); clip-path: none; color: var(--mute) }
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 26px 20px; align-items: start }
+.sheet, .node, .lane, .crit, .toolbar { position: relative; isolation: isolate }
+.lane { padding: 18px 14px 6px; filter: var(--drop) }
+.lane::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pink); clip-path: polygon(0 6px, 48% 0, 100% 5px, calc(100% - 5px) 100%, 3px calc(100% - 4px)) }
+.lane:nth-child(2)::before { background: #e8cfa6 } .lane:nth-child(3)::before { background: #cfd8c4 } .lane:nth-child(4)::before { background: #dcc3cf }
+.lane:nth-child(2n) { transform: rotate(.25deg) } .lane:nth-child(2n+1) { transform: rotate(-.2deg) }
+.lane h2 { font-size: 1.3rem; margin: 0 4px 4px }
+.lane .sub { color: var(--mute); font-size: .92rem; margin: 0 4px 14px }
+.converge { text-align: center; margin: 30px auto 12px; max-width: 560px; color: var(--mute); font-weight: 600; font-size: .92rem }
+.converge::before, .converge::after { content: ""; display: block; width: 6px; height: 30px; margin: 6px auto; background: var(--brick); clip-path: polygon(0 2px, 100% 0, calc(100% - 1px) 100%, 1px calc(100% - 2px)) }
 .shared { max-width: 720px; margin: 0 auto }
-.node { position: relative; border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 12px; margin: 0 0 14px; background: var(--night-2) }
-.node + .node::before { content: ""; position: absolute; left: 28px; top: -15px; width: 2px; height: 14px; background: var(--line) }
-.node .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px }
-.node .head h3 { font-size: 1.02rem }
-.node .id { font-family: var(--mono); color: var(--mute); font-size: .74rem }
-.node .what { color: var(--mute); font-size: .92rem; margin: 0 0 10px }
-.bubbles { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px }
-.bub { max-width: 92%; padding: 9px 12px; border-radius: 14px; font-size: .93rem; white-space: pre-wrap }
-.bub.bot { background: rgba(74,116,255,.16); border: 1px solid rgba(74,116,255,.35); align-self: flex-start; border-bottom-left-radius: 4px }
-.bub.me { background: rgba(255,107,61,.14); border: 1px solid rgba(255,107,61,.4); align-self: flex-end; border-bottom-right-radius: 4px }
-.bub.ui { background: var(--glass); border: 1px dashed var(--line); align-self: stretch; font-family: var(--mono); font-size: .82rem }
-.btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px }
-.btns span { font-size: .8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass) }
-.note { font-size: .88rem; color: var(--mute); border-left: 2px solid var(--magenta); padding-left: 10px; margin: 8px 0 }
+.node { padding: 15px 16px 13px; margin: 0 0 16px; filter: var(--drop-s) }
+.node::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); clip-path: polygon(0 4px, 62% 0, 100% 3px, calc(100% - 3px) 100%, 2px calc(100% - 3px)) }
+.node:nth-of-type(2n)::before { clip-path: polygon(3px 0, calc(100% - 2px) 4px, 100% calc(100% - 4px), 30% 100%, 0 calc(100% - 2px)) }
+.node .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px }
+.node .head h3 { font-size: 1.12rem }
+.node .id { color: var(--mute); font-size: .74rem; opacity: .8 }
+.node .what { color: var(--mute); font-size: .93rem; margin: 0 0 10px }
+.bubbles { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 10px }
+.bub { max-width: 92%; padding: 9px 12px; font-size: .93rem; white-space: pre-wrap; clip-path: var(--cut) }
+.bub.bot { background: var(--paper-2); align-self: flex-start }
+.bub.me { background: var(--window); align-self: flex-end }
+.bub.ui { background: var(--ground); align-self: stretch; font-size: .86rem; clip-path: none; box-shadow: inset 0 0 0 1.5px var(--line) }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px }
+.btns span { font-size: .8rem; font-weight: 600; padding: 4px 10px; background: var(--ink); color: var(--paper); clip-path: var(--cut) }
+.note { font-size: .9rem; color: var(--mute); padding-left: 14px; margin: 8px 0; position: relative }
+.note::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 5px; background: var(--brick); clip-path: polygon(0 2px, 100% 0, calc(100% - 1px) 100%, 1px calc(100% - 2px)) }
 .cm { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 8px }
 .cm .list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px }
-.cm .c { font-size: .9rem; background: var(--glass); border-radius: 10px; padding: 7px 10px; display: flex; gap: 8px; align-items: flex-start }
-.cm .c b { font-family: var(--mono); font-weight: 500; font-size: .78rem; color: var(--mute); white-space: nowrap }
+.cm .c { font-size: .9rem; background: var(--glass); padding: 7px 10px; display: flex; gap: 8px; align-items: flex-start }
+.cm .c b { font-weight: 700; font-size: .8rem; color: var(--mute); white-space: nowrap }
 .cm .c .x { margin-left: auto; cursor: pointer; opacity: .5; background: none; border: 0; color: inherit; font-size: 1rem }
 .cm .c .x:hover { opacity: 1 }
 .cm form { display: flex; gap: 6px }
-.cm input { flex: 1; min-width: 0; background: var(--glass); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: .92rem }
-.cm button, .toolbar button { background: var(--glass); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: .9rem; cursor: pointer }
-.cm button:hover, .toolbar button:hover { border-color: var(--volt) }
-.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 18px; font-size: .9rem; color: var(--mute) }
-.toolbar input { background: var(--glass); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: .9rem; width: 150px }
-.crit { max-width: 860px; margin: 56px auto 0 }
-.crit h2 { font-size: 1.5rem; margin-bottom: 8px }
-.crit ol { padding-left: 22px } .crit li { margin: 8px 0 }
-.crit li b { font-weight: 600 }
-.status { font-family: var(--mono); font-size: .78rem; color: var(--mute); margin-left: auto }
-.after { max-width: 860px; margin: 40px auto 0 }
-.after .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px }
+input { flex: 1; min-width: 0; background: var(--ground); border: 0; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); padding: 8px 10px; font: inherit; font-size: .92rem }
+input:focus { outline: 2px solid var(--ink); outline-offset: 1px }
+.cm button, .toolbar button { background: var(--ink); color: var(--paper); border: 0; padding: 8px 13px; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; clip-path: var(--cut) }
+.cm button:active, .toolbar button:active { transform: translate(1px, 1px) }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 22px; font-size: .9rem; color: var(--mute) }
+.toolbar input { flex: none; width: 150px }
+.crit { max-width: 860px; margin: 60px auto 0; padding: 22px 26px 14px; filter: var(--drop) }
+.crit::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); clip-path: polygon(0 5px, 62% 0, 100% 6px, calc(100% - 4px) 100%, 4px calc(100% - 3px)) }
+.crit h2 { font-size: 1.6rem; margin-bottom: 8px }
+.crit ol { padding-left: 22px } .crit li { margin: 9px 0 } .crit li b { font-weight: 700 }
+.status { font-size: .82rem; color: var(--mute); margin-left: auto }
+.after { max-width: 860px; margin: 44px auto 0 }
+.after h2 { font-size: 1.6rem; margin-bottom: 6px }
+.after .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px }
 .after .node { margin: 0 }
-.after .node + .node::before { display: none }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <img src="img/icon.png" alt="">
+    <img src="/web/icon.png" alt="">
     <div>
       <h1>Onboarding, every message of it</h1>
-      <p>Three ways in, one shared middle, and what happens after. Click any card to leave a comment.</p>
+      <p>opportune is invite-only. Four ways to the door, one Telegram middle, and what happens after. Leave a comment on any card.</p>
     </div>
   </header>
 
   <div class="legend">
     <span class="badge built">built</span><span>works now, as shown</span>
-    <span class="badge changed">changed tonight</span><span>streamlined while mapping this</span>
+    <span class="badge changed">changed 18 Dec</span><span>invite-only, the waitlist</span>
     <span class="badge proposed">proposed</span><span>not built, here to argue about</span>
     <span class="badge gone">removed</span><span>used to be a step</span>
   </div>
@@ -102,22 +109,22 @@ header.top p { margin: 4px 0 0; color: var(--mute) }
   </div>
 
   <section class="lanes" id="lanes"></section>
-  <div class="converge">all three land here</div>
+  <div class="converge">People who start in Telegram go on here. People who join in the app or with Google go straight to the app's home screen.</div>
   <section class="shared" id="shared"></section>
 
   <section class="after">
-    <h2 style="font-size:1.4rem;margin-bottom:10px">After onboarding: the things that used to be questions</h2>
-    <p class="sub" style="color:var(--mute);margin:0 0 14px">These were steps in the flow earlier tonight. Each one is now either inferred, lazy, or a command.</p>
+    <h2>After onboarding: the things that used to be questions</h2>
+    <p class="sub" style="color:var(--mute);margin:0 0 16px">These used to be steps in the flow. Each one is now inferred, asked later, or a command.</p>
     <div class="grid" id="after"></div>
   </section>
 
   <section class="crit">
-    <h2>Where I think the streamlining should go next</h2>
+    <h2>Where the streamlining should go next</h2>
     <ol>
       <li><b>Lead with the hook, not the setup.</b> The invite already says "Jess invited you." The first thing the bot asks should build on that: which circle Jess goes in for you (one tap; Happy to see is the default), then "Who else?" The calendar and location asks come <i>after</i> the person has said something they care about.</li>
-      <li><b>Sources step is the long pole.</b> Pasting an ICS URL on a phone is the worst moment in the flow. Two fixes: a one-tap "connect Google Calendar" OAuth button on the manage page (we chose to defer OAuth, but it's the right call for the second week, not the first), and making the Android app the default source for location so nobody pastes anything.</li>
+      <li><b>Sources in Telegram are still the long pole.</b> The app has one-tap Google (Calendar, Contacts, Gmail) now. The bot still asks for an ICS link. Proposed: the bot's sources step sends a sign-in link to the app's Sources screen and stops there.</li>
       <li><b>Kill the porchlight question.</b> Default to "ask me each time". The drop-in flow already graduates to auto-yes after three yeses. The question only adds a decision.</li>
-      <li><b>App → Telegram should be a QR, not a paste.</b> The app-first path exists server-side now (register, then "Link Telegram" deep link). The app UI for it is not built; today the app still expects a URL pasted from Telegram. That's backwards for anyone who installs the app first.</li>
+      <li><b>Invite the waitlist city by city.</b> The waitlist keeps each person's city. When a city has a few people in it, invite them together, so they can find each other in the app.</li>
       <li><b>Show one real nudge during onboarding.</b> Right after the invite is accepted, the bot could say "Here's the kind of thing I'll send: <i>You and Jess are both going to Sam's thing Saturday. Carpool?</i>" People understand the product in one message instead of reading the pitch.</li>
       <li><b>Name confirm can disappear</b> for Telegram users, since Telegram already gave us a name. Confirm silently; let them rename with "call me X".</li>
     </ol>
@@ -131,31 +138,43 @@ const ME = t => ({ who: 'me', t })
 const UI = t => ({ who: 'ui', t })
 
 const lanes = [
-  { id: 'invite', title: 'Starts from an invite link', sub: 'Jess typed /invite Eileen and sent her the link.', nodes: [
-    { id: 'invite-page', title: 'Landing page', status: 'changed', what: 'Served by the node at /i/<code>. Shows the inviter by name, explains in two lines, offers both paths. The code is one-time.',
-      msgs: [UI('Jess invited you to opportune.\n\nopportune is a small, private system that notices when hanging out would be cheap: you\'re both heading to the same thing, you\'re a block from their place and they\'re home, you\'re both free Thursday.\n\n[ Join via Telegram ]\nOr get the Android app and paste this code when it asks: 7Kp2xQ')],
-      note: 'Changed tonight: added the app path with the code. Proposed: the app link should be a deep link that carries the code so nobody types it.' },
-    { id: 'invite-choose', title: 'Pick a door', status: 'built', what: 'Telegram opens the bot with the code in /start. The app path registers against the node with the code.', msgs: [UI('→ Telegram: t.me/OpportuneRobot?start=7Kp2xQ\n→ App: POST /app/register { inviteCode: 7Kp2xQ }')] },
+  { id: 'invite', title: 'Starts from an invite link', sub: 'Jess tapped "+ invite a friend" in the app (or typed /invite Eileen) and sent Eileen the link.', nodes: [
+    { id: 'invite-page', title: 'Invite page', status: 'changed', what: 'Served by the node at /i/<code>, in the cut paper look. Shows the inviter by name, explains in two lines, says it is invite-only, offers the app and Telegram. A one-time code, or a party link that many people can use.',
+      msgs: [UI('Jess invited you to opportune.\n\n…It only talks about people who opted in to each other. Nothing is public. And it\'s invite-only, so this link is your way in.\n\n[ Join Jess on opportune ]   or via Telegram\nAlready on opportune? The same button connects you two.')] },
+    { id: 'invite-gone', title: 'Used up or expired', status: 'changed', what: 'The same page, when the code is used up or past its date. Points to a fresh link from the friend, or the waitlist.',
+      msgs: [UI('This invite has been used up or has expired.\nopportune is invite-only for now. Ask the friend who sent it for a fresh link.\n\n[ I\'m already on opportune ]   Request an invite')] },
+    { id: 'invite-choose', title: 'Pick a door', status: 'built', what: 'The app opens with the code filled in (/app?invite=<code>). Telegram opens the bot with the code in /start. Someone already signed in just gets connected.', msgs: [UI('→ App: /app?invite=7Kp2xQ\n→ Telegram: t.me/OpportuneRobot?start=7Kp2xQ')] },
   ]},
-  { id: 'telegram', title: 'Starts in Telegram', sub: 'Found the bot directly, or came from the invite page.', nodes: [
-    { id: 'tg-start', title: '/start', status: 'changed', what: 'Creates the person, binds the Telegram identity, remembers the invite code if there was one. One message, one tap.',
+  { id: 'telegram', title: 'Starts in Telegram', sub: 'Came from the invite page, or found the bot directly.', nodes: [
+    { id: 'tg-start', title: '/start with an invite', status: 'built', what: 'Creates the person, binds the Telegram identity, remembers the invite code. One message, one tap.',
       msgs: [ME('/start 7Kp2xQ'), B('Hi. Jess invited you, so the two of you are connected once you\'re in.\n\nI\'m opportune: I notice when hanging out would be easy (same event, a block away, both free Thursday) and nudge you. Only people who opt in to each other. Nothing public.\n\nTap to confirm your name, or type a different one.', ['I\'m Eileen K'])],
-      note: 'Changed tonight: name confirm is a button instead of a typed reply. Proposed: skip it entirely for Telegram users.' },
+      note: 'Proposed: skip the name confirm for Telegram users.' },
+    { id: 'tg-no-invite', title: '/start with no invite', status: 'changed', what: 'Someone new with no invite, or with a used-up one, gets no account. People who already have an account are not affected.',
+      msgs: [ME('/start'), B('Hi. opportune is invite-only for now. Ask a friend who\'s in for an invite link, then open it.')] },
     { id: 'tg-linked', title: 'Invite accepted', status: 'built', what: 'Both edges created, so the connection is mutual. Jess put Eileen in one of her circles when she made the invite; Eileen\'s side starts in her default circle (Happy to see). Circles are private.', msgs: [B('Linked with Jess.')],
       note: 'Proposed: ask "Which circle is Jess in for you?" right here. It\'s the emotional hook and it\'s one tap.' },
   ]},
-  { id: 'app', title: 'Starts in the app', sub: 'Installed the Android app first. Location and push live here.', nodes: [
-    { id: 'app-install', title: 'Install, open', status: 'proposed', what: 'Today the app asks for a URL pasted from Telegram. Proposed: first screen asks for an invite code (or scans the QR on the landing page), or "no code, start fresh".',
-      msgs: [UI('[ Paste or scan your invite code ]\n[ I don\'t have one ]')],
-      note: 'Server side is built: POST /app/register returns the ingest URL, a manage link and a Telegram deep link. The app screen for it is not built yet.' },
-    { id: 'app-register', title: 'Register with the node', status: 'changed', what: 'Creates the person, accepts the invite, connects the app as a source. The ingest URL is the app\'s credential from here on.',
-      msgs: [UI('POST /app/register\n← { ingestUrl, manageUrl, telegramLink, inviter: "Jess" }')] },
-    { id: 'app-perms', title: 'Permissions chain', status: 'built', what: 'Notifications → location → "allow all the time" with a rationale → physical activity. Then the foreground service starts and the push token registers.',
+  { id: 'app', title: 'Starts in the app', sub: 'The web app at /app, the Android app, or the iPhone Home Screen app. Location and push live here.', nodes: [
+    { id: 'app-install', title: 'The sign-up screen', status: 'changed', what: 'An "Invite-only" note, Continue with Google, then the ways in. With an invite in the link, the code is filled in and "I have an invite code" is open. There is no "Start fresh" (it comes back only with OPEN_SIGNUP=1).',
+      msgs: [UI('INVITE-ONLY. Get in with a link from a friend who\'s in. See who you follow on Twitter talking about it.\n\n[ Continue with Google ]\n[ I have an invite code ]\n[ Request an invite ]\n[ Sign in with email ]\n[ I\'m signed in somewhere else ]\n[ I already use the Telegram bot ]')] },
+    { id: 'app-google', title: 'Continue with Google', status: 'changed', what: 'A known Google account signs in. A new Google account makes an account only with a live invite; with none, it comes back with a note and makes nothing.',
+      msgs: [UI('No opportune account uses that Google account yet. opportune is invite-only for now: open the invite link a friend sent you, then continue with Google.')] },
+    { id: 'app-register', title: 'Join with the code', status: 'changed', what: 'POST /app/register creates the person, accepts the invite and connects the app as a source. With no live invite it returns 403.',
+      msgs: [UI('POST /app/register { inviteCode, displayName }\n← { ingestUrl, manageUrl, telegramLink, inviter: "Jess" }\n← 403 "opportune is invite-only for now…" (no live invite)')] },
+    { id: 'app-perms', title: 'Permissions', status: 'built', what: 'In the Android app: notifications, location, "allow all the time" with a reason, physical activity. Then the foreground service starts and the push token registers.',
       msgs: [UI('Allow notifications?  Allow location?  Allow all the time?  Physical activity?')],
-      note: 'Four system dialogs in a row is a lot. Background location is the one that matters; the others could be deferred until the first nudge or first porchlight toggle.' },
-    { id: 'app-link-tg', title: 'Link Telegram (optional)', status: 'changed', what: 'Button opens the bot with start=link-<token>; the bot binds the chat to the same person and resumes wherever onboarding left off.',
-      msgs: [UI('[ Link Telegram for chat ]'), ME('/start link-L4ns8T7Q'), B('Linked. Nudges can reach you here and in the app.')],
-      note: 'Without Telegram the app can still receive nudges and toggle porchlight, but can\'t chat ("who\'s around tonight?"). Proposed: a chat screen in the app, later.' },
+      note: 'Four system dialogs in a row is a lot. Background location is the one that matters; the others could wait until the first nudge or the first porchlight.' },
+    { id: 'app-link-tg', title: 'Link Telegram (optional)', status: 'built', what: 'Opens the bot with start=link-<token>; the bot binds the chat to the same person.',
+      msgs: [UI('[ Link Telegram ]'), ME('/start link-L4ns8T7Q'), B('Linked. Nudges can reach you here and in the app. Say "who\'s around tonight?" anytime.')] },
+  ]},
+  { id: 'noinvite', title: 'No invite yet', sub: 'Heard about it, came to opportune.club.', nodes: [
+    { id: 'land', title: 'The homepage', status: 'changed', what: 'Under the main button: invite-only for now, a Twitter search for people you follow who talk about opportune.club, and a link to the waitlist.',
+      msgs: [UI('[ Open the app ]  What it fixes\nInvite-only for now. Get in with a link from a friend who\'s in: see who you follow on Twitter talking about it, or request an invite.')] },
+    { id: 'follows', title: 'Who you follow', status: 'changed', what: 'Opens Twitter\'s search for "filter:follows opportune.club", newest first: the people you already know who are in, to ask for a link.',
+      msgs: [UI('twitter.com/search?q=filter:follows opportune.club&f=live')] },
+    { id: 'waitlist', title: 'Request an invite', status: 'changed', what: 'In the app (/app?join=waitlist). Name, email, city (needed) and "who do you know who\'s in?". Asking again updates the same entry. The admin page lists them.',
+      msgs: [UI('[ Your name ] [ you@example.com ] [ Your city ]\n[ Who do you know who\'s in? (optional) ]\n[ Request an invite ]'), UI('You\'re on the list. We open opportune city by city, and friend by friend. We\'ll write to you when there\'s room in Oakland.')],
+      note: 'Proposed: invite the waitlist city by city, so the first people in a city can find each other.' },
   ]},
 ]
 
@@ -177,7 +196,7 @@ const shared = [
 const after = [
   { id: 'home', title: 'Home', status: 'changed', what: 'Was a step ("share your location"). Now inferred every 6h from where the phone sleeps (median of 1–5am fixes over 14 days, if 60% cluster). /home to set it by hand.', msgs: [B('I think I\'ve worked out where home is from where your phone sleeps. If that\'s wrong, /home to set it.', ['Looks right'])] },
   { id: 'phone', title: 'Phone number', status: 'changed', what: 'Was a step. Now /phone, one tap. Only purpose: friends who have you in their contacts get told you joined.', msgs: [ME('/phone'), B('Share your number? Only used so friends who have you in their contacts get told you\'re here.', ['Share my number'])] },
-  { id: 'manage', title: 'Manage page', status: 'built', what: 'Magic link from /manage. Tiers, grants, the private travel slider, notes, sources, decision review, trusted-tier map. Nothing in onboarding asks about tiers; the defaults carry people.', msgs: [UI('/web/manage?token=… #people #sources #review #map #settings')] },
+  { id: 'manage', title: 'The app', status: 'built', what: '/manage in Telegram sends a private sign-in link to the app. People, circles, grants, sources, the judge\'s calls, the map and settings all live there. Nothing in onboarding asks about tiers; the defaults carry people.', msgs: [UI('/app #home #people #sources #review #map #settings')] },
   { id: 'digest', title: 'Morning digest', status: 'built', what: 'At the person\'s digest hour: what\'s coming up, and what the Judge stayed quiet about, each with "should\'ve told me".', msgs: [B('Morning. Coming up: Sam\'s birthday thing (Sat 7 PM).\n\nI stayed quiet about 2 things:\n1. Eileen and you were 400m apart at 2pm (quiet hours)\n2. …\n\nTap one if I should have told you.', ['Should\'ve told me #1', 'Should\'ve told me #2'])] },
   { id: 'graduate', title: 'Trust graduation', status: 'built', what: 'Third yes to a drop-in veto nudge offers auto-yes for that friend. Michael\'s "it earns the right to ask for more."', msgs: [B('You\'ve said yes to Jess dropping by 3 times. Want me to just say yes for them from now on? You can always flip your porchlight to closed.', ['Yes, auto-yes them', 'Keep asking me'])] },
   { id: 'suggest', title: 'Self-transcendence', status: 'changed', what: 'When a friend\'s agent asks something your node can\'t answer, the asking node forwards the suggestion and you get one nudge per plugin per week.', msgs: [B('Jess\'s agent asked about availability, but I couldn\'t answer: add a calendar source. Connect "Calendar (ICS link)" with /sources.', ['Not now'])] },
@@ -185,7 +204,7 @@ const after = [
 
 // ---------- render ----------
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
-const label = { built: 'built', changed: 'changed tonight', proposed: 'proposed', gone: 'removed' }
+const label = { built: 'built', changed: 'changed 18 Dec', proposed: 'proposed', gone: 'removed' }
 function nodeHtml(n) {
   const bubbles = (n.msgs || []).map(m => `<div class="bub ${m.who}">${esc(m.t)}${m.btns ? `<div class="btns">${m.btns.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`).join('')
   return `<article class="node" id="n-${n.id}" data-node="${n.id}">

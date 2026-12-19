@@ -8,30 +8,39 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/web/favicon-32.png">
 <!-- Served at /privacy (server.js). Google's OAuth consent screen links here, so keep the Google section and the
      Limited Use sentence accurate whenever a Google source changes (sources/google*, core/google.js). -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,600;0,700;1,400&family=Young+Serif&display=swap">
 <style>
-  :root { color-scheme: light dark; --bg: #f6efe0; --ink: #2a2118; --muted: #6d5f4e; --line: #dccfb5; --card: #fffaf0; --accent: #b4532a }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1b1814; --ink: #efe6d6; --muted: #b3a690; --line: #3a332a; --card: #24201b; --accent: #e39a6b } }
+  /* the cut paper look (web/looks/cutpaper.css): ground, and sheets of paper with snipped outlines */
+  :root { color-scheme: light; --bg: #efe2c8; --paper: #f4efe2; --paper-2: #e5d6b6; --ink: #1f3a5c; --muted: #3d5672; --line: rgba(31,58,92,.2); --window: #ffd257; --accent: #a93f2a;
+    --drop: drop-shadow(3px 4px 0 rgba(74,53,36,.22)); --display: "Young Serif", Georgia, serif; --body: "Figtree", "Helvetica Neue", system-ui, sans-serif }
   * { box-sizing: border-box }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--body); -webkit-font-smoothing: antialiased }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px 72px }
   header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px }
-  header a { color: inherit; text-decoration: none; font-weight: 600 }
-  h1 { font-size: 2rem; line-height: 1.2; margin: 18px 0 6px }
-  h2 { font-size: 1.25rem; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--line) }
-  h3 { font-size: 1.05rem; margin: 22px 0 4px }
+  header a { color: inherit; text-decoration: none; font: 400 23px var(--display) }
+  h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance }
+  h1 { font-size: clamp(34px, 6vw, 48px); line-height: 1.1; margin: 22px 0 8px }
+  h2 { font-size: 26px; line-height: 1.2; margin: 40px 0 10px }
+  h3 { font-size: 20px; margin: 22px 0 4px }
   p, li { max-width: 68ch }
   .muted { color: var(--muted) }
-  a { color: var(--accent) }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 12px 0 }
-  table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 10px 0 }
-  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line) }
-  th { font-weight: 600 }
-  @media (max-width: 620px) { table, tbody, tr, td { display: block } thead { display: none } tr { padding: 8px 0; border-bottom: 1px solid var(--line) } td { border: 0; padding: 2px 0 } td:first-child { font-weight: 600 } }
+  a { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+  .card, .sheet { position: relative; isolation: isolate; padding: 18px 22px; margin: 18px 0; filter: var(--drop) }
+  .card::before, .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sheet, var(--paper)); clip-path: polygon(0 4px, 62% 0, 100% 4px, calc(100% - 3px) 100%, 3px calc(100% - 3px)) }
+  .card { --sheet: var(--window); transform: rotate(-.3deg) }
+  .sheet { padding: 6px 16px 8px; overflow-x: auto }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 0 }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px dashed var(--line) }
+  tr:last-child td { border-bottom: 0 }
+  th { font-weight: 700; font-size: 13.5px; color: var(--muted) }
+  td:first-child { font-weight: 600 }
+  @media (max-width: 620px) { table, tbody, tr, td { display: block } thead { display: none } tr { padding: 8px 0; border-bottom: 1px dashed var(--line) } td { border: 0; padding: 2px 0 } }
 </style>
 </head>
 <body>
 <main>
-<header><a href="/"><img src="/web/icon.png" alt="" width="28" height="28" style="vertical-align:middle"> opportune</a></header>
+<header><a href="/"><img src="/web/icon.png" alt="" width="30" height="30" style="vertical-align:-6px"> opportune</a></header>
 
 <h1>Privacy</h1>
 <p class="muted">Last changed 18 December 2026. This page is about the opportune node at opportune.club. Other people can run their own node with the same code; their node keeps its own data.</p>
@@ -42,7 +51,7 @@
 
 <h2>What each source reads and writes</h2>
 <p>You choose each source. Nothing is connected until you connect it.</p>
-<table>
+<div class="sheet"><table>
   <thead><tr><th>Source</th><th>Reads</th><th>Writes</th></tr></thead>
   <tbody>
     <tr><td>Sign in with Google</td><td>Your Google account id, name, email address and profile picture.</td><td>Nothing.</td></tr>
@@ -59,7 +68,7 @@
     <tr><td>Webhooks</td><td>Whatever you, or a tool you set up (Zapier, Home Assistant, a script), send to a webhook URL you made. Each URL is secret and is yours alone. The node keeps what comes in, and the last 20 requests to each URL so you can check them. If you turn on "Read it with AI" for a URL, what comes in to it goes to Anthropic's Claude API, which picks out plans and whereabouts. Anthropic does not train its models on that data.</td><td>Nothing.</td></tr>
     <tr><td>Telegram, email, push</td><td>Your answers to nudges.</td><td>Nudges to you.</td></tr>
   </tbody>
-</table>
+</table></div>
 
 <h2>Google data in particular</h2>
 <p>opportune asks Google for each service separately. You can connect Calendar and not Gmail, for example. Google shows a box for each one, and you can untick any of them.</p>
@@ -70,6 +79,9 @@
   <li>Nobody reads your Google data. The people who run this node can get to the database for repairs, and they do not look at personal data unless you ask them to.</li>
 </ul>
 <p><b>opportune's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</b></p>
+
+<h2>If you ask for an invite</h2>
+<p>opportune is invite-only for now. If you ask for an invite, we keep the name, email address and city you give us, any note you add, and the IP address the request came from. We use them only to send you an invite and to decide where to open next. To be taken off the list, email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a>.</p>
 
 <h2>Where it is kept</h2>
 <p>In one database on the server that runs this node, and nowhere else. Passwords and tokens for your sources are encrypted. Data goes over HTTPS.</p>

@@ -1958,10 +1958,13 @@ async function start() {
 
 // Android shell: is a newer APK out on this node (GET /app/android/latest, web/get.js)? Home shows a banner until it is
 // installed or the person closes it for that version. The shell's versionCode comes from getDeviceInfo().
+// Asked at start, and again when the app comes back to the front (at most once an hour): the shell can stay open for days.
+let appUpdateAt = 0
 async function checkAppUpdate() {
   if (!isNative || platform !== 'android') return
   const have = Number(bridge.deviceInfo()?.versionCode)
   if (!have) return
+  appUpdateAt = Date.now()
   try {
     const r = await fetch('/app/android/latest', { cache: 'no-store' })
     if (r.status !== 200) return
@@ -2011,5 +2014,6 @@ if (claimCode) {
   }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state) refresh().then(() => { if (current === 'map') renderMap() }).catch(() => {}) })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state && Date.now() - appUpdateAt > 3600e3) checkAppUpdate() })
 // foreground, or a nudge answered from a notification action while we're open: state + nudges again
 onResume(() => { if (state) refresh().then(() => { if (current === 'map') renderMap() }).catch(() => {}) })

@@ -3,6 +3,7 @@ import { isUrgent } from './channels.js'
 import { localHour } from './geo.js'
 import { llmClock, localizeDates, nextLocalHour } from './time.js'
 import { log } from './log.js'
+import { withoutContactDetails } from './llm.js'
 import { VERDICTS, effortOf } from './circles.js'
 const L = log('judge')
 
@@ -125,7 +126,8 @@ Past ratings from this person on your earlier calls are the strongest signal of 
         clock: llmClock(person.tz),
         output: { verdict: 'suppress|nudge|ask', reasoning: 'one sentence', text: 'nudge text if nudge', actions: [{ key: 'yes', label: 'On it' }, { key: 'no', label: 'Not now' }], ask: { kind: 'availability', text: 'question for the other agent' } },
       }
-      const out = await ctx.llm.json({ system, messages: [{ role: 'user', content: JSON.stringify(localizeDates(user, person.tz), null, 1) }] }, { personId: person.id, process: 'judge' })
+      // no email addresses or phone numbers go to the model (guests of calendar events, contacts): core/llm.js
+      const out = await ctx.llm.json({ system, messages: [{ role: 'user', content: JSON.stringify(withoutContactDetails(localizeDates(user, person.tz)), null, 1) }] }, { personId: person.id, process: 'judge' })
       if (!out?.verdict) return { verdict: 'suppress', reasoning: 'model returned nothing parseable' }
       if (out.verdict === 'nudge' && !out.actions?.length) out.actions = defaultActions(opp)
       return out

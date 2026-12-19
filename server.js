@@ -11,6 +11,7 @@ import { mountWhatsApp } from './channels/whatsapp/index.js'
 import { mountGoogle } from './web/google.js'
 import { mountLookComments } from './core/lookComments.js'
 import { mountGet } from './web/get.js'
+import { mountPrivacy } from './web/privacy.js'
 
 const L = log('server')
 const ctx = await buildContext()
@@ -19,8 +20,8 @@ app.set('trust proxy', 'loopback')   // Caddy (deploy/Caddyfile) is on localhost
 app.use(express.json({ limit: '2mb', verify: (req, _res, buf) => { req.rawBody = buf.toString() } }))
 app.use(express.urlencoded({ extended: true }))
 app.use('/web', express.static('web'))
+mountPrivacy(app)   // /privacy (Google's consent screen links here), with PRIVACY_EMAIL as the contact address; before the static site so /privacy.html gets it too
 app.use('/', express.static('site', { index: 'index.html' }))   // landing page, if present
-app.get('/privacy', (_req, res) => res.sendFile('privacy.html', { root: 'site' }))   // Google's consent screen links here
 mountGet(app, ctx)   // /get (site/get.html), /api/get, the Android APK and its update check (web/get.js)
 
 // ---- federation surface ----

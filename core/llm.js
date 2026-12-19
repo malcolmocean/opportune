@@ -75,6 +75,18 @@ function warnUtc(system, messages, meta = {}) {
   if (hasUtcTimestamp(text)) L.warn(`UTC timestamp in a prompt for ${meta.process || 'unknown'}; pass it through localizeDates()`)
 }
 
+// What the model does not need: email addresses and phone numbers of the people in someone's events and contacts.
+// A deep copy without the keys that hold them, and with email addresses inside any text replaced by "[email]".
+// The Judge's input and the agent's view of observations go through this (/privacy says so: keep both in step).
+const CONTACT_KEYS = new Set(['email', 'emails', 'phone', 'phones'])
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
+export function withoutContactDetails(v) {
+  if (typeof v === 'string') return v.replace(EMAIL_RE, '[email]')
+  if (Array.isArray(v)) return v.map(withoutContactDetails)
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).filter(([k]) => !CONTACT_KEYS.has(k)).map(([k, x]) => [k, withoutContactDetails(x)]))
+  return v
+}
+
 export function makeLlm(env, db = null) {
   const client = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null
   const judgeModel = env.JUDGE_MODEL || 'claude-opus-5-5'

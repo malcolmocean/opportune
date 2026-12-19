@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>opportune · privacy</title>
-<meta name="description" content="What opportune reads, what it writes, where it keeps it, who sees what, and how to delete it.">
+<meta name="description" content="What opportune reads, what it writes, what goes to an AI model, where it keeps it, who sees what, and how to delete it.">
 <link rel="icon" type="image/png" sizes="32x32" href="/web/favicon-32.png">
-<!-- Served at /privacy (server.js). Google's OAuth consent screen links here, so keep the Google section and the
-     Limited Use sentence accurate whenever a Google source changes (sources/google*, core/google.js). -->
+<!-- Served at /privacy (web/privacy.js; PRIVACY_EMAIL replaces privacy@opportune.club everywhere on the page). Google's
+     OAuth consent screen links here, so keep the Google section and the Limited Use sentence accurate whenever a Google
+     source changes (sources/google*, core/google.js) or what goes to the model changes (core/judge.js, core/agent.js,
+     core/summary.js, queries/*; core/llm.js withoutContactDetails). tests/privacy.test.js checks the claims that code can check. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,600;0,700;1,400&family=Young+Serif&display=swap">
 <style>
@@ -46,7 +48,7 @@
 <p class="muted">Last changed 18 December 2026. This page is about the opportune node at opportune.club. Other people can run their own node with the same code; their node keeps its own data.</p>
 
 <div class="card">
-  <p><b>The short version.</b> opportune looks at the sources you connect (your calendar, your event emails, your contacts, where your phone is) to notice easy chances to see your friends. It keeps that data on this node. Your friends never get your data. They get answers that you allow, such as "likely free Thursday" or "the porchlight is on". Nothing is sold, and there are no ads. You can disconnect any source at any time, and what it brought in is deleted.</p>
+  <p><b>The short version.</b> opportune looks at the sources you connect (your calendar, your event emails, your contacts, where your phone is) to notice easy chances to see your friends. It keeps that data on this node. Your friends do not get your data. They get answers that you allow, such as "likely free Thursday" or "the porchlight is on"; a friend that you make a close friend can also ask what your plans are. Nothing is sold, there are no ads, and your data trains no AI model. You can disconnect any source at any time, and what it brought in is deleted.</p>
 </div>
 
 <h2>What each source reads and writes</h2>
@@ -55,9 +57,9 @@
   <thead><tr><th>Source</th><th>Reads</th><th>Writes</th></tr></thead>
   <tbody>
     <tr><td>Sign in with Google</td><td>Your Google account id, name, email address and profile picture.</td><td>Nothing.</td></tr>
-    <tr><td>Google Calendar</td><td>Events on the calendars you show in Google, from 30 days back to 60 days ahead: title, time, place, guests, and whether you said yes. The list of your calendars.</td><td>One event on your main calendar, only when you tap "Add to Google Calendar". Nobody gets an invitation email from it.</td></tr>
-    <tr><td>Google Contacts</td><td>Your contacts: names, nicknames, email addresses, phone numbers, photos, starred state and labels.</td><td>One contact, only when you tap "Save to my Google contacts" on a friend. It adds the name, and the emails and phone numbers that your own sources already know for that friend.</td></tr>
-    <tr><td>Gmail</td><td>Only emails from Partiful, Luma, Eventbrite and calendar invitations. From those: the event, the time, the place, and the guest names.</td><td>Nothing. Read only: opportune never sends, deletes, labels or changes your mail.</td></tr>
+    <tr><td>Google Calendar</td><td>Events on the calendars you show in Google, from 30 days back to 60 days ahead: title, time, place, the first 500 characters of the description, a link, the guests (name, email address, answer), and whether you said yes. The list of your calendars, to know which ones you show.</td><td>One event on your main calendar, only when you tap "Add to Google Calendar". It has no guests, and nobody gets an invitation email from it. opportune never changes or deletes an event.</td></tr>
+    <tr><td>Google Contacts</td><td>Your contacts: names, nicknames, email addresses, phone numbers, photos, starred state and labels.</td><td>Only when you tap "Save to my Google contacts" on a friend: one new contact, or, when that friend is in your contacts already, the email addresses and phone numbers that their contact does not have yet. It writes the friend's name, the email addresses and phone numbers that your own sources already know for that friend, and the friend's own phone number while their "call me" is on. opportune never deletes a contact.</td></tr>
+    <tr><td>Gmail</td><td>Only emails from Partiful, Luma, Eventbrite and calendar invitations: opportune asks Gmail for those and gets no other mail. From them it keeps the event, the time, the place, a link, the host, and the guests (name, email address, answer). It does not keep the text of the mail.</td><td>Nothing. Read only: opportune never sends, deletes, labels or changes your mail.</td></tr>
     <tr><td>Gmail app password (the way without Google sign-in)</td><td>The same event emails, over IMAP.</td><td>Nothing.</td></tr>
     <tr><td>Calendar link (ICS)</td><td>The events in the calendar link you paste.</td><td>Nothing.</td></tr>
     <tr><td>Your location (the opportune app, Overland, OwnTracks)</td><td>Where your phone is, when your phone sends it.</td><td>Nothing.</td></tr>
@@ -70,35 +72,64 @@
   </tbody>
 </table></div>
 
-<h2>Google data in particular</h2>
-<p>opportune asks Google for each service separately. You can connect Calendar and not Gmail, for example. Google shows a box for each one, and you can untick any of them.</p>
+<h2 id="google">Google data in particular</h2>
+<p>opportune asks Google for each service separately. You can connect Calendar and not Contacts, for example. Google shows a box for each one, and you can untick any of them. Gmail can have a Google permission of its own. Google then asks for it on a second page, and you can say no there.</p>
+
+<h3>What opportune does with it</h3>
 <ul>
-  <li>Google gives opportune a token to read (and, for Calendar and Contacts, to write) on your behalf. The token is encrypted and kept on this node. It never goes to your browser or to anyone else.</li>
-  <li>opportune uses Google data only to show you chances to see your friends, and for the two writes above when you tap them.</li>
-  <li>Your contact list and the text of your emails do not go to any AI model. Short summaries of a chance to meet (names, a place, a time) can go to Anthropic's Claude API, which decides whether a nudge is worth sending. The line "What I think is going on for you" on your home screen is written the same way, from what the app believes about you (home or out, your porchlight, your next day's calendar titles, the story you wrote, your corrections) and the top of your feed. Anthropic does not train its models on that data.</li>
-  <li>Nobody reads your Google data. The people who run this node can get to the database for repairs, and they do not look at personal data unless you ask them to.</li>
+  <li><b>Only the features you see.</b> Google data is used to show you when you and your friends are free, which plans and events you share, which of your contacts are on opportune, and for the two writes in the table above when you tap them. It is used for nothing else.</li>
+  <li><b>Never sold.</b> opportune does not sell Google data, and does not give it to advertisers or data brokers.</li>
+  <li><b>No ads.</b> opportune shows no ads, and Google data is never used for ads.</li>
+  <li><b>No AI training.</b> Google data is not used to develop, improve or train AI or machine-learning models. Not by opportune, and not by Anthropic, whose model opportune uses (see below).</li>
+  <li><b>No people read it.</b> Nobody reads your Google data, unless you ask us to (for example, to fix a problem you report), or we must do so for security or to obey the law. The people who run this node can get to its database and its log for repairs.</li>
+  <li><b>The token stays here.</b> Google gives opportune a token to read (and, for Calendar and Contacts, to write) on your behalf. The token is encrypted and kept on this node. It never goes to your browser or to anyone else.</li>
+</ul>
+
+<h3 id="ai">What goes to Anthropic's Claude, and why</h3>
+<p>opportune uses an AI model, Claude, through Anthropic's API. The model does four jobs, and for each job it gets only what the job needs. Anthropic's terms for its API say that it does not train its models on this data.</p>
+<div class="sheet"><table>
+  <thead><tr><th>Job</th><th>When</th><th>What from Google can be in it</th></tr></thead>
+  <tbody>
+    <tr><td>Decide if a chance to meet is worth a nudge to you</td><td>When opportune sees a chance (a friend near you, an event that you and a friend both have).</td><td>The chance in a sentence, such as "Sam and you both go to Board games on Friday". Up to six of your calendar events: title, time, place, the first 500 characters of the description, a link, the guests' names and answers. The names of the friends in it.</td></tr>
+    <tr><td>Write "What I think is going on for you" on your home screen</td><td>When you open the app, at most a few times a day.</td><td>Title, time and place of your events in the next 24 hours.</td></tr>
+    <tr><td>Answer you in the chat</td><td>When you write to your agent.</td><td>What the agent looks up to answer: your recent events (as in the first row) and the names of your friends, with the people from your contacts that show in People.</td></tr>
+    <tr><td>Answer a friend who asks if you are free</td><td>When a friend's opportune asks, and you allow that friend to ask.</td><td>Title, time and place of your events in the hours they ask about. The friend gets the answer, in the detail you allow for that friend (see "Who sees what").</td></tr>
+  </tbody>
+</table></div>
+<p><b>What never goes to the model:</b> your contact list, the email addresses and phone numbers of your contacts and of the guests on your events (opportune takes them out first), the text of your emails, and your Google token.</p>
+<p>opportune keeps a record of what it asked the model and what the model answered, on this node, so that a wrong nudge can be traced.</p>
+
+<h3>Who else gets it</h3>
+<ul>
+  <li><b>Your friends</b>, only as "Who sees what" below says.</li>
+  <li><b>The service that carries a nudge to you</b> (Telegram, WhatsApp, email, or the push service of your phone or browser) gets the text of that nudge, which can name a friend or an event.</li>
+  <li><b>Nobody else.</b> There is no transfer to any other company, except if the law requires it.</li>
 </ul>
 <p><b>opportune's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</b></p>
 
 <h2>If you ask for an invite</h2>
 <p>opportune is invite-only for now. If you ask for an invite, we keep the name, email address and city you give us, any note you add, and the IP address the request came from. We use them only to send you an invite and to decide where to open next. To be taken off the list, email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a>.</p>
 
-<h2>Where it is kept</h2>
-<p>In one database on the server that runs this node, and nowhere else. Passwords and tokens for your sources are encrypted. Data goes over HTTPS.</p>
+<h2>Where it is kept, and for how long</h2>
+<p>On the server that runs this node (a server that we rent from DigitalOcean): in one database, and in the server's log, which has names, the first words of nudges, and an email address when a mail to it fails. Passwords and tokens for your sources are encrypted. Data goes over HTTPS.</p>
+<p>opportune keeps what a source brought in until you disconnect that source or delete your account. There is no other copy that opportune sends anywhere, except what "Google data in particular" lists.</p>
 
 <h2>Who sees what</h2>
 <ul>
   <li><b>You</b> see everything your sources bring in.</li>
-  <li><b>Your friends</b> see only what you allow each of them: for example, that your porchlight is on, or an answer such as "likely free Thursday". They never see your calendar, your email, your contacts, or where you are, unless you turn on live location for them.</li>
+  <li><b>Your friends</b> see only what you allow each of them. A friend can ask whether you are free, and gets an answer such as "likely free Thursday" or "has something on". A friend can see that your porchlight is on, and can ask roughly where you are (a neighbourhood, not a pin). When you and a friend have the same event, each of you can be told so, with the event's name and place.</li>
+  <li><b>Close friends</b> (you choose who) get more: they can ask what your plans are and get the title, time, place and link of your coming events, and they can see where you are. You can turn each of these off for each friend, in People.</li>
+  <li><b>Friends on another node.</b> A friend can use an opportune node that someone else runs. The same answers then go to that node, and no more.</li>
+  <li><b>Nobody else</b> sees your calendar, your email, your contacts, or where you are.</li>
   <li><b>Your circles</b> (how you group friends) are private. Friends never see which circle they are in.</li>
   <li><b>People in your sources</b> (a contact, a guest on an event) can show up in your People list as "not on opportune". What your sources say about them is visible only to you, also after they join.</li>
 </ul>
 
 <h2>How to delete</h2>
 <ul>
-  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect" (for a webhook: "Delete"). The app asks you to confirm. This stops the source and deletes what it brought in: its events, locations, messages and other data, the email addresses, phone numbers and ids it saw for people you know, the requests it logged, and any password or token you gave it. People that only this source added to your People list are deleted too. A person stays when something else also knows them: another source, a circle you put them in, or an invite you made for them.</li>
+  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect" (for a webhook: "Delete"). The app asks you to confirm. This stops the source and deletes what it brought in: its events, locations, messages and other data, the email addresses, phone numbers and ids it saw for people you know, the requests it logged, and any password or token you gave it. People that only this source added to your People list are deleted too. A person stays when something else also knows them: another source, a circle you put them in, or an invite you made for them. What opportune already made from the data stays until you delete your account: the nudges it sent you and the reasons for them, your chat with your agent, and the record of what it asked the AI model.</li>
   <li><b>Google:</b> "Disconnect all of Google" in Sources also takes back the token at Google. You can take back the access yourself too, at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-  <li><b>Your whole account:</b> email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a> from the address on your account. We delete your account and its data within 30 days.</li>
+  <li><b>Your whole account:</b> email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a> from the address on your account. We delete your account and all its data within 30 days: what your sources brought in, the nudges, the chat, and the records of the AI model. The same address is for any question about this page.</li>
 </ul>
 
 <h2>Changes</h2>

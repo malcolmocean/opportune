@@ -1,6 +1,7 @@
 import { uid, now, parseRow } from './db.js'
 import { fmtLocal, localizeDates, toUtcIso, utcWindow, offsetStr, TIME_OUTPUT_RULE } from './time.js'
 import { scheduleOf } from '../web/appState.js'
+import { withoutContactDetails } from './llm.js'
 
 // Bump when the system prompt or the tool list changes in a way that matters for reading old traces.
 export const AGENT_PROMPT_VERSION = 'agent-2026-12-18-blocks'
@@ -17,7 +18,7 @@ export function makeAgent(db, ctx) {
       const me = person.id
       return [
         { name: 'my_recent_observations', description: 'What the system currently knows about me: recent location, calendar events, status, intents.', input_schema: { type: 'object', properties: { kinds: { type: 'array', items: { type: 'string' } }, hours: { type: 'number' } } },
-          run: ({ kinds, hours = 48 }) => ctx.observations.recent(me, { kinds, since: new Date(Date.now() - hours * 3600e3).toISOString(), limit: 40 }).map(o => ({ kind: o.kind, at: o.at, until: o.until, data: o.data })) },
+          run: ({ kinds, hours = 48 }) => ctx.observations.recent(me, { kinds, since: new Date(Date.now() - hours * 3600e3).toISOString(), limit: 40 }).map(o => ({ kind: o.kind, at: o.at, until: o.until, data: withoutContactDetails(o.data) })) },   // guests' email addresses stay out of the model
         { name: 'my_friends', description: 'List my friends on the system with tier, my circles for them (private to me), note, and whether they are on another node.', input_schema: { type: 'object', properties: {} },
           run: () => ctx.people.friendsOf(me).map(f => ({ id: f.id, name: f.display_name, tier: f.tier, circles: ctx.circles.of(me, f.id).map(c => c.name), note: f.note, remote: !!f.remote })) },
         { name: 'my_circles', description: 'List my circles (private groups of friends) with their nudge policy: nudgeUpTo is the highest effort (very-cheap < cheap < some) that still nudges me; kinds overrides per opportunity kind.', input_schema: { type: 'object', properties: {} },

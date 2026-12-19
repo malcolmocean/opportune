@@ -3,3 +3,6 @@
 	reverse_proxy localhost:3400
 	encode gzip
 }
+
+# more sites on this box, one file each. deploy/deploy.sh --staging writes staging.caddy here. No file → nothing happens.
+import /etc/caddy/sites/*.caddy

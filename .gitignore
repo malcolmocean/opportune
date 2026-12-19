@@ -12,3 +12,5 @@ data/
 apps/android/keystore.properties
 apps/android/*.jks
 apps/android/*.keystore
+
+.env.staging

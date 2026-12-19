@@ -386,6 +386,10 @@ input[type=number] { width: 88px; min-height: 40px; padding: 6px 12px; border-ra
 .sheet .foot { display: flex; justify-content: flex-end; margin-top: 16px }
 .sheet .standing { margin-top: 10px; line-height: 1.5 }
 
+/* a write to Google that was done (web/app.js googleDone): stays on the card, with a link to the thing in Google */
+.gdone { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 14px; margin-top: 6px }
+.gdone span { font-weight: 600 }
+
 /* toast */
 .toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + 16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 70; max-width: calc(100% - 32px); box-shadow: var(--shadow) }
 @media (min-width: 760px) { .toast { bottom: 24px } }

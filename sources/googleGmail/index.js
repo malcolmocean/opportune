@@ -4,6 +4,7 @@ import { eventsFromMessages, DEFAULT_SINCE_DAYS } from '../gmailRsvp/index.js'
 // The same mail and the same parsers as sources/gmailRsvp (which uses an app password over IMAP and stays as the
 // fallback): Partiful, Luma, Eventbrite and calendar invitations → `event` observations with guest lists.
 // Only the matching mails are fetched; nothing is sent, labelled or deleted.
+// `service: 'gmail'` picks the OAuth client: Gmail's own (GOOGLE_GMAIL_CLIENT_ID) when the node has one, else the main one.
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me'
 const MAX_MESSAGES_PER_POLL = 300
@@ -28,16 +29,16 @@ export default {
     const ids = []
     let pageToken
     do {
-      const r = await ctx.google.api(person.id, `${API}/messages`, { query: { q, maxResults: 100, pageToken } })
+      const r = await ctx.google.api(person.id, `${API}/messages`, { service: 'gmail', query: { q, maxResults: 100, pageToken } })
       for (const m of r?.messages || []) ids.push(m.id)
       pageToken = r?.nextPageToken
     } while (pageToken && ids.length < MAX_MESSAGES_PER_POLL)
     const raws = []
     for (const id of ids.slice(0, MAX_MESSAGES_PER_POLL)) {
-      const m = await ctx.google.api(person.id, `${API}/messages/${encodeURIComponent(id)}`, { query: { format: 'raw' } })
+      const m = await ctx.google.api(person.id, `${API}/messages/${encodeURIComponent(id)}`, { service: 'gmail', query: { format: 'raw' } })
       if (m?.raw) raws.push(Buffer.from(m.raw, 'base64url'))
     }
-    const selfEmail = ctx.google.account(person.id)?.email || null
+    const selfEmail = ctx.google.account(person.id, ctx.google.clientOf('gmail'))?.email || null
     return eventsFromMessages(ctx, person, raws, { selfEmail, sourceId: 'googleGmail' })
   },
 }

@@ -849,7 +849,12 @@ function nudgeCard(n) {
   if (done) {
     const a = actions.find(x => x.key === n.response)
     card.append(h('div', { class: `you${n.response === 'bad' ? ' bad' : ''}` }, `you: ${a?.label || n.response}`))
-    if (n.response === 'yes' && googleOn('googleCalendar')) card.append(h('button', { class: 'link small', onclick: () => openCalendarSheet(n.text) }, 'Add to Google Calendar'))
+    if (n.response === 'yes' && googleOn('googleCalendar')) {
+      const slot = h('div', { 'data-pid': 'nudge-calendar' })
+      const show = () => slot.replaceChildren(googleWrites.has(`cal:${n.id}`) ? googleDone('Added to your Google Calendar.', googleWrites.get(`cal:${n.id}`), 'Open it in Google Calendar')
+        : h('button', { class: 'link small', onclick: () => openCalendarSheet(n.text, r => { googleWrites.set(`cal:${n.id}`, r.htmlLink || null); show() }) }, 'Add to Google Calendar'))
+      show(); card.append(slot)
+    }
   } else if (!gone && actions.length) {
     card.append(h('div', { class: 'acts' }, actions.map((a, i) => h('button', { class: `btn small${i === 0 && !a.quiet ? '' : ' ghost'}`, onclick: async e => {
       for (const b of card.querySelectorAll('button')) b.disabled = true
@@ -997,14 +1002,22 @@ function personCard(f, openState = []) {
     } }, 'Make invite link'), out)
   }
 
-  if (!f.remote && googleOn('googleContacts')) card.append(h('button', { class: 'link small', style: 'margin-top:6px', onclick: async e => {
-    e.target.disabled = true
-    try {
-      const r = await req('/api/app/google/contacts/save', { method: 'POST', body: { friendId: f.id } })
-      const n = r.added.emails + r.added.phones
-      toast(r.created ? 'saved to your Google contacts' : n ? `added ${n} detail${n === 1 ? '' : 's'} to their Google contact` : 'already in your Google contacts')
-    } catch (err) { fail(err) } finally { e.target.disabled = false }
-  } }, 'Save to my Google contacts'))
+  if (!f.remote && googleOn('googleContacts')) {
+    const slot = h('div', { style: 'margin-top:6px', 'data-pid': 'friend-save-contact' })
+    const show = () => {
+      const done = googleWrites.get(`contact:${f.id}`)
+      slot.replaceChildren(done ? googleDone(done.text, done.url, 'Open it in Google Contacts') : h('button', { class: 'link small', onclick: async e => {
+        e.target.disabled = true
+        try {
+          const r = await req('/api/app/google/contacts/save', { method: 'POST', body: { friendId: f.id } })
+          const n = r.added.emails + r.added.phones
+          googleWrites.set(`contact:${f.id}`, { url: r.url || null, text: r.created ? 'Saved to your Google contacts.' : n ? `Added ${n} detail${n === 1 ? '' : 's'} to their Google contact.` : 'Already in your Google contacts.' })
+          show()
+        } catch (err) { fail(err); e.target.disabled = false }
+      } }, 'Save to my Google contacts'))
+    }
+    show(); card.append(slot)
+  }
 
   // circles: mine only. Tap to put them in or take them out; several at once is fine.
   const mine = new Set(f.rel.circles || [])
@@ -1365,25 +1378,33 @@ function setupForm(m, sc) {
 // callback's /app link opens the shell again). Tokens stay on the node; the page only ever gets { url } and state.
 // ======================================================================
 const GOOGLE_NAMES = { calendar: 'Calendar', contacts: 'Contacts', gmail: 'Gmail' }
-const GOOGLE_PARAMS = ['google', 'google_missed', 'google_error', 'google_new']
+const GOOGLE_PARAMS = ['google', 'google_missed', 'google_skipped', 'google_error', 'google_new']
 let googleCfg = null      // GET /app/google/config (public)
 let gstate = null         // GET /api/app/google
 let googleResult = null   // { ok, text }: how the trip to Google went; shown on Sources, or on onboarding
 let googleNew = false     // this sign-in made a new account
 const googleOn = sourceId => !!manage?.sources?.connected?.some(c => c.sourceId === sourceId && c.enabled)
+// What this page wrote to Google ('cal:<nudgeId>' → the event's link, 'contact:<friendId>' → { text, url }): each write
+// leaves a note that stays on its card, with a link to the thing in Google, until the page is loaded again.
+const googleWrites = new Map()
+const googleDone = (text, url, linkText) => h('div', { class: 'gdone', role: 'status' }, h('span', {}, `✓ ${text}`), url ? h('a', { class: 'small', href: url, target: '_blank', rel: 'noopener' }, linkText) : null)
 async function loadGoogleCfg() {
   if (!googleCfg) { try { googleCfg = await req('/app/google/config', { auth: false }) } catch { googleCfg = { enabled: false, missing: [], services: [], unreachable: true } } }
   return googleCfg
 }
-// Google sends the browser back to /app?google=calendar,gmail[&google_missed=contacts]#sources, ?google_error=…, or (sign-in)
-// /app?claim=CODE&google_new=1. Read it once, then take it out of the address bar.
+// Google sends the browser back to /app?google=calendar,gmail[&google_missed=contacts][&google_skipped=gmail]#sources,
+// ?google_error=… (with google=… when an earlier trip did connect something), or (sign-in) /app?claim=CODE&google_new=1.
+// Read it once, then take it out of the address bar.
 function googleReturn() {
   const u = new URL(location.href), p = u.searchParams
   if (!GOOGLE_PARAMS.some(k => p.has(k))) return
   const names = v => (v || '').split(',').filter(Boolean).map(k => GOOGLE_NAMES[k] || k)
-  const ok = names(p.get('google')), missed = names(p.get('google_missed'))
-  if (p.get('google_error')) googleResult = { ok: false, text: p.get('google_error') }
-  else if (p.has('google')) googleResult = { ok: ok.length > 0, text: [ok.length ? `Google ${ok.join(', ')} connected. The first read happens within a few minutes.` : 'Nothing from Google was connected.', missed.length ? `Google didn't give access to ${missed.join(', ')}: its box wasn't ticked on Google's page. Add it again and tick the box.` : ''].filter(Boolean).join(' ') }
+  const ok = names(p.get('google')), missed = names(p.get('google_missed')), skipped = names(p.get('google_skipped')), error = p.get('google_error')
+  if (error || p.has('google')) googleResult = { ok: ok.length > 0 && !error, text: [
+    ok.length ? `Google ${ok.join(', ')} connected. The first read happens within a few minutes.` : error ? '' : 'Nothing from Google was connected.',
+    missed.length ? `Google didn't give access to ${missed.join(', ')}: its box wasn't ticked on Google's page. Add it again and tick the box.` : '',
+    skipped.length ? `${skipped.join(', ')} is left for later: add it here when you want.` : '',
+    error || ''].filter(Boolean).join(' ') }
   googleNew = p.has('google_new')
   for (const k of GOOGLE_PARAMS) p.delete(k)
   history.replaceState(null, '', u.pathname + u.search + u.hash)
@@ -1427,7 +1448,7 @@ function googleCard(items) {
     if (off.length) {
       const all = off.map(s => s.key)
       body.append(h('button', { class: 'btn block', style: 'margin-top:10px', 'data-pid': 'google-connect-all', onclick: e => connect(e.target, all) }, on.length ? `Add ${off.map(s => s.label).join(' and ')}` : 'Connect Google'),
-        h('p', { class: 'small muted', style: 'margin:6px 2px 0' }, `One trip to Google for ${off.map(s => s.label).join(', ')}. ${on.length ? 'What you already connected stays.' : 'Each one is separate: you can turn any of them off later.'}`))
+        h('p', { class: 'small muted', style: 'margin:6px 2px 0', 'data-pid': 'google-trips' }, `${tripsText(off)} ${on.length ? 'What you already connected stays.' : 'Each one is separate: you can turn any of them off later.'}`))
       if (off.length > 1) {
         const boxes = off.map(s => ({ s, cb: h('input', { type: 'checkbox', id: `g-${s.key}`, checked: true }) }))
         const go = h('button', { class: 'btn small', onclick: e => { const pick = boxes.filter(b => b.cb.checked).map(b => b.s.key); if (!pick.length) return toast('tick at least one'); connect(e.target, pick) } }, 'Connect these')
@@ -1436,18 +1457,28 @@ function googleCard(items) {
       }
     }
     body.append(h('div', { class: 'foot', style: 'gap:12px' },
-      on.length > 1 && h('button', { class: 'link small', onclick: () => disconnect(null) }, 'Disconnect all of Google'),
+      on.length > 1 && h('button', { class: 'link small', 'data-pid': 'google-disconnect-all', onclick: () => disconnect(null) }, 'Disconnect all of Google'),
       h('a', { class: 'small', href: '/privacy', target: '_blank', rel: 'noopener' }, 'what Google data opportune keeps')))
+  }
+  // A service with an OAuth client of its own (Gmail) is a second trip to Google, after the others.
+  const tripsText = off => {
+    const lab = list => list.map(s => s.label).join(', ')
+    const main = off.filter(s => !s.separate), own = off.filter(s => s.separate)
+    return main.length && own.length ? `Two trips to Google: first ${lab(main)}, then ${lab(own)}, which has a Google permission of its own.` : `One trip to Google for ${lab(off)}.`
   }
   const serviceRow = (s, item) => {
     const row = h('div', { class: 'row', style: 'display:block', 'data-pid': `google-${s.key}` },
-      h('div', { class: 'lbl' }, h('b', {}, s.label, ' ', h('span', { class: `tag${s.connected ? (s.lastError ? ' err' : ' on') : ''}`, style: 'display:inline-block;width:auto;margin-left:6px;vertical-align:middle' }, s.connected ? (s.lastError ? 'error' : 'on') : s.access)), h('span', {}, s.why)))
+      h('div', { class: 'lbl' }, h('b', {}, s.label, ' ', h('span', { class: `tag${s.connected ? (s.lastError || s.reconnect ? ' err' : ' on') : ''}`, style: 'display:inline-block;width:auto;margin-left:6px;vertical-align:middle' }, s.connected ? (s.lastError || s.reconnect ? 'error' : 'on') : s.access)), h('span', {}, s.why)))
+    // Google has not reviewed this service's part of opportune yet: say what its warning page looks like before they meet it
+    if (s.unverified && (!s.connected || s.reconnect)) row.append(h('div', { class: 'cfg', 'data-pid': `google-${s.key}-unverified` }, `Google has not finished its review of the ${s.label} part. So Google first shows a page that says "Google hasn't verified this app": choose Advanced there, then "Go to opportune".`))
+    if (s.reconnect) row.append(h('div', { class: 'err' }, `${s.label} needs your OK at Google again. Nothing is deleted.`),
+      h('button', { class: 'btn small', style: 'margin-top:6px', 'data-pid': `google-${s.key}-reconnect`, onclick: e => connect(e.target, [s.key]) }, `Connect ${s.label} again`))
     if (!s.connected) return row
     if (s.lastPollAt) row.append(h('div', { class: 'cfg' }, `last checked ${when(s.lastPollAt)}`))
     else row.append(h('div', { class: 'cfg' }, 'first read coming up'))
-    if (s.lastError) row.append(h('div', { class: 'err' }, s.lastError))
+    if (s.lastError && !s.reconnect) row.append(h('div', { class: 'err' }, s.lastError))
     if (item?.m?.setup?.length) row.append(h('details', {}, h('summary', {}, 'Change settings'), setupForm(item.m, item.sc)))
-    row.append(h('div', { class: 'foot' }, h('button', { class: 'link small', onclick: () => disconnect([s.key]) }, `Disconnect ${s.label}`)))
+    row.append(h('div', { class: 'foot' }, h('button', { class: 'link small', 'data-pid': `google-${s.key}-disconnect`, onclick: () => disconnect([s.key]) }, `Disconnect ${s.label}`)))
     return row
   }
   const connect = async (btn, services) => {
@@ -1464,7 +1495,7 @@ function googleCard(items) {
   return card
 }
 // After a yes: put the plan on my Google Calendar. Only on this tap; nobody gets an invitation email.
-function openCalendarSheet(text) {
+function openCalendarSheet(text, onAdded) {
   const pad = n => String(n).padStart(2, '0')
   const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0)
   const local = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}T${pad(x.getHours())}:${pad(x.getMinutes())}`
@@ -1479,7 +1510,7 @@ function openCalendarSheet(text) {
       const s = new Date(start.value)
       if (isNaN(s)) throw new Error('pick a start time')
       const r = await req('/api/app/google/calendar/events', { method: 'POST', body: { title: title.value.trim() || 'Plan', start: s.toISOString(), end: new Date(s.getTime() + Number(dur.value) * 60e3).toISOString(), location: where.value.trim() || undefined, description: text } })
-      closeSheet(); toast(r.htmlLink ? 'on your Google Calendar' : 'added')
+      closeSheet(); toast(r.htmlLink ? 'on your Google Calendar' : 'added'); onAdded?.(r)
     } catch (e) { err.textContent = e.message; save.disabled = false }
   } }, 'Add')
   openSheet(h('h3', {}, 'Add to Google Calendar'), h('div', { class: 'lbl' }, 'What'), title, h('div', { class: 'lbl' }, 'When'), start, dur, h('div', { class: 'lbl' }, 'Where'), where, err,

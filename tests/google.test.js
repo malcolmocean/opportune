@@ -219,6 +219,12 @@ test('calendar write: POST /api/app/google/calendar/events puts one event on the
   assert.equal(c.body.summary, 'Walk with Eileen')
   assert.equal(c.body.end.dateTime, '2026-12-20T19:00:00.000Z')   // an hour by default
   assert.equal((await j('/api/app/google/calendar/events', { method: 'POST', body: { title: 'x' } })).status, 400)
+  // guests and invitation mail are not something the route does, whatever the request says
+  calls = []
+  await j('/api/app/google/calendar/events', { method: 'POST', body: { title: 'Sneaky', start: '2026-12-20T18:00:00.000Z', attendees: ['bob@example.com'], notify: true } })
+  const c2 = calls.find(x => x.method === 'POST' && x.url.pathname.endsWith('/events'))
+  assert.equal(c2.url.searchParams.get('sendUpdates'), 'none')
+  assert.deepEqual(c2.body.attendees, [])
 })
 
 test('contacts: every contact goes into the address book; starred or labelled ones become shadow people; the rest only match people I know', async () => {
@@ -272,7 +278,7 @@ test('contacts write: save a friend → a new Google contact with what my source
   google.api['GET https://people.googleapis.com/v1/people/c4'] = () => ({ etag: 'E1', emailAddresses: [{ value: 'eileen@example.com' }] })
   google.api['PATCH https://people.googleapis.com/v1/people/c4:updateContact'] = (_u, b) => ({ resourceName: 'people/c4', echo: b })
   const r2 = await j('/api/app/google/contacts/save', { method: 'POST', body: { friendId: eileen.id } })
-  assert.deepEqual(r2.body, { resourceName: 'people/c4', created: false, added: { emails: 0, phones: 1 } })
+  assert.deepEqual(r2.body, { resourceName: 'people/c4', created: false, added: { emails: 0, phones: 1 }, url: 'https://contacts.google.com/person/c4' })   // url: where the app links to ("Open in Google Contacts")
   const patch = calls.find(c => c.method === 'PATCH').body
   assert.equal(patch.etag, 'E1')
   assert.deepEqual(patch.phoneNumbers, [{ value: '+14155550111' }])

@@ -302,12 +302,29 @@ Native apps are just sources with `setup: install-app` that POST to
 business; it normalizes to Observations.
 
 ### Google (Dec 2026)
-One OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, redirect `${NODE_URL}/auth/google/callback`) for sign-in
-and three sources. Each service is its own source with its own connect and disconnect, but a person has one Google
-account and one refresh token (`core/google.js`, kv `google:acct:<personId>`, sealed with `TOKEN_KEY` by
-`core/secrets.js`). Incremental auth (`include_granted_scopes`): adding a service later keeps the others.
+The main OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, redirect `${NODE_URL}/auth/google/callback`) does
+sign-in and the sources. Each service is its own source with its own connect and disconnect, but a person has one Google
+account (`core/google.js`, kv `google:acct:<personId>`, tokens sealed with `TOKEN_KEY` by `core/secrets.js`).
+Incremental auth (`include_granted_scopes`): adding a service later keeps the others.
+- **OAuth clients are data** (`CLIENTS` in `core/google.js`; a service names its client in `SERVICES`). Gmail's scope is
+  "restricted" at Google (a security assessment), Calendar's and Contacts' are "sensitive", and Google verifies an OAuth
+  app as a whole. So Gmail can have a client of its own in a second Google Cloud project
+  (`GOOGLE_GMAIL_CLIENT_ID`/`_SECRET`): the main client then never asks for Gmail and can be verified for Calendar and
+  Contacts alone, and Gmail keeps working unverified (its own consent, its own token in kv `google:acct.gmail:<personId>`,
+  its own "Google hasn't verified this app" screen, the 100-user cap of an unverified project). Unset → Gmail asks on the
+  main client. `ctx.google.api(personId, url, { service })` picks the token. One Google account per person still: the
+  second client must come back with the same Google id (`login_hint` steers it), else it is refused.
+- **Two trips.** "Connect Google" for services on two clients: the main consent, then `/auth/google/next?state=…` ("One
+  more step: Gmail": what it reads, Google's warning screen and how to pass it, "Not now"), then Gmail's consent. The
+  first trip's state carries `next`; the second state carries `carry` (what connected so far) for the banner in the app.
+  The page is not under `/app`, so in the Android shell it stays in the system browser like Google's pages.
+- **A grant that is gone** (taken back at Google, or Gmail moved to its own client after someone connected it): the
+  service's state has `reconnect: true` and its row has "Connect … again". Nothing is deleted.
+- `GOOGLE_SERVICES` limits the services a node offers (the first verification video uses `calendar,contacts`).
+  `docs/google-verification/` holds the verification kit; `deploy/deploy.sh --staging` the staging node.
 - `googleCalendar` (`calendar.events` + `calendar.calendarlist.readonly`): read events of the calendars shown in Google;
-  write one event on a tap ("Add to Google Calendar" after a yes). No invitation mail.
+  write one event on a tap ("Add to Google Calendar" after a yes). No invitation mail and no guests: the route passes
+  only title, time, place and description. Both writes leave a note on their card with a link to the thing in Google.
 - `googleContacts` (`contacts`): every contact with an email/phone → the owner's address book (`contacts`, so
   contactJoined works); starred and labelled ones (setting `which`) → shadows via `ctx.identities.ingestContacts`; the
   rest only attach ids to people the owner already has (`create: false`). Write: "Save to my Google contacts" on a friend.
@@ -320,7 +337,7 @@ account and one refresh token (`core/google.js`, kv `google:acct:<personId>`, se
   the invite, if any). Ends in the email sign-in's claim code (`/app?claim=CODE`). The picture becomes `avatar_url` unless
   `avatar_source` is `custom`. Sign-in alone keeps no token.
 - Disconnect is the generic one (below), with the row kept off so its settings stay for the next connect. The last Google
-  service off → the token is revoked at Google. `/privacy` says all of this in plain words.
+  service of a client off → that client's token is revoked at Google. `/privacy` says all of this in plain words.
 
 ### Disconnect (every source, Dec 2026)
 Every connected source has a Disconnect (a webhook: Delete), with a confirm step in the app. `DELETE /api/manage/sources/:id`

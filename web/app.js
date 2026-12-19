@@ -851,8 +851,14 @@ function nudgeCard(n) {
     card.append(h('div', { class: `you${n.response === 'bad' ? ' bad' : ''}` }, `you: ${a?.label || n.response}`))
     if (n.response === 'yes' && googleOn('googleCalendar')) {
       const slot = h('div', { 'data-pid': 'nudge-calendar' })
-      const paint = () => slot.replaceChildren(googleWrites.has(`cal:${n.id}`) ? googleDone('Added to your Google Calendar.', googleWrites.get(`cal:${n.id}`), 'Open it in Google Calendar')
-        : h('button', { class: 'link small', onclick: () => openCalendarSheet(n.text, r => { googleWrites.set(`cal:${n.id}`, r.htmlLink || null); paint() }) }, 'Add to Google Calendar'))
+      // with the write permission, opportune adds the event; without, the sheet says that Google asks once, and can also open Google Calendar with the plan filled in
+      const add = label => h('button', { class: 'link small', onclick: () => openCalendarSheet(n.text, r => { googleWrites.set(`cal:${n.id}`, r); paint() }, { direct: googleCanWrite('googleCalendar'), nudgeId: n.id }) }, label)
+      const paint = () => {
+        const w = googleWrites.get(`cal:${n.id}`)
+        slot.replaceChildren(!w ? add('Add to Google Calendar')
+          : w.opened ? h('div', { class: 'gdone', role: 'status', 'data-pid': 'nudge-calendar-opened' }, 'Google Calendar opened with the plan filled in. Save it there.', add('Open it again'))
+          : googleDone('Added to your Google Calendar.', w.htmlLink, 'Open it in Google Calendar'))
+      }
       paint(); card.append(slot)
     }
   } else if (!gone && actions.length) {
@@ -1007,6 +1013,7 @@ function personCard(f, openState = []) {
     const paint = () => {
       const done = googleWrites.get(`contact:${f.id}`)
       slot.replaceChildren(done ? googleDone(done.text, done.url, 'Open it in Google Contacts') : h('button', { class: 'link small', onclick: async e => {
+        if (!googleCanWrite('googleContacts')) return openContactsWriteSheet(f)   // the connect is read only: Google asks once for this
         e.target.disabled = true
         try {
           const r = await req('/api/app/google/contacts/save', { method: 'POST', body: { friendId: f.id } })
@@ -1380,14 +1387,33 @@ function setupForm(m, sc) {
 // callback's /app link opens the shell again). Tokens stay on the node; the page only ever gets { url } and state.
 // ======================================================================
 const GOOGLE_NAMES = { calendar: 'Calendar', contacts: 'Contacts', gmail: 'Gmail' }
-const GOOGLE_PARAMS = ['google', 'google_missed', 'google_skipped', 'google_error', 'google_new']
+const GOOGLE_PARAMS = ['google', 'google_missed', 'google_skipped', 'google_error', 'google_new', 'google_write', 'google_write_missed']
 let googleCfg = null      // GET /app/google/config (public)
 let gstate = null         // GET /api/app/google
 let googleResult = null   // { ok, text }: how the trip to Google went; shown on Sources, or on onboarding
 let googleNew = false     // this sign-in made a new account
 const googleOn = sourceId => !!manage?.sources?.connected?.some(c => c.sourceId === sourceId && c.enabled)
-// What this page wrote to Google ('cal:<nudgeId>' → the event's link, 'contact:<friendId>' → { text, url }): each write
-// leaves a note that stays on its card, with a link to the thing in Google, until the page is loaded again.
+// A connect asks Google for read-only scopes. The write scope of a service is asked for at the first tap on its write
+// button (goGoogleWrite); /api/manage/me says on the source's row if the grant holds one.
+const googleCanWrite = sourceId => !!manage?.sources?.connected?.some(c => c.sourceId === sourceId && c.enabled && c.googleWrite)
+// The trip to Google for a write scope is a full-page visit. What the person was doing is kept in this tab (30 min) and
+// taken once on the way back: { service: 'calendar', nudgeId, text, values } or { service: 'contacts', friendId, name }.
+const GOOGLE_WRITE_KEY = 'opportune.googleWrite'
+const GOOGLE_WRITE_TTL_MS = 30 * 60e3
+let googleWriteBack = null   // { service, ok, error }: how a write trip went; read once the app has started (googleWriteReturn)
+const keepGoogleWrite = what => ss.set(GOOGLE_WRITE_KEY, JSON.stringify({ ...what, exp: Date.now() + GOOGLE_WRITE_TTL_MS }))
+const takeGoogleWrite = service => {
+  let k = null; try { k = JSON.parse(ss.get(GOOGLE_WRITE_KEY)) } catch {}
+  ss.set(GOOGLE_WRITE_KEY, null)
+  return k && k.service === service && k.exp > Date.now() ? k : null
+}
+async function goGoogleWrite(what, ret) {
+  keepGoogleWrite(what)
+  try { await goGoogle('/api/app/google/write', { service: what.service, ret }) } catch (e) { ss.set(GOOGLE_WRITE_KEY, null); throw e }
+}
+// What this page wrote to Google ('cal:<nudgeId>' → { id, htmlLink }, or { opened: true } when it only opened Google
+// Calendar with the plan filled in; 'contact:<friendId>' → { text, url }): each write leaves a note that stays on its
+// card, with a link to the thing in Google, until the page is loaded again.
 const googleWrites = new Map()
 const googleDone = (text, url, linkText) => h('div', { class: 'gdone', role: 'status' }, h('span', {}, `✓ ${text}`), url ? h('a', { class: 'small', href: url, target: '_blank', rel: 'noopener' }, linkText) : null)
 async function loadGoogleCfg() {
@@ -1396,13 +1422,16 @@ async function loadGoogleCfg() {
 }
 // Google sends the browser back to /app?google=calendar,gmail[&google_missed=contacts][&google_skipped=gmail]#sources,
 // ?google_error=… (with google=… when an earlier trip did connect something), or (sign-in) /app?claim=CODE&google_new=1.
-// Read it once, then take it out of the address bar.
+// A trip for a write scope comes back to /app?google_write=calendar#nudges, or ?google_write_missed=calendar (with
+// google_error when it failed or the person said no). Read it once, then take it out of the address bar.
 function googleReturn() {
   const u = new URL(location.href), p = u.searchParams
   if (!GOOGLE_PARAMS.some(k => p.has(k))) return
   const names = v => (v || '').split(',').filter(Boolean).map(k => GOOGLE_NAMES[k] || k)
   const ok = names(p.get('google')), missed = names(p.get('google_missed')), skipped = names(p.get('google_skipped')), error = p.get('google_error')
-  if (error || p.has('google')) googleResult = { ok: ok.length > 0 && !error, text: [
+  const wrote = p.get('google_write'), notWrote = p.get('google_write_missed')
+  if (wrote || notWrote) googleWriteBack = { service: wrote || notWrote, ok: !!wrote, error }
+  else if (error || p.has('google')) googleResult = { ok: ok.length > 0 && !error, text: [
     ok.length ? `Google ${ok.join(', ')} connected. The first read happens within a few minutes.` : error ? '' : 'Nothing from Google was connected.',
     missed.length ? `Google didn't give access to ${missed.join(', ')}: its box wasn't ticked on Google's page. Add it again and tick the box.` : '',
     skipped.length ? `${skipped.join(', ')} is left for later: add it here when you want.` : '',
@@ -1476,8 +1505,8 @@ function googleCard(items) {
     if (s.reconnect) row.append(h('div', { class: 'err' }, `${s.label} needs your OK at Google again. Nothing is deleted.`),
       h('button', { class: 'btn small', style: 'margin-top:6px', 'data-pid': `google-${s.key}-reconnect`, onclick: e => connect(e.target, [s.key]) }, `Connect ${s.label} again`))
     if (!s.connected) return row
-    if (s.lastPollAt) row.append(h('div', { class: 'cfg' }, `last checked ${when(s.lastPollAt)}`))
-    else row.append(h('div', { class: 'cfg' }, 'first read coming up'))
+    // s.access: "read only", or "read and write" once the person let opportune write (asked at the first tap on a write button, not here)
+    row.append(h('div', { class: 'cfg', 'data-pid': `google-${s.key}-access` }, `${s.access} · ${s.lastPollAt ? `last checked ${when(s.lastPollAt)}` : 'first read coming up'}`))
     if (s.lastError && !s.reconnect) row.append(h('div', { class: 'err' }, s.lastError))
     if (item?.m?.setup?.length) row.append(h('details', {}, h('summary', {}, 'Change settings'), setupForm(item.m, item.sc)))
     row.append(h('div', { class: 'foot' }, h('button', { class: 'link small', 'data-pid': `google-${s.key}-disconnect`, onclick: () => disconnect([s.key]) }, `Disconnect ${s.label}`)))
@@ -1497,26 +1526,84 @@ function googleCard(items) {
   return card
 }
 // After a yes: put the plan on my Google Calendar. Only on this tap; nobody gets an invitation email.
-function openCalendarSheet(text, onAdded) {
+// direct (the grant holds the write scope): "Add" writes the event → onAdded({ id, htmlLink }).
+// Else (the connect is read only): "Add" keeps what the sheet holds and goes to Google, which asks once if opportune may
+// add events; back from there the sheet opens again (googleWriteReturn) and the write still waits for a tap on "Add".
+// The second way needs no permission: "Open in Google Calendar instead" opens Google Calendar with the event filled
+// in, for the person to save there → onAdded({ opened: true }); opportune cannot know if they saved it.
+// values: what the sheet held before a trip to Google. notice: a line at the top (how that trip went).
+const googleCalendarUrl = ({ title, start, end, location, details }) => {
+  const stamp = d => d.toISOString().replace(/[-:]|\.\d{3}/g, '')   // 20261220T180000Z
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${stamp(start)}/${stamp(end)}`, ...(location ? { location } : {}), ...(details ? { details } : {}) })}`
+}
+function openCalendarSheet(text, onAdded, { direct = true, nudgeId = null, values = null, notice = null } = {}) {
   const pad = n => String(n).padStart(2, '0')
   const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0)
   const local = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}T${pad(x.getHours())}:${pad(x.getMinutes())}`
-  const title = h('input', { type: 'text', maxlength: 200, 'aria-label': 'title' }); title.value = String(text || '').split(/[.!?\n]/)[0].slice(0, 120)
-  const start = h('input', { type: 'datetime-local', 'aria-label': 'start', value: local(d) })
-  const dur = h('select', { 'aria-label': 'how long' }, [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']].map(([v, l]) => h('option', { value: v, selected: v === 60 }, l)))
-  const where = h('input', { type: 'text', maxlength: 200, placeholder: 'where (optional)', 'aria-label': 'where' })
+  const title = h('input', { type: 'text', maxlength: 200, 'aria-label': 'title' }); title.value = values?.title ?? String(text || '').split(/[.!?\n]/)[0].slice(0, 120)
+  const start = h('input', { type: 'datetime-local', 'aria-label': 'start', value: values?.start || local(d) })
+  const dur = h('select', { 'aria-label': 'how long' }, [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']].map(([v, l]) => h('option', { value: v, selected: v === (Number(values?.dur) || 60) }, l)))
+  const where = h('input', { type: 'text', maxlength: 200, placeholder: 'where (optional)', 'aria-label': 'where' }); where.value = values?.where || ''
   const err = h('div', { class: 'err' })
-  const save = h('button', { class: 'btn small', onclick: async () => {
+  const read = () => {
+    const s = new Date(start.value)
+    if (isNaN(s)) throw new Error('pick a start time')
+    return { title: title.value.trim() || 'Plan', start: s, end: new Date(s.getTime() + Number(dur.value) * 60e3), location: where.value.trim() || undefined }
+  }
+  const save = h('button', { class: 'btn small', 'data-pid': 'calendar-add', onclick: async () => {
     err.textContent = ''; save.disabled = true
     try {
-      const s = new Date(start.value)
-      if (isNaN(s)) throw new Error('pick a start time')
-      const r = await req('/api/app/google/calendar/events', { method: 'POST', body: { title: title.value.trim() || 'Plan', start: s.toISOString(), end: new Date(s.getTime() + Number(dur.value) * 60e3).toISOString(), location: where.value.trim() || undefined, description: text } })
+      const ev = read()
+      if (!direct) {   // Google asks first; the sheet comes back with these values
+        await goGoogleWrite({ service: 'calendar', nudgeId, text, values: { title: title.value, start: start.value, dur: dur.value, where: where.value } }, current)
+        setTimeout(() => { save.disabled = false }, 2000)   // the native shell stays on this page (Google opens in the browser); so does a browser after "back"
+        return
+      }
+      const r = await req('/api/app/google/calendar/events', { method: 'POST', body: { title: ev.title, start: ev.start.toISOString(), end: ev.end.toISOString(), location: ev.location, description: text } })
       closeSheet(); toast(r.htmlLink ? 'on your Google Calendar' : 'added'); onAdded?.(r)
     } catch (e) { err.textContent = e.message; save.disabled = false }
   } }, 'Add')
-  openSheet(h('h3', {}, 'Add to Google Calendar'), h('div', { class: 'lbl' }, 'What'), title, h('div', { class: 'lbl' }, 'When'), start, dur, h('div', { class: 'lbl' }, 'Where'), where, err,
-    h('div', { class: 'foot', style: 'gap:8px' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel'), save))
+  const instead = h('button', { class: 'link small', 'data-pid': 'calendar-open', onclick: () => {
+    err.textContent = ''
+    try { bridge.openExternal(googleCalendarUrl({ ...read(), details: text })); closeSheet(); onAdded?.({ opened: true }) } catch (e) { err.textContent = e.message }   // no await before it: the new page opens on the tap itself
+  } }, 'Open in Google Calendar instead')
+  openSheet(h('h3', {}, 'Add to Google Calendar'),
+    notice && h('div', { class: 'banner', role: 'status', 'data-pid': 'calendar-notice' }, notice),
+    h('div', { class: 'lbl' }, 'What'), title, h('div', { class: 'lbl' }, 'When'), start, dur, h('div', { class: 'lbl' }, 'Where'), where, err,
+    direct ? null : h('p', { class: 'small muted', 'data-pid': 'calendar-ask-note' }, '"Add": Google asks you once to let opportune add events to your calendars. Then you come back here.'),
+    h('div', { class: 'foot', style: 'gap:8px' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel'), save),
+    direct ? null : h('p', { class: 'small muted', style: 'margin:10px 2px 0' }, instead, ': no permission needed. You save the event in Google Calendar yourself.'))
+}
+// "Save to my Google contacts" with a read-only grant: say that Google asks once, then go.
+function openContactsWriteSheet(f) {
+  const err = h('div', { class: 'err' })
+  const go = h('button', { class: 'btn small', 'data-pid': 'contacts-ask', onclick: async () => {
+    err.textContent = ''; go.disabled = true
+    try { await goGoogleWrite({ service: 'contacts', friendId: f.id, name: f.displayName || null }, 'people'); setTimeout(() => { go.disabled = false }, 2000) } catch (e) { err.textContent = e.message; go.disabled = false }
+  } }, 'Continue to Google')
+  openSheet(h('h3', {}, 'Save to my Google contacts'),
+    h('p', {}, 'opportune reads your Google contacts and cannot change them yet. Google asks you once to let opportune add contacts. Then you come back here.'),
+    h('p', { class: 'small muted' }, `opportune adds a contact only when you tap "Save to my Google contacts"${f.displayName ? `, such as now for ${f.displayName}` : ''}.`), err,
+    h('div', { class: 'foot', style: 'gap:8px' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel'), go))
+}
+// Back from a trip for a write scope (googleReturn read the address). The write itself still waits for a tap.
+function googleWriteReturn() {
+  const b = googleWriteBack; googleWriteBack = null
+  if (!b) return
+  const kept = takeGoogleWrite(b.service)
+  const why = b.error || 'Google didn\'t give the permission: its box wasn\'t ticked on Google\'s page.'
+  if (b.service === 'calendar') {
+    const repaint = r => { googleWrites.set(`cal:${kept.nudgeId}`, r); if (current === 'nudges') renderNudges() }
+    if (kept) openCalendarSheet(kept.text, repaint, { direct: b.ok, nudgeId: kept.nudgeId, values: kept.values, notice: b.ok ? 'opportune can now add events to your Google Calendar. Tap "Add".' : `${why} "Open in Google Calendar instead" still works.` })
+    else openSheet(h('h3', {}, 'Google Calendar'), h('p', { 'data-pid': 'calendar-notice' }, b.ok ? 'opportune can now add events to your Google Calendar. Tap "Add to Google Calendar" on the plan again.' : `${why} "Add to Google Calendar" can still open Google Calendar with the plan filled in.`), h('div', { class: 'foot' }, h('button', { class: 'btn small', onclick: closeSheet }, 'OK')))
+    return
+  }
+  // contacts: the People screen; the button is on the friend's card
+  const find = () => kept?.friendId && document.querySelector(`#${SCREEN.people} .card.person[data-id="${CSS.escape(kept.friendId)}"]`)
+  const toFriend = () => { closeSheet(); find()?.scrollIntoView({ block: 'center' }) }
+  openSheet(h('h3', {}, 'Google Contacts'),
+    h('p', { 'data-pid': 'contacts-notice' }, b.ok ? `opportune can now add contacts. Tap "Save to my Google contacts"${kept?.name ? ` on ${kept.name}` : ''} again.` : `${why} Your contacts stay read only.`),
+    h('div', { class: 'foot' }, h('button', { class: 'btn small', onclick: toFriend }, 'OK')))
 }
 
 // One-click opjack. opjack's account page ("Connect opportune") mints a read token and lands on
@@ -2037,7 +2124,7 @@ if (claimCode) {
   token = readToken()
   if (!token) renderOnboard()
   else {
-    try { await start(); await acceptInviteParam(); await answerNudgeParam() } catch (e) {
+    try { await start(); await acceptInviteParam(); await answerNudgeParam(); googleWriteReturn() } catch (e) {
       if (e.status === 401) signOut('That link isn\'t valid any more. Sign in again.')
       else { $('#s-onboard').hidden = false; $('#s-onboard').replaceChildren(h('div', { class: 'gate' }, h('h1', {}, 'Couldn\'t reach your node'), h('p', { class: 'muted' }, e.message), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again'))) }
     }

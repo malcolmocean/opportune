@@ -14,7 +14,13 @@ import { saveContact, WHICH } from '../sources/googleContacts/index.js'
 //   POST /api/app/google/disconnect   { services } or { all: true } → state; deletes what those sources brought in
 //   POST /api/app/google/calendar/events   { title, start, end?, location?, description? } → { id, htmlLink }
 //   POST /api/app/google/contacts/save     { friendId } → { created, added, url }
-//   GET  /auth/google/callback        Google sends the browser back here; then on to /app, or to /auth/google/next
+//     (the two writes: 403 unless the person's grant holds a write scope. A connect asks for read-only scopes;
+//      see SERVICES in core/google.js.)
+//   POST /api/app/google/write        { service, ret? } → { url }: the trip to Google for that service's write scope, at
+//                                     the first tap on its write button. ret: the app hash to come back to (RETURN_HASHES)
+//   GET  /auth/google/callback        Google sends the browser back here; then on to /app, or to /auth/google/next.
+//                                     A write trip ends at /app?google_write=<service>#<ret>, or ?google_write_missed=<service>
+//                                     (the box not ticked; with google_error when it failed or the person said no)
 //   GET  /auth/google/next?state=     "one more step": the services that ask on another OAuth client (Gmail). &skip=1 leaves them for later
 // The browser never sees a Google token. Sign-in ends as an email sign-in does: /app?claim=CODE.
 
@@ -58,7 +64,9 @@ export function mountGoogle(app, ctx) {
         const on = !!sc?.enabled
         const grant = G.serviceGrant(me.id, s.key)
         // reconnect: the source is on but its OAuth client holds no grant that works (taken back at Google, or the service moved to a client of its own)
-        return { ...s, connected: on, granted: grant.granted, reconnect: on && (!grant.granted || grant.revoked), lastPollAt: on ? sc.last_poll_at : null, lastError: on ? sc.last_error : null, config: on ? sc.config : null }
+        // canWrite: the grant holds a write scope (the person said yes at a tap, or connected before the connect became read only); the row then says so (access, why)
+        const canWrite = G.canWrite(me.id, s.key)
+        return { ...s, ...(canWrite ? { access: 'read and write', why: SERVICES[s.key].whyWrite } : {}), canWrite, connected: on, granted: grant.granted, reconnect: on && (!grant.granted || grant.revoked), lastPollAt: on ? sc.last_poll_at : null, lastError: on ? sc.last_error : null, config: on ? sc.config : null }
       }),
     }
   }
@@ -76,9 +84,18 @@ export function mountGoogle(app, ctx) {
       res.json(state(req.me))
     } catch (e) { fail(res, e) }
   })
+  // The trip for a write scope: only for a service that is connected. Nothing is written on the way back; the write waits for the next tap.
+  api.post('/write', (req, res) => {
+    const key = String(req.body?.service || '')
+    if (!SERVICES[key]?.writeScope) return res.status(400).json({ error: 'that Google service has nothing to write' })
+    const sc = ctx.sources.forPerson(req.me.id).find(s => s.source_id === SERVICES[key].sourceId && s.enabled)
+    if (!sc) return res.status(409).json({ error: `connect Google ${SERVICES[key].label} first` })
+    try { res.json({ url: G.authUrl({ mode: 'connect', personId: req.me.id, services: [key], write: true, ret: req.body?.ret }) }) } catch (e) { fail(res, e) }
+  })
   const needs = (key, fn) => async (req, res) => {
     const sc = ctx.sources.forPerson(req.me.id).find(s => s.source_id === SERVICES[key].sourceId && s.enabled)
     if (!sc) return res.status(409).json({ error: `connect Google ${SERVICES[key].label} first` })
+    if (!G.canWrite(req.me.id, key)) return res.status(403).json({ error: `opportune can read your Google ${SERVICES[key].label} but has no permission to change it`, readOnly: true })
     try { res.json(await fn(req)) } catch (e) { L.warn(`${req.me.display_name}: ${key} write failed: ${e.message}`); fail(res, e) }
   }
   // Only these fields: guests and invitation mail are not something the app does (the privacy page says so).
@@ -93,10 +110,10 @@ export function mountGoogle(app, ctx) {
   app.get('/auth/google/callback', async (req, res) => {
     const rec = G.takeState(String(req.query.state || ''))
     if (!rec) return res.redirect(302, back({ google_error: 'That Google sign-in link expired or was already used. Try again.' }, 'home'))
-    const hash = rec.mode === 'signin' ? 'home' : 'sources'
-    // what the trips before this one connected still counts (rec.carry)
-    const carried = rec.carry?.ok?.length ? { google: rec.carry.ok.join(','), ...(rec.carry.missed?.length ? { google_missed: rec.carry.missed.join(',') } : {}) } : {}
-    const what = carried.google ? `${labels(rec.services)} was not connected` : 'nothing was connected'
+    const hash = rec.mode === 'signin' ? 'home' : rec.write ? rec.ret : 'sources'
+    // what the trips before this one connected still counts (rec.carry). A write trip that fails: the app hears which service still cannot write
+    const carried = rec.write ? { google_write_missed: rec.services[0] } : rec.carry?.ok?.length ? { google: rec.carry.ok.join(','), ...(rec.carry.missed?.length ? { google_missed: rec.carry.missed.join(',') } : {}) } : {}
+    const what = rec.write ? `opportune still cannot ${SERVICES[rec.services[0]].cannot}. Nothing else changed` : carried.google ? `${labels(rec.services)} was not connected` : 'nothing was connected'
     if (req.query.error || !req.query.code) {
       const msg = req.query.error === 'access_denied' ? `You said no on Google\'s page, so ${what}.` : `Google said: ${String(req.query.error || 'no code').slice(0, 100)}`
       return res.redirect(302, back({ ...carried, google_error: msg }, hash))
@@ -106,6 +123,7 @@ export function mountGoogle(app, ctx) {
       const claims = G.claims(tokens)
       if (!claims) throw new Error('Google didn\'t say who you are')
       if (rec.mode === 'signin') return res.redirect(302, await signIn(rec, tokens, claims))
+      if (rec.write) return res.redirect(302, grantWrite(rec, tokens, claims))
       return res.redirect(302, await connect(rec, tokens, claims))
     } catch (e) {
       L.warn(`callback (${rec.mode}) failed: ${e.message}`)
@@ -191,6 +209,23 @@ ${warn ? `<p data-pid="next-warning">Google has not finished its review of this 
     if (step) return `/auth/google/next?state=${encodeURIComponent(step.state)}`
     const allOk = [...(rec.carry?.ok || []), ...ok], allMissed = [...(rec.carry?.missed || []), ...missed]
     return back({ google: allOk.join(','), ...(allMissed.length ? { google_missed: allMissed.join(',') } : {}) })
+  }
+
+  // Back from a write trip: the token now covers what Google granted (the write scope too, when its box was ticked).
+  // Nothing else changes: no source is connected or polled again, and nothing is disconnected. Another Google account
+  // than the connected one is refused, and the connected one stays as it is.
+  function grantWrite(rec, tokens, claims) {
+    const me = ctx.people.get(rec.personId)
+    if (!me || me.remote || isShadow(me)) throw new Error('no such person')
+    const s = rec.services[0], client = rec.client || 'main'
+    const prev = G.account(me.id, client)
+    if (!prev) throw Object.assign(new Error('write trip with no Google account'), { userMessage: `Connect Google ${SERVICES[s].label} first.` })
+    if (prev.sub !== claims.sub) throw Object.assign(new Error('another Google account on a write trip'), { userMessage: `Use the same Google account as the one you connected: ${prev.email || 'the first one'}. Nothing changed.` })
+    G.saveAccount(me.id, tokens, claims, client)
+    bindGoogle(me, claims)
+    const ok = G.canWrite(me.id, s)
+    L.info(`${me.display_name}: Google ${s} write ${ok ? 'granted' : 'not granted (box not ticked)'}`)
+    return back({ [ok ? 'google_write' : 'google_write_missed']: s }, rec.ret)
   }
 
   async function signIn(rec, tokens, claims) {

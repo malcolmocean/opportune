@@ -1,9 +1,11 @@
 import { zonedTime } from '../../core/time.js'
 
-// Google Calendar through the person's Google account (core/google.js): read and write.
+// Google Calendar through the person's Google account (core/google.js): the connect is read only.
 // Read: events from the calendars they have ticked in Google, 30 days back to 60 days ahead → `event` observations
 // (busy unless the event is "free" or they declined it). Write: addEvent(), only on the person's own action
-// (POST /api/app/google/calendar/events, e.g. "add this plan to my calendar").
+// (POST /api/app/google/calendar/events, e.g. "add this plan to my calendar"), and only with a write scope
+// (ctx.google.canWrite; the route answers 403 without one). Google asks for that scope at the first tap on "Add to
+// Google Calendar" (POST /api/app/google/write); the app can also open a prefilled Google Calendar page, with no permission.
 // Connected through "Connect Google" on the Sources screen, never through the generic setup form.
 
 const API = 'https://www.googleapis.com/calendar/v3'

@@ -71,13 +71,16 @@ test('the page carries what Google\'s review looks for, and matches the scopes t
   assert.match(text, /never used for ads/)
   assert.match(text, /What goes to Anthropic's Claude, and why/)
   assert.match(text, /How to delete/)
-  // read and write, as the scopes say: Calendar and Contacts write on a tap, Gmail is read only
-  assert.equal(SERVICES.calendar.access, 'read and write'); assert.match(text, /only when you tap "Add to Google Calendar"/)
-  // Calendar asks for the narrow scopes, and the page says which rights that is (and which it is not)
-  assert.deepEqual(SERVICES.calendar.scopes.map(x => x.split('/auth/')[1]), ['calendar.events.readonly', 'calendar.events.owned', 'calendar.calendarlist.readonly'])
-  assert.match(text, /to see the events on your calendars, to see the list of your calendars, and to add events on the calendars that you own/)
+  // A connect asks for read-only scopes; the write scope is asked for at the first tap on a write button. The page says
+  // so, and describes the two writes on a tap.
+  assert.equal(SERVICES.calendar.access, 'read only'); assert.match(text, /only when you tap "Add to Google Calendar"/)
+  assert.deepEqual(SERVICES.calendar.scopes.map(x => x.split('/auth/')[1]), ['calendar.events.readonly', 'calendar.calendarlist.readonly'])
+  assert.match(text, /asks Google for read permissions only: to see the events on your calendars, to see the list of your calendars, and to see your contacts/)
+  assert.match(text, /The first time you tap "Add to Google Calendar", Google asks if opportune may add events on the calendars that you own/)
+  assert.match(text, /The first time you tap "Save to my Google contacts", Google asks if opportune may edit your contacts/)
   assert.match(text, /does not ask for the right to change events on calendars that other people share with you/)
-  assert.equal(SERVICES.contacts.access, 'read and write'); assert.match(text, /Only when you tap "Save to my Google contacts"/)
+  assert.equal(SERVICES.contacts.access, 'read only'); assert.match(text, /Only when you tap "Save to my Google contacts"/)
+  assert.deepEqual(SERVICES.contacts.scopes.map(x => x.split('/auth/')[1]), ['contacts.readonly'])
   assert.equal(SERVICES.gmail.access, 'read only'); assert.match(text, /never sends, deletes, labels or changes your mail/)
   assert.deepEqual(SERVICES.gmail.scopes, ['https://www.googleapis.com/auth/gmail.readonly'])
 })

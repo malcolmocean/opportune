@@ -322,14 +322,24 @@ Incremental auth (`include_granted_scopes`): adding a service later keeps the ot
   service's state has `reconnect: true` and its row has "Connect … again". Nothing is deleted.
 - `GOOGLE_SERVICES` limits the services a node offers (the first verification video uses `calendar,contacts`).
   `docs/google-verification/` holds the verification kit; `deploy/deploy.sh --staging` the staging node.
-- `googleCalendar` (`calendar.events.readonly` + `calendar.events.owned` + `calendar.calendarlist.readonly`, the narrowest
-  set that covers its three calls; a grant from before 18 Dec 2026 holds `calendar.events` and still counts, `SERVICES.calendar.also`;
-  Google cannot narrow a grant in place, so only "Disconnect all of Google" and a new connect narrows it): read events of the calendars shown in Google;
-  write one event on a tap ("Add to Google Calendar" after a yes). No invitation mail and no guests: the route passes
-  only title, time, place and description. Both writes leave a note on their card with a link to the thing in Google.
-- `googleContacts` (`contacts`): every contact with an email/phone → the owner's address book (`contacts`, so
-  contactJoined works); starred and labelled ones (setting `which`) → shadows via `ctx.identities.ingestContacts`; the
-  rest only attach ids to people the owner already has (`create: false`). Write: "Save to my Google contacts" on a friend.
+- **Read only at connect, write at the first tap** (18 Dec 2026). A service's `scopes` in `SERVICES` are read scopes;
+  `write` lists the scopes of which any one allows its write, and `writeScope` is the one the app asks for.
+  `ctx.google.canWrite(personId, service)` says whether the grant holds one. "Add to Google Calendar" and "Save to my
+  Google contacts" without it: `POST /api/app/google/write { service, ret }` → Google asks for that one scope
+  (incremental auth keeps the rest) → `/app?google_write=<service>#<ret>`, or `google_write_missed` when the box was
+  not ticked. That trip never connects, re-polls or disconnects a source, and it refuses another Google account. The
+  write itself still needs a tap after it. Google cannot narrow a grant in place: only "Disconnect all of Google" and a
+  new connect takes a write scope back.
+- `googleCalendar` (`calendar.events.readonly` + `calendar.calendarlist.readonly`; write with `calendar.events.owned`.
+  A grant from before 18 Dec 2026 holds `calendar.events` and still counts, for read and write: `SERVICES.calendar.also`
+  and `write`): read events of the calendars shown in Google; write one event on a tap ("Add to Google Calendar" after a
+  yes). No invitation mail and no guests: the route passes only title, time, place and description. Without the write
+  scope the sheet also has a link that opens the event, filled in, in Google Calendar (no permission, no API call).
+  Both writes leave a note on their card with a link to the thing in Google.
+- `googleContacts` (`contacts.readonly`; write with `contacts`, which older grants hold): every contact with an
+  email/phone → the owner's address book (`contacts`, so contactJoined works); starred and labelled ones (setting
+  `which`) → shadows via `ctx.identities.ingestContacts`; the rest only attach ids to people the owner already has
+  (`create: false`). Write: "Save to my Google contacts" on a friend.
   Why not a shadow for every contact: an address book of thousands would bury the People list.
 - `googleGmail` (`gmail.readonly`): the same mail and parsers as `gmailRsvp` (`eventsFromMessages`), fetched through
   the Gmail API. `gmailRsvp` (app password over IMAP) stays as the way without Google.

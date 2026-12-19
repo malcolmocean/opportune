@@ -13,11 +13,19 @@ justification text for each scope, and what to put in the demo Google account.
 ## Decisions (December 2026)
 
 - **First submission: Calendar and Contacts only** (sensitive scopes: a video and a justification; no security assessment).
-  Scopes: `calendar.events.readonly`, `calendar.events.owned`, `calendar.calendarlist.readonly`, `contacts`.
+  Scopes: `calendar.events.readonly`, `calendar.calendarlist.readonly`, `contacts.readonly` (asked at connect), and
+  `calendar.events.owned`, `contacts` (each asked at the first tap on its write button).
+- **Read only at connect, write at the first tap** (Malcolm, 18 December 2026: he asked for a read-only request, then
+  chose "both" over "read-only only"). "Connect Google" asks for the three read scopes. "Add to Google Calendar" and
+  "Save to my Google contacts" send the person to Google once for `calendar.events.owned` or `contacts`
+  (`POST /api/app/google/write`). No there → the connection stays read only; the calendar sheet still has a link that
+  opens the event in Google Calendar with no permission. Google reviews each scope the client can ask for, so the two
+  write scopes stay in the request and the video shows three consent screens.
 - **Calendar asks for the narrow set, not `calendar.events`** (Malcolm, 18 December 2026: less risk at review). Read on
   every calendar the person shows: `calendar.events.readonly`. The one write, on the person's own primary calendar:
   `calendar.events.owned`. Which calendars are shown: `calendar.calendarlist.readonly` (no events scope covers
-  `calendarList.list`). Grants from before hold `calendar.events` and keep working (`SERVICES.calendar.also`).
+  `calendarList.list`). Grants from before hold `calendar.events` or `contacts` and keep working, with the direct
+  write (`SERVICES.*.also` and `write`).
 - **Gmail** (`gmail.readonly`, restricted, needs a CASA assessment) has an OAuth client of its own in a second Google Cloud
   project (`GOOGLE_GMAIL_CLIENT_ID`/`_SECRET`, `core/google.js` `CLIENTS`). It stays unverified for now: its own consent,
   Google's warning screen, at most 100 users for the life of that project.

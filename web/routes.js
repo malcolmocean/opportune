@@ -115,7 +115,8 @@ export async function mountWeb(app, ctx) {
     const me = req.me
     const connected = ctx.sources.forPerson(me.id).map(sc => {
       const m = ctx.plugins.sources[sc.source_id]
-      return { id: sc.id, sourceId: sc.source_id, name: m?.name || sc.source_id, config: redact(sc.config, m), enabled: !!sc.enabled, lastPollAt: sc.last_poll_at, lastError: sc.last_error, ingestUrl: m?.ingest ? ctx.sources.ingestUrl(sc) : null }
+      // googleWrite: this Google source's grant holds a write scope (the person said yes at the first tap on a write button, or connected before the connect became read only: core/google.js SERVICES)
+      return { id: sc.id, sourceId: sc.source_id, name: m?.name || sc.source_id, config: redact(sc.config, m), enabled: !!sc.enabled, lastPollAt: sc.last_poll_at, lastError: sc.last_error, ingestUrl: m?.ingest ? ctx.sources.ingestUrl(sc) : null, ...(m?.google ? { googleWrite: ctx.google.canWrite(me.id, m.google) } : {}) }
     })
     const contacts = ctx.db.get('select count(*) c from contacts where owner_id = ?', me.id)?.c ?? 0
     res.json({

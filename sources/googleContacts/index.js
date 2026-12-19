@@ -1,11 +1,13 @@
 import { callMe } from '../../queries/dropin/porchlight.js'
 
-// Google Contacts (People API) through the person's Google account (core/google.js): read and write.
+// Google Contacts (People API) through the person's Google account (core/google.js): the connect is read only.
 // Read: every contact with an email or phone goes into the owner's address book (contacts table: "someone from your
 // contacts joined" works for all of them). The contacts they chose (`which`) also become people through core
 // (ctx.identities.ingestContacts): a shadow friend "not on opportune" until they join, then a merge. The rest only
 // attach their Google id, emails and phones to people the owner already has.
-// Write: saveContact(), only on the owner's own action ("save Eileen to my contacts").
+// Write: saveContact(), only on the owner's own action ("save Eileen to my contacts"), and only with the `contacts`
+// scope (ctx.google.canWrite; the route answers 403 without it). Google asks for that scope at the first tap on "Save
+// to my Google contacts" (POST /api/app/google/write).
 
 const API = 'https://people.googleapis.com/v1'
 const FIELDS = 'names,nicknames,emailAddresses,phoneNumbers,photos,memberships'

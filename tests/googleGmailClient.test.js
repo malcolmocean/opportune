@@ -90,7 +90,7 @@ test('Connect Google for all three: main consent without the Gmail scope, the "o
   const { url, back } = await trip(j, ['calendar', 'contacts', 'gmail'])
   assert.equal(url.searchParams.get('client_id'), MAIN)
   assert.ok(!url.searchParams.get('scope').includes('gmail'), 'the main client never asks for Gmail')
-  assert.ok(url.searchParams.get('scope').includes('auth/contacts') && url.searchParams.get('scope').includes('calendar.events.readonly') && url.searchParams.get('scope').includes('calendar.events.owned'))
+  assert.ok(url.searchParams.get('scope').includes('auth/contacts.readonly') && url.searchParams.get('scope').includes('calendar.events.readonly') && !url.searchParams.get('scope').includes('calendar.events.owned'), 'the connect is read only')
   assert.ok(!url.searchParams.get('scope').split(' ').includes('https://www.googleapis.com/auth/calendar.events'), 'the wide Calendar scope is not asked for')
   assert.equal(back.status, 302)
   assert.match(back.location, /^\/auth\/google\/next\?state=/)

@@ -1,6 +1,7 @@
 // Google: OAuth connect per service (one trip for all, or only some), sign-in with Google, sealed tokens and refresh,
-// the three sources (Calendar read, Contacts → address book + shadows, Gmail → the gmailRsvp parsers), the two writes
-// (calendar event, save contact), disconnect (deletes what came in; revokes when nothing is left), and the not-set-up state.
+// the three sources (Calendar read, Contacts → address book + shadows, Gmail → the gmailRsvp parsers), the read-only
+// connect and the two writes that need a write scope (calendar event, save contact), disconnect (deletes what came in;
+// revokes when nothing is left), and the not-set-up state.
 // Google itself is a stub on globalThis.fetch.
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
@@ -88,24 +89,42 @@ test('the three Google sources load as plugins, each its own source', () => {
   assert.deepEqual([calendar.google, contacts.google, gmail.google], ['calendar', 'contacts', 'gmail'])
 })
 
-test('Calendar asks for the narrow scopes (read events, write on calendars you own, the calendar list); a grant from before with calendar.events still works; half a grant does not', async () => {
+test('a connect asks for read-only scopes; grants from before still connect and can write; half a grant does not connect', async () => {
   const A = 'https://www.googleapis.com/auth/'
-  const narrow = [`${A}calendar.events.readonly`, `${A}calendar.events.owned`, `${A}calendar.calendarlist.readonly`]
-  assert.deepEqual(SERVICES.calendar.scopes, narrow)
+  const read = [`${A}calendar.events.readonly`, `${A}calendar.calendarlist.readonly`]
+  assert.deepEqual(SERVICES.calendar.scopes, read)
+  assert.deepEqual(SERVICES.contacts.scopes, [`${A}contacts.readonly`])
+  assert.deepEqual(Object.values(SERVICES).map(x => x.access), ['read only', 'read only', 'read only'])
   const p = ctx.people.create({ displayName: 'Old Grant' })
-  const asked = new URL(ctx.google.authUrl({ mode: 'connect', personId: p.id, services: ['calendar'] })).searchParams.get('scope').split(' ')
-  assert.deepEqual(asked, ['openid', 'email', 'profile', ...narrow])
-  assert.ok(!asked.includes(`${A}calendar.events`), 'the wide scope is never asked for')
+  const asked = new URL(ctx.google.authUrl({ mode: 'connect', personId: p.id, services: ['calendar', 'contacts'] })).searchParams.get('scope').split(' ')
+  assert.deepEqual(asked, ['openid', 'email', 'profile', ...read, `${A}contacts.readonly`])
+  for (const w of [...SERVICES.calendar.write, ...SERVICES.contacts.write]) assert.ok(!asked.includes(w), `${w} is never asked for at connect`)
+  assert.deepEqual([SERVICES.calendar.writeScope, SERVICES.contacts.writeScope, SERVICES.gmail.writeScope], [`${A}calendar.events.owned`, `${A}contacts`, undefined])
+  assert.throws(() => ctx.google.authUrl({ mode: 'connect', personId: p.id, services: ['calendar', 'contacts'], write: true }), /one Google service that can write/)
+  assert.throws(() => ctx.google.authUrl({ mode: 'connect', personId: p.id, services: ['gmail'], write: true }), /one Google service that can write/)
   const G = ctx.google
-  assert.deepEqual(G.grantedServices(narrow), ['calendar'])
-  assert.deepEqual(G.grantedServices([`${A}calendar.events`, `${A}calendar.calendarlist.readonly`]), ['calendar'], 'the grant from before December 2026')
-  assert.deepEqual(G.grantedServices([`${A}calendar.events.readonly`, `${A}calendar.calendarlist.readonly`]), [], 'the write box left unticked: not connected')
-  assert.deepEqual(G.grantedServices([`${A}calendar.events.readonly`, `${A}calendar.events.owned`]), [], 'the calendar list left unticked: not connected')
+  assert.deepEqual(G.grantedServices(read), ['calendar'])
+  assert.deepEqual(G.grantedServices([...read, `${A}calendar.events.owned`]), ['calendar'], 'the grant of 18 December 2026')
+  assert.deepEqual(G.grantedServices([`${A}calendar.events`, `${A}calendar.calendarlist.readonly`]), ['calendar'], 'the grant from before that')
+  assert.deepEqual(G.grantedServices([`${A}calendar.events.readonly`]), [], 'the calendar list left unticked: not connected')
+  assert.deepEqual(G.grantedServices([`${A}calendar.events.readonly`, `${A}calendar.events.owned`]), [])
   assert.deepEqual(G.grantedServices([`${A}calendar.events`]), [])
+  assert.deepEqual(G.grantedServices([`${A}contacts.readonly`]), ['contacts'])
+  assert.deepEqual(G.grantedServices([`${A}contacts`]), ['contacts'], 'the read and write grant from before')
+  // canWrite: only a grant that holds a write scope of that service
+  const key = `google:acct:${p.id}`
+  const grant = scope => G.saveAccount(p.id, { access_token: 'old-a', refresh_token: 'old-r', expires_in: 3600, scope: `openid ${scope}` }, { sub: 'g-old', email: 'old@example.com' })
+  assert.equal(G.canWrite(p.id, 'calendar'), false, 'no Google account')
+  grant(`${read.join(' ')} ${A}contacts.readonly`)
+  assert.deepEqual(['calendar', 'contacts', 'gmail'].map(k => G.canWrite(p.id, k)), [false, false, false], 'what a connect gives')
+  for (const w of SERVICES.calendar.write) { grant(`${read.join(' ')} ${w}`); assert.deepEqual([G.canWrite(p.id, 'calendar'), G.canWrite(p.id, 'contacts')], [true, false], w) }
+  grant(`${read.join(' ')} ${A}contacts`)
+  assert.deepEqual([G.canWrite(p.id, 'calendar'), G.canWrite(p.id, 'contacts')], [false, true])
   // a person who connected before: the source stays on, nothing asks them to connect again, and both calls go out with their token
-  G.saveAccount(p.id, { access_token: 'old-a', refresh_token: 'old-r', expires_in: 3600, scope: `openid ${A}calendar.events ${A}calendar.calendarlist.readonly` }, { sub: 'g-old', email: 'old@example.com' })
+  grant(`${A}calendar.events ${A}calendar.calendarlist.readonly`)
   ctx.sources.connect(p.id, 'googleCalendar', {})
   assert.deepEqual(G.serviceGrant(p.id, 'calendar'), { granted: true, revoked: false })
+  assert.equal(G.canWrite(p.id, 'calendar'), true)
   google.api['GET https://www.googleapis.com/calendar/v3/users/me/calendarList'] = () => ({ items: [{ id: 'primary', primary: true, selected: true }] })
   google.api['GET https://www.googleapis.com/calendar/v3/calendars/primary/events'] = () => ({ items: [{ id: 'e1', summary: 'Lunch', start: { dateTime: '2026-12-20T20:00:00Z' }, end: { dateTime: '2026-12-20T21:00:00Z' } }] })
   google.api['POST https://www.googleapis.com/calendar/v3/calendars/primary/events'] = () => ({ id: 'n1', htmlLink: null })
@@ -114,8 +133,11 @@ test('Calendar asks for the narrow scopes (read events, write on calendars you o
   assert.ok(calls.filter(c => c.url.hostname === 'www.googleapis.com').every(c => c.auth === 'Bearer old-a'))
   // only the three calls the scopes cover: calendarList.list, events.list, events.insert on primary
   assert.deepEqual(calls.filter(c => c.url.hostname === 'www.googleapis.com').map(c => `${c.method} ${c.url.pathname}`), ['GET /calendar/v3/users/me/calendarList', 'GET /calendar/v3/calendars/primary/events', 'POST /calendar/v3/calendars/primary/events'])
+  // Google took the grant back: no write
+  ctx.db.kvSet(key, { ...ctx.db.kvGet(key), revoked: true })
+  assert.equal(G.canWrite(p.id, 'calendar'), false)
   ctx.sources.disconnect(p.id, ctx.sources.forPerson(p.id)[0].id)
-  ctx.db.kvSet(`google:acct:${p.id}`, null)
+  ctx.db.kvSet(key, null)
 })
 
 test('config: public, lists the services; the generic setup form refuses a Google source that is not connected', async () => {
@@ -239,7 +261,97 @@ test('calendar: selected calendars → event observations; declined is not busy;
   assert.ok(calls.every(c => c.auth === 'Bearer a-tok'))
 })
 
-test('calendar write: POST /api/app/google/calendar/events puts one event on the primary calendar, no invitation mail', async () => {
+test('a read-only grant (what a connect gives): the two write routes answer 403 and nothing goes to Google; the app is told (canWrite, googleWrite)', async () => {
+  google.api['POST https://www.googleapis.com/calendar/v3/calendars/primary/events'] = () => ({ id: 'never' })
+  google.api['POST https://people.googleapis.com/v1/people:createContact'] = () => ({ resourceName: 'people/never' })
+  assert.deepEqual(['calendar', 'contacts'].map(k => ctx.google.canWrite(jess.id, k)), [false, false])
+  const cal = await j('/api/app/google/calendar/events', { method: 'POST', body: { title: 'Walk with Eileen', start: '2026-12-20T18:00:00.000Z' } })
+  assert.equal(cal.status, 403)
+  assert.deepEqual(cal.body, { error: 'opportune can read your Google Calendar but has no permission to change it', readOnly: true })
+  const con = await j('/api/app/google/contacts/save', { method: 'POST', body: { friendId: 'anyone' } })
+  assert.equal(con.status, 403)
+  assert.match(con.body.error, /can read your Google Contacts but has no permission to change it/)
+  assert.equal(calls.length, 0, 'no call to Google')
+  const st = (await j('/api/app/google')).body.services
+  assert.deepEqual(st.map(s => [s.key, s.access, s.canWrite]), [['calendar', 'read only', false], ['contacts', 'read only', false], ['gmail', 'read only', false]])
+  // the rows the app draws its buttons from (web/app.js googleCanWrite)
+  const rows = (await j('/api/manage/me')).body.sources.connected
+  assert.deepEqual(['googleCalendar', 'googleContacts', 'googleGmail'].map(id => rows.find(r => r.sourceId === id).googleWrite), [false, false, false])
+})
+
+test('the write scope is asked for at the first tap, on a trip of its own: the URL, a no, a box left unticked, another account, a yes; nothing else changes', async () => {
+  const A = 'https://www.googleapis.com/auth/'
+  const claims = { sub: 'g-jess', email: 'Jess@Gmail.com', email_verified: true }
+  const all = scopesFor(['calendar', 'contacts', 'gmail'])
+  const canWrite = () => ['calendar', 'contacts', 'gmail'].map(k => ctx.google.canWrite(jess.id, k))
+  const rows = () => ctx.db.all('select source_id, enabled, last_poll_at, config from source_configs where person_id = ? order by source_id', jess.id)
+  ctx.db.run('update source_configs set last_poll_at = ? where person_id = ?', '2026-12-18T00:00:00.000Z', jess.id)
+  const before = rows()
+  const loc = l => { const u = new URL(l, 'http://x'); return { hash: u.hash, ...Object.fromEntries(u.searchParams) } }
+
+  // only a service that has a write, and only when it is connected
+  assert.equal((await j('/api/app/google/write', { method: 'POST', body: { service: 'gmail' } })).status, 400)
+  assert.equal((await j('/api/app/google/write', { method: 'POST', body: {} })).status, 400)
+  const other = ctx.people.create({ displayName: 'No Calendar' })
+  ctx.people.update(other.id, { onboarding: { step: 'done' } })
+  const t = token
+  token = new URL(manageUrl(ctx, other.id)).searchParams.get('token')
+  try {
+    const r = await j('/api/app/google/write', { method: 'POST', body: { service: 'calendar' } })
+    assert.equal(r.status, 409)
+    assert.match(r.body.error, /connect Google Calendar first/)
+  } finally { token = t }
+  // a plain connect still asks read only
+  const plain = new URL((await j('/api/app/google/connect', { method: 'POST', body: { services: ['calendar', 'contacts'] } })).body.url).searchParams.get('scope').split(' ')
+  assert.deepEqual(plain, ['openid', 'email', 'profile', ...SERVICES.calendar.scopes, ...SERVICES.contacts.scopes])
+  assert.ok(!plain.includes(`${A}calendar.events.owned`) && !plain.includes(`${A}contacts`))
+
+  // the URL: the service's own scopes and its one write scope; the state says it is a write trip and where to come back to
+  const s = await j('/api/app/google/write', { method: 'POST', body: { service: 'calendar', ret: 'nudges' } })
+  const u = new URL(s.body.url)
+  assert.deepEqual(u.searchParams.get('scope').split(' '), ['openid', 'email', 'profile', ...SERVICES.calendar.scopes, `${A}calendar.events.owned`])
+  assert.equal(u.searchParams.get('include_granted_scopes'), 'true')
+  assert.equal(u.searchParams.get('prompt'), 'consent')
+  assert.equal(u.searchParams.get('login_hint'), 'Jess@Gmail.com')
+  const state = u.searchParams.get('state')
+  const rec = ctx.db.kvGet(`google:state:${state}`)
+  assert.deepEqual([rec.mode, rec.write, rec.ret, rec.services, rec.next], ['connect', true, 'nudges', ['calendar'], []])
+  // a no on Google's page
+  const no = loc((await j(`/auth/google/callback?error=access_denied&state=${state}`, { auth: false })).location)
+  assert.deepEqual(no, { hash: '#nudges', google_write_missed: 'calendar', google_error: 'You said no on Google\'s page, so opportune still cannot add events to your calendar. Nothing else changed.' })
+  // the write box left unticked on Google's page
+  const missed = await roundTrip('/api/app/google/write', { service: 'contacts', ret: 'people' }, { scope: all, claims })
+  assert.deepEqual(missed.url.searchParams.get('scope').split(' '), ['openid', 'email', 'profile', ...SERVICES.contacts.scopes, `${A}contacts`])
+  assert.equal(missed.back.location, '/app?google_write_missed=contacts#people')
+  assert.deepEqual(canWrite(), [false, false, false])
+  // another Google account than the connected one: refused, and the connected one stays (a place the app does not know → Sources)
+  const wrong = await roundTrip('/api/app/google/write', { service: 'calendar', ret: 'https://evil.example' }, { scope: `${all} ${A}calendar.events.owned`, claims: { sub: 'g-other', email: 'other@example.com', email_verified: true } })
+  assert.deepEqual(loc(wrong.back.location), { hash: '#sources', google_write_missed: 'calendar', google_error: 'Use the same Google account as the one you connected: Jess@Gmail.com. Nothing changed.' })
+  assert.equal(ctx.google.account(jess.id).sub, 'g-jess')
+  assert.equal(ctx.people.identify('google', 'g-other'), null)
+  assert.deepEqual(canWrite(), [false, false, false])
+  // a yes: that service can write, the other still cannot
+  const yes = await roundTrip('/api/app/google/write', { service: 'calendar', ret: 'nudges' }, { scope: `${all} ${A}calendar.events.owned`, claims })
+  assert.equal(yes.back.location, '/app?google_write=calendar#nudges')
+  assert.deepEqual(canWrite(), [true, false, false])
+  const yes2 = await roundTrip('/api/app/google/write', { service: 'contacts', ret: 'people' }, { scope: `${all} ${A}calendar.events.owned ${A}contacts`, claims })
+  assert.equal(yes2.back.location, '/app?google_write=contacts#people')
+  assert.deepEqual(canWrite(), [true, true, false])
+  // nothing else changed: no source connected again, polled again or disconnected; nothing revoked; no data call to Google
+  assert.deepEqual(rows(), before)
+  assert.ok(calls.every(c => c.url.href === 'https://oauth2.googleapis.com/token'), 'only token exchanges')
+  assert.equal(ctx.google.account(jess.id).revoked, false)
+})
+
+test('calendar write, once the write scope is granted: POST /api/app/google/calendar/events puts one event on the primary calendar, no invitation mail', async () => {
+  assert.deepEqual(['calendar', 'contacts', 'gmail'].map(k => ctx.google.canWrite(jess.id, k)), [true, true, false])
+  const st = (await j('/api/app/google')).body.services
+  assert.deepEqual(st.map(s => [s.key, s.access, s.canWrite]), [['calendar', 'read and write', true], ['contacts', 'read and write', true], ['gmail', 'read only', false]])
+  assert.match(st[0].why, /opportune can also add an event to your calendar, only when you tap "Add to Google Calendar"\.$/)
+  const rows = (await j('/api/manage/me')).body.sources.connected
+  assert.deepEqual(['googleCalendar', 'googleContacts', 'googleGmail'].map(id => rows.find(r => r.sourceId === id).googleWrite), [true, true, false])
+  assert.equal((await j('/app/google/config', { auth: false })).body.services[0].access, 'read only', 'what a connect asks for stays read only')
+  calls = []
   google.api['POST https://www.googleapis.com/calendar/v3/calendars/primary/events'] = (u, body) => ({ id: 'new1', htmlLink: 'https://calendar.google.com/e/new1', echo: body, sendUpdates: u.searchParams.get('sendUpdates') })
   const r = await j('/api/app/google/calendar/events', { method: 'POST', body: { title: 'Walk with Eileen', start: '2026-12-20T18:00:00.000Z', location: 'Dolores Park' } })
   assert.equal(r.status, 200, JSON.stringify(r.body))
@@ -288,7 +400,7 @@ test('contacts: every contact goes into the address book; starred or labelled on
   assert.equal(ctx.people.friendsOf(jess.id).length, before)
 })
 
-test('contacts write: save a friend → a new Google contact with what my sources know; again → only what is missing', async () => {
+test('contacts write, once the write scope is granted: save a friend → a new Google contact with what my sources know; again → only what is missing', async () => {
   const eileen = ctx.identities.ownedBy(jess.id, 'googleContactId', 'people/c4')
   const kai = ctx.people.create({ displayName: 'Kai' })
   ctx.people.update(kai.id, { onboarding: { step: 'done' } })

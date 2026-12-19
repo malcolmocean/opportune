@@ -19,7 +19,7 @@ const L = log('google')
 //
 // kv: google:acct:<personId>          → the `main` client's account: { sub, email, name, picture, scopes: [], refresh: sealed, access: sealed, expiresAt, updatedAt }
 //     google:acct.<client>:<personId> → the same for another client (google:acct.gmail:…)
-//     google:state:<random>           → { mode: 'connect' | 'signin', client, personId?, services, next?, carry?, invite?, tz?, exp }   (one use, 15 min)
+//     google:state:<random>           → { mode: 'connect' | 'signin', client, personId?, services, write?, ret?, next?, carry?, invite?, tz?, exp }   (one use, 15 min)
 // Tokens are sealed with TOKEN_KEY (core/secrets.js) and never leave the node or reach the browser.
 //
 // Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_KEY; optional GOOGLE_GMAIL_CLIENT_ID, GOOGLE_GMAIL_CLIENT_SECRET,
@@ -39,37 +39,60 @@ export const CLIENTS = {
 }
 export const CLIENT_KEYS = Object.keys(CLIENTS)
 
-// The services, in the order the UI lists them. `scopes`: what the consent asks for; all must be granted for the source
+// The services, in the order the UI lists them. `scopes`: what the connect asks for; all must be granted for the source
 // to connect. `also`: other full sets that cover the same calls, for grants made before the scopes changed (they keep
-// working; nothing asks for them again).
+// working; nothing asks for them again). `writeScope`: the one scope that the service's one write needs, asked for
+// on its own trip to Google at the first tap on the write button (authUrl({ write: true })), never at connect.
+// `write`: the scopes of which any one lets that write through (canWrite): `writeScope`, or a wider one from before.
+// `whyWrite`: what the UI says in place of `why` for a person whose grant holds one.
 //
-// Calendar asks for the narrowest scopes that cover its calls (Google's reference lists the scopes each method accepts):
-//   events.list on every calendar the person shows (also a shared one)  → calendar.events.readonly
-//   events.insert on the person's own primary calendar                  → calendar.events.owned
-//   calendarList.list (which calendars are shown, and their time zones) → calendar.calendarlist.readonly
-//     (no events scope covers calendarList.list; without it the poll falls back to the primary calendar alone)
-// Until December 2026 it asked for calendar.events (read and edit events on every calendar). A grant from then holds
-// that scope and still works (`also`). Google has no way to narrow a grant in place, and with include_granted_scopes a
-// new consent keeps the old scope too: only "Disconnect all of Google" (which revokes) and a new connect narrows it.
+// A connect is read only: each service asks for the narrowest scopes that cover its reads (Google's reference lists
+// the scopes each method accepts).
+//   Calendar: events.list on every calendar the person shows (also a shared one)  → calendar.events.readonly
+//             calendarList.list (which calendars are shown, and their time zones) → calendar.calendarlist.readonly
+//               (no events scope covers calendarList.list; without it the poll falls back to the primary calendar alone)
+//             write, at the tap: events.insert on the person's own primary calendar → calendar.events.owned
+//   Contacts: people.connections.list                                             → contacts.readonly
+//             write, at the tap: people.createContact, people.updateContact      → contacts
+// Without the write scope: "Add to Google Calendar" says that Google will ask once, and it can also open a prefilled
+// Google Calendar page (web/app.js: no permission needed); "Save to my Google contacts" says the same and asks.
+// December 2026, how it got here: Calendar first asked for calendar.events (read and edit events on every calendar),
+// then on the 18th for calendar.events.readonly + calendar.events.owned + calendar.calendarlist.readonly; Contacts asked
+// for contacts. A grant from then holds the wider scopes and still works (`also`; the set of the 18th holds today's
+// set), and it can write with no further question. Google has no way to narrow a grant in place, and with
+// include_granted_scopes a new consent keeps the old scope too: only "Disconnect all of Google" (which revokes) and a
+// new connect narrows it.
+const A = 'https://www.googleapis.com/auth/'
 export const SERVICES = {
   calendar: {
-    sourceId: 'googleCalendar', label: 'Calendar', access: 'read and write',
-    why: 'Your events show when you\'re free or busy and which plans friends share. Writes only when you ask (adding a plan you said yes to).',
-    scopes: ['https://www.googleapis.com/auth/calendar.events.readonly', 'https://www.googleapis.com/auth/calendar.events.owned', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'],
-    also: [['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly']],
+    sourceId: 'googleCalendar', label: 'Calendar', access: 'read only',
+    why: 'Your events show when you\'re free or busy and which plans friends share. Read only, unless you tap "Add to Google Calendar": Google then asks if opportune may add events.',
+    scopes: [`${A}calendar.events.readonly`, `${A}calendar.calendarlist.readonly`],
+    also: [[`${A}calendar.events`, `${A}calendar.calendarlist.readonly`]],
+    writeScope: `${A}calendar.events.owned`,
+    write: [`${A}calendar.events.owned`, `${A}calendar.events`, `${A}calendar`],
+    whyWrite: 'Your events show when you\'re free or busy and which plans friends share. opportune can also add an event to your calendar, only when you tap "Add to Google Calendar".',
+    cannot: 'add events to your calendar',
   },
   contacts: {
-    sourceId: 'googleContacts', label: 'Contacts', access: 'read and write',
-    why: 'Friends who aren\'t on opportune yet show up as people, and join up with their account when they sign up. Writes only when you ask ("save to my contacts").',
-    scopes: ['https://www.googleapis.com/auth/contacts'],
+    sourceId: 'googleContacts', label: 'Contacts', access: 'read only',
+    why: 'Friends who aren\'t on opportune yet show up as people, and join up with their account when they sign up. Read only, unless you tap "Save to my Google contacts" on a friend: Google then asks if opportune may add contacts.',
+    scopes: [`${A}contacts.readonly`],
+    also: [[`${A}contacts`]],
+    writeScope: `${A}contacts`,
+    write: [`${A}contacts`],
+    whyWrite: 'Friends who aren\'t on opportune yet show up as people, and join up with their account when they sign up. opportune can also save a friend to your contacts, only when you tap "Save to my Google contacts".',
+    cannot: 'save contacts to your Google contacts',
   },
   gmail: {
     sourceId: 'googleGmail', label: 'Gmail', access: 'read only',
     why: 'Partiful, Luma, Eventbrite and calendar invitation emails become events with guest lists. Never sends or changes mail.',
-    scopes: ['https://www.googleapis.com/auth/gmail.readonly'],
+    scopes: [`${A}gmail.readonly`],
     client: 'gmail',   // its own OAuth client when the node has one (see CLIENTS)
   },
 }
+// Where in the app (its #hash) a trip for a write scope may come back to; anything else → the first.
+export const RETURN_HASHES = ['sources', 'nudges', 'people', 'home']
 export const SERVICE_KEYS = Object.keys(SERVICES)
 export const serviceForSource = sourceId => SERVICE_KEYS.find(k => SERVICES[k].sourceId === sourceId) || null
 
@@ -113,19 +136,22 @@ export function makeGoogle(ctx) {
     // only for who you are (plus whatever was granted before, by include_granted_scopes). Services on two clients: this
     // URL is for the first client; the rest wait in the state's `next` (see nextStep). `carry`: { ok, missed } of the
     // trips before this one, for the last redirect back to the app.
-    authUrl({ mode = 'connect', personId = null, services = [], invite = null, tz = null, loginHint = null, carry = null } = {}) {
+    // write: a trip for one connected service's write scope (asked at the first tap on its write button, never at
+    // connect): the URL asks for that service's scopes and its `writeScope`; `ret` is the app hash to come back to.
+    authUrl({ mode = 'connect', personId = null, services = [], invite = null, tz = null, loginHint = null, carry = null, write = false, ret = null } = {}) {
       if (!G.enabled) throw Object.assign(new Error('Google is not set up on this node'), { status: 503 })
       services = G.keys.filter(s => services.includes(s))
       if (mode === 'connect' && (!personId || !services.length)) throw Object.assign(new Error('pick at least one Google service'), { status: 400 })
+      if (write && (mode !== 'connect' || services.length !== 1 || !SERVICES[services[0]].writeScope)) throw Object.assign(new Error('pick one Google service that can write'), { status: 400 })
       const client = mode === 'connect' ? CLIENT_KEYS.find(c => services.some(s => G.clientOf(s) === c)) : 'main'
       const mine = services.filter(s => G.clientOf(s) === client), next = services.filter(s => G.clientOf(s) !== client)
       const state = randomBytes(18).toString('base64url')
-      const rec = { mode, client, personId, services: mine, next, carry, invite, tz, loginHint, exp: Date.now() + STATE_TTL_MS }
+      const rec = { mode, client, personId, services: mine, next, carry, invite, tz, loginHint, ...(write ? { write: true, ret: RETURN_HASHES.includes(ret) ? ret : RETURN_HASHES[0] } : {}), exp: Date.now() + STATE_TTL_MS }
       ctx.db.kvSet(`google:state:${state}`, rec)
       return G.urlFor(state, rec)
     },
     urlFor(state, rec) {
-      const scopes = [...BASE_SCOPES, ...rec.services.flatMap(s => SERVICES[s].scopes)]
+      const scopes = [...BASE_SCOPES, ...rec.services.flatMap(s => [...SERVICES[s].scopes, ...(rec.write ? [SERVICES[s].writeScope] : [])])]
       const q = new URLSearchParams({
         client_id: cred(rec.client).client_id, redirect_uri: G.config().redirectUri, response_type: 'code', scope: scopes.join(' '),
         access_type: 'offline', include_granted_scopes: 'true', state,
@@ -203,6 +229,12 @@ export function makeGoogle(ctx) {
     serviceGrant(personId, service) {
       const a = G.account(personId, G.clientOf(service))
       return { granted: !!a?.granted.includes(service), revoked: !!a?.revoked }
+    },
+    // Can the service's one write go through? Only with a `write` scope (see SERVICES): the person said yes to it at
+    // the tap, or holds a wider grant from before. False when Google took the grant back.
+    canWrite(personId, service) {
+      const a = raw(personId, G.clientOf(service))
+      return !!a && !a.revoked && (SERVICES[service]?.write || []).some(x => (a.scopes || []).includes(x))
     },
 
     // A fresh access token for one client, refreshed when it is about to expire. Google said the grant is gone

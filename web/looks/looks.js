@@ -14,7 +14,7 @@
   // wears that look, whatever this device chose.
   const DEFAULT = 'cutpaper'
   const u = new URL(location.href), asked = u.searchParams.get('look')
-  if (asked != null) { set(KEY, IDS.includes(asked) || asked === 'none' ? asked : null); set(KEY + '.picker', '1') }
+  if (asked != null) { set(KEY, IDS.includes(asked) || asked === 'none' ? asked : null) }
   const fixed = document.documentElement.dataset.lookFixed
   const stored = get(KEY)
   const id = IDS.includes(fixed) ? fixed : IDS.includes(asked) ? asked : asked === 'none' || stored === 'none' ? null : IDS.includes(stored) ? stored : DEFAULT
@@ -55,13 +55,6 @@
       const f = e.target.closest?.('.brand-fork, [data-strike]'); if (!f) return
       f.classList.remove('struck'); void f.offsetWidth; f.classList.add('struck')
     })
-    // a picker, for whoever has asked for a look once on this device
-    if (get(KEY + '.picker') && !IDS.includes(fixed)) {
-      const sel = document.createElement('select'); sel.className = 'look-pick'; sel.setAttribute('aria-label', 'look')
-      sel.innerHTML = IDS.map(i => `<option value="${i}"${i === api.current ? ' selected' : ''}>${LABELS[i]}</option>`).join('') + '<option value="none">(shipped style)</option>'
-      sel.onchange = () => api.go(sel.value)
-      document.body.append(sel)
-    }
     L.mount?.(page)
   })
 })()

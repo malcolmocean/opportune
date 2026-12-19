@@ -88,7 +88,7 @@
 :root[data-look="cutpaper"] main > .screen > .btn.ghost, :root[data-look="cutpaper"] .screen-head .btn.ghost { --sheet: var(--paper) }
 :root[data-look="cutpaper"] .link, :root[data-look="cutpaper"] a { color: var(--ink) }
 :root[data-look="cutpaper"] .screen-head .back { color: var(--ink) }
-:root[data-look="cutpaper"] :is(.chip, .seg, .seg button, .tag, .field .instr, .days button, .pin, .fb-list, .fb-shot img, .fb-x, .select-btn, .qr-big) { border-radius: 0 }
+:root[data-look="cutpaper"] :is(.chip, .seg, .seg button, .tag, .field .instr, .days button, .pin, .fb-list, .fb-shot img, .fb-x, .qr-big) { border-radius: 0 }
 :root[data-look="cutpaper"] .chip { border: 0; background: var(--paper-2); color: var(--ink); clip-path: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 3px calc(100% - 2px)) }
 :root[data-look="cutpaper"] .chip:nth-child(even) { clip-path: polygon(3px 0, 100% 2px, calc(100% - 2px) calc(100% - 3px), 0 100%) }
 :root[data-look="cutpaper"] .chip.on, :root[data-look="cutpaper"] .chips.small .chip.on { background: var(--window); color: var(--ink) }
@@ -117,7 +117,6 @@
 :root[data-look="cutpaper"] :is(input[type=text], input[type=url], input[type=tel], input[type=password], input[type=number], input[type=email], textarea, select) { border: 0; border-radius: 0; background-color: #e9dcc0; box-shadow: inset 3px 4px 0 rgba(74,53,36,.2); clip-path: polygon(0 0, 100% 2px, calc(100% - 2px) 100%, 2px calc(100% - 2px)); padding-top: 13px }
 :root[data-look="cutpaper"] :is(input, textarea):focus { background-color: #ffe9a8; box-shadow: inset 3px 4px 0 rgba(74,53,36,.2) }
 :root[data-look="cutpaper"] input::placeholder, :root[data-look="cutpaper"] textarea::placeholder { color: #4d6079; opacity: 1 }
-:root[data-look="cutpaper"] select.select-btn { background-color: var(--paper); box-shadow: inset -2px -3px 0 rgba(74,53,36,.2); font-weight: 600; padding-top: 6px }
 :root[data-look="cutpaper"] .field .instr { border: 0; background: var(--paper-2) }
 :root[data-look="cutpaper"] .slider input, :root[data-look="cutpaper"] .filter input { accent-color: var(--ink) }
 :root[data-look="cutpaper"] .custom { color: var(--ink) }

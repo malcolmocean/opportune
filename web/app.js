@@ -1108,17 +1108,19 @@ function openInviteSheet() {
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
   setTimeout(() => name.focus(), 50)
 }
-// "My QR": a QR to hold up in person. The button is a <select>, so the tier menu (what a scan makes them:
-// acquaintance, friend, trusted) opens right where you tapped; picking one opens a sheet with only the QR,
-// so the person scanning can't read the tier off your screen. One long-lived link per tier, kind 'phone',
-// made on first use; never listed on the print page.
+// "My QR": a QR to hold up in person. The button opens a sheet that first asks what a scan makes the two of you
+// (acquaintances, friends, close friends), then shows only the QR, so the person scanning can't read the tier
+// off your screen. (It was a <select> dressed as a button: its menu was a bare list of tier words, with no sign
+// that picking one is what shows the QR.) One long-lived link per tier, kind 'phone', made on first use; never
+// listed on the print page.
 const TIER_WORD = { acquaintance: 'acquaintances', friend: 'friends', trusted: 'close friends' }
-function qrPicker() {
-  const sel = h('select', { class: 'btn small ghost select-btn', 'aria-label': 'My QR: what a scan makes them', onchange: () => { const t = sel.value; sel.value = ''; if (t) openQrSheet(t) } },
-    h('option', { value: '', selected: true }, 'My QR'), h('option', { value: '', disabled: true }, 'scanning makes us…'), TIERS.map(t => h('option', { value: t }, TIER_WORD[t])))
-  return sel
+const qrPicker = () => h('button', { class: 'btn small ghost', 'data-pid': 'my-qr', onclick: openQrSheet }, 'My QR')
+function openQrSheet() {
+  openSheet(h('h3', {}, 'My QR'), h('p', { class: 'small muted', style: 'margin:0 0 14px' }, 'A QR for someone to scan off your screen. First: what should scanning make the two of you?'),
+    ...TIERS.map(t => h('button', { class: 'way', 'data-pid': `my-qr-${t}`, onclick: () => showQr(t) }, h('b', {}, TIER_WORD[t][0].toUpperCase() + TIER_WORD[t].slice(1)))),
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Cancel')))
 }
-async function openQrSheet(tier) {
+async function showQr(tier) {
   const box = h('div', { class: 'qr-big' }, h('div', { class: 'muted small', style: 'padding:40px 0;text-align:center' }, '…'))
   const line = h('p', { class: 'small muted', style: 'margin:8px 0 0;text-align:center' })
   openSheet(h('h3', {}, 'My QR'), h('p', { class: 'small muted', style: 'margin:0' }, 'Let them scan it. They join opportune (or connect, if they\'re on it already) and the two of you are linked.'),

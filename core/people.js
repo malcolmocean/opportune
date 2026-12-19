@@ -30,6 +30,11 @@ export function makePeople(db, env, events, circles, identities) {
   db.run('update people set node_url = ? where remote = 0 and node_url != ?', nodeUrl, nodeUrl)
   const inviteUrl = code => `${nodeUrl}/i/${code}`
   const P = {
+    // Invite-only (the default for now): a new account needs a live invite. OPEN_SIGNUP=1 opens the door.
+    inviteOnly: env.OPEN_SIGNUP !== '1',
+    INVITE_ONLY_MSG: 'opportune is invite-only for now. Ask a friend who\'s in for an invite link.',
+    // null when a new account may start with this code (a live invite, or no invite needed); else the reason it can't
+    joinBlocked(code) { return !P.inviteOnly || (code && P.peekInvite(code)) ? null : P.INVITE_ONLY_MSG },
     nodeUrl,
     // a merged shadow's id still works: it returns the person it merged into (core/identities.js merge)
     get(id) {

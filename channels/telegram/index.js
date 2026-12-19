@@ -112,6 +112,10 @@ export default {
         if (step && step !== 'done') { await c.reply('Linked. Let\'s pick up where you left off.'); return advance(ctx, c, p, step) }
         return c.reply(`Linked. Nudges can reach you here and in the app. Say "who's around tonight?" anytime.`)
       }
+      if (!p && ctx.people.joinBlocked(code)) {
+        L.info(`turned away a new /start${code ? ' (dead invite)' : ''}: invite-only`)
+        return c.reply(code ? 'That invite link has been used up or expired. opportune is invite-only for now: ask your friend for a fresh link.' : 'Hi. opportune is invite-only for now. Ask a friend who\'s in for an invite link, then open it.')
+      }
       if (!p) {
         p = ctx.people.create({ displayName: [c.from.first_name, c.from.last_name].filter(Boolean).join(' ') })
         ctx.people.bind(p.id, 'telegram', c.from.id, { username: c.from.username })

@@ -65,6 +65,8 @@ app.get('/ingest/:source/:token', (req, res) => res.json({ ok: true, source: req
 // Returns the ingest URL (which is the app's credential), a manage link, and a Telegram deep link that binds chat to the same person.
 app.post('/app/register', async (req, res) => {
   const { inviteCode, displayName, device, tz } = req.body || {}
+  const blocked = ctx.people.joinBlocked(inviteCode)
+  if (blocked) return res.status(403).json({ error: inviteCode ? 'that invite has been used up or expired. Ask your friend for a fresh one.' : blocked, inviteOnly: true })
   const inv = inviteCode && ctx.people.peekInvite(inviteCode)
   const p = ctx.people.create({ displayName: displayName || inv?.invitee_name || 'New person', tz: isValidTz(tz) ? tz : undefined })
   ctx.people.update(p.id, { onboarding: { step: 'done', via: 'app', pendingInvite: inv ? inviteCode : null } })   // the app is their source; digests and suggestions are gated on 'done'
@@ -74,6 +76,9 @@ app.post('/app/register', async (req, res) => {
   const tg = ctx.plugins.channels.telegram?.deepLink?.(ctx, `link-${sc.token}`)
   res.json({ personId: p.id, ingestUrl: ctx.sources.ingestUrl(sc), manageUrl: appUrl(ctx, p.id), telegramLink: tg, inviter: inv ? ctx.people.get(inv.inviter_id)?.display_name : null })
 })
+
+// public: what the sign-up screen needs to know before anyone is signed in
+app.get('/app/config', (_req, res) => res.json({ inviteOnly: ctx.people.inviteOnly }))
 
 // ---- app state for the web app: my porchlight (with remaining time) and my friends' porchlights, strong vs fading.
 // Auth: a source token (the app's ingest token) or a manage token. Reveals state + remaining + distance band, never coordinates.

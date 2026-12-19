@@ -324,6 +324,16 @@ test('sign in with Google: a known Google account signs in; a new one makes an a
   assert.equal(ctx.google.account(rae.id), null, 'sign-in alone keeps no Google token')
 })
 
+test('sign in with Google is invite-only: a new Google account with no live invite makes no account', async () => {
+  const before = ctx.people.all().length
+  const none = await roundTrip('/app/google/signin', {}, { auth: false, refresh: null, scope: 'openid email profile', claims: { sub: 'g-gate', email: 'gate@example.com', email_verified: true, name: 'Gate Crasher' } })
+  assert.match(errOf(none.back.location), /invite-only/)
+  const dead = await roundTrip('/app/google/signin', { invite: 'nope-not-a-code' }, { auth: false, refresh: null, scope: 'openid email profile', claims: { sub: 'g-gate', email: 'gate@example.com', email_verified: true, name: 'Gate Crasher' } })
+  assert.match(errOf(dead.back.location), /used up or expired/)
+  assert.equal(ctx.people.all().length, before, 'nobody new')
+  assert.equal(ctx.people.identify('google', 'g-gate'), null)
+})
+
 test('one Google account, one opportune account: connecting it to a second person is refused', async () => {
   const other = ctx.people.create({ displayName: 'Other' })
   ctx.people.update(other.id, { onboarding: { step: 'done' } })

@@ -143,6 +143,7 @@ export function mountGoogle(app, ctx) {
     if (p && (p.remote || isShadow(p))) p = null
     let created = false
     if (!p) {   // a new account, as /app/register makes one
+      if (ctx.people.joinBlocked(rec.invite)) throw Object.assign(new Error('invite-only: no live invite'), { userMessage: rec.invite ? 'That invite has been used up or expired. Ask your friend for a fresh one, then continue with Google.' : 'No opportune account uses that Google account yet. opportune is invite-only for now: open the invite link a friend sent you, then continue with Google.' })
       const inv = rec.invite && ctx.people.peekInvite(rec.invite)
       p = ctx.people.create({ displayName: claims.name || inv?.invitee_name || (claims.email || '').split('@')[0] || 'New person', tz: rec.tz || undefined })
       ctx.people.update(p.id, { onboarding: { step: 'done', via: 'google', pendingInvite: inv ? rec.invite : null } })

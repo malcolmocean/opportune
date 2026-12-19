@@ -89,3 +89,18 @@ test('invite: one-time, creates both edges; each side lands in its own default c
   assert.deepEqual(ctx.circles.of(sam.id, jess.id).map(c => c.key), ['happy'])
   assert.equal(ctx.people.acceptInvite(code, sam.id), null)
 })
+
+test('invite-only: a new account needs a live invite unless OPEN_SIGNUP=1', async () => {
+  const ctx = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '', OPEN_SIGNUP: '' }, { dbPath: ':memory:' })
+  assert.equal(ctx.people.inviteOnly, true)
+  const jess = ctx.people.create({ displayName: 'Jess' })
+  const { code } = ctx.people.invite(jess.id, { inviteeName: 'Rae' })
+  assert.match(ctx.people.joinBlocked(undefined), /invite-only/)
+  assert.match(ctx.people.joinBlocked('nope'), /invite-only/)
+  assert.equal(ctx.people.joinBlocked(code), null)
+  const rae = ctx.people.create({ displayName: 'Rae' })
+  ctx.people.acceptInvite(code, rae.id)
+  assert.match(ctx.people.joinBlocked(code), /invite-only/, 'a used one-time invite opens no door')
+  const open = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '', OPEN_SIGNUP: '1' }, { dbPath: ':memory:' })
+  assert.equal(open.people.joinBlocked(undefined), null)
+})

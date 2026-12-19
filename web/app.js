@@ -131,6 +131,8 @@ function renderOnboard(msg) {
 
   root.append(h('h1', {}, 'Hanging out ', h('em', {}, 'should be cheap.')),
     h('p', { class: 'lede' }, 'opportune notices when it is: a friend a block away with the porchlight on, the same party on Saturday, both free Thursday. Only people who opt in to each other. Nothing public.'))
+  const club = h('p', { class: 'club', 'data-pid': 'invite-only' }, h('b', {}, 'Invite-only.'), ' Get in with a link from a friend who\'s in. Then you can bring your own people.')
+  root.append(club)
   if (msg) root.append(h('div', { class: 'banner' }, msg))
   if (googleResult) { root.append(h('div', { class: 'banner' }, googleResult.text)); googleResult = null }
   root.append(googleSignInButton(invite))
@@ -162,6 +164,9 @@ function renderOnboard(msg) {
     const form = h('form', {}, name, e, h('button', { type: 'submit', class: 'btn block' }, 'Start'))
     form.addEventListener('submit', submit(form, e, () => register({ displayName: name.value.trim() })))
     way('fresh', 'Start fresh', 'No code. Invite people once you\'re in.', form) }
+  // invite-only nodes (the default) have no "Start fresh"; it shows only when the node says sign-up is open
+  const fresh = ways.find(w => w.id === 'fresh'); fresh.btn.hidden = true
+  loadJoinCfg().then(c => { if (!c.inviteOnly) { fresh.btn.hidden = false; club.hidden = true } })
   // 3. email sign-in (an existing person on this node; the link lands back here as /app?claim=CODE)
   { const e = err(), email = h('input', { type: 'email', name: 'email', placeholder: 'you@example.com', autocomplete: 'email', inputmode: 'email' })
     const form = h('form', {}, h('p', { class: 'small muted', style: 'margin:0' }, 'Already on this node? A one-time sign-in link goes to the email on your account.'), email, e, h('button', { type: 'submit', class: 'btn block ghost' }, 'Send me a link'))
@@ -192,7 +197,7 @@ function renderOnboard(msg) {
     form.addEventListener('submit', submit(form, e, () => claim(code.value.trim(), { typed: true })))
     way('telegram', 'I already use the Telegram bot', 'Same person, now with a porchlight on your phone.', form) }
 
-  open(invite ? 'invite' : isIos() && isStandalone() && !isNative ? 'handoff' : 'fresh')   // the Home Screen app: its person is almost always signed in in Safari
+  open(invite ? 'invite' : isIos() && isStandalone() && !isNative ? 'handoff' : 'invite')   // the Home Screen app: its person is almost always signed in in Safari
   root.append(h('div', { class: 'nodeline' }, `node: ${nodeHost} · `, h('button', { class: 'link', onclick: () => {
     const v = prompt('Your node\'s address (your friends\' invites tell you theirs):', `https://${nodeHost}`)
     if (!v) return
@@ -201,6 +206,8 @@ function renderOnboard(msg) {
   show('onboard')
 }
 
+let joinCfg = null   // GET /app/config (public): { inviteOnly }
+const loadJoinCfg = async () => joinCfg ||= await req('/app/config', { auth: false }).catch(() => ({ inviteOnly: true }))
 async function register({ inviteCode, displayName }) {
   if (!displayName) throw new Error('a name, so friends know who\'s there')
   if (inviteCode === '') inviteCode = undefined
@@ -1370,7 +1377,7 @@ async function goGoogle(path, body, auth = true) {
   if (isNative) bridge.openExternal(r.url); else location.href = r.url
 }
 function googleSignInButton(invite) {
-  const note = h('p', { class: 'small muted', style: 'margin:6px 2px 14px' }, 'Signs you in, or makes your account. Calendar, contacts and Gmail are separate: add them later if you want.')
+  const note = h('p', { class: 'small muted', style: 'margin:6px 2px 14px' }, invite ? 'Makes your account with this invite, or signs you in. Calendar, contacts and Gmail are separate: add them later if you want.' : 'Signs you in. New here? Open your friend\'s invite link first.')
   const btn = h('button', { class: 'btn block', 'data-pid': 'google-signin', disabled: true, onclick: async () => {
     btn.disabled = true
     try { await goGoogle('/app/google/signin', { invite: invite || null, tz: deviceTz() }, false) } catch (e) { note.textContent = e.message; btn.disabled = false }

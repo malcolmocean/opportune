@@ -6,6 +6,7 @@ import { startCron } from './core/cron.js'
 import { log } from './core/log.js'
 import { isValidTz } from './core/geo.js'
 import { mountEmail } from './channels/email/index.js'
+import { mountWaitlist } from './core/waitlist.js'
 import { mountWhatsApp } from './channels/whatsapp/index.js'
 import { mountGoogle } from './web/google.js'
 import { mountLookComments } from './core/lookComments.js'
@@ -79,6 +80,8 @@ app.post('/app/register', async (req, res) => {
 
 // public: what the sign-up screen needs to know before anyone is signed in
 app.get('/app/config', (_req, res) => res.json({ inviteOnly: ctx.people.inviteOnly }))
+// no invite: leave a name, email and city (core/waitlist.js); the admin page lists them
+mountWaitlist(app, ctx)
 
 // ---- app state for the web app: my porchlight (with remaining time) and my friends' porchlights, strong vs fading.
 // Auth: a source token (the app's ingest token) or a manage token. Reveals state + remaining + distance band, never coordinates.

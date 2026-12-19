@@ -21,7 +21,7 @@ export default {
   kinds: ['mention'],
   intervalMin: 60,
   setup: [
-    { key: 'handle', type: 'text', label: 'Your X/Twitter handle. Your tweets need to be in the Community Archive (upload yours at community-archive.org).', parse: normalizeHandle },
+    { key: 'handle', type: 'text', label: 'Your Twitter handle. Your tweets need to be in the Community Archive (upload yours at community-archive.org).', parse: normalizeHandle },
   ],
   async poll(ctx, person, config, lastPollIso) {
     const handle = normalizeHandle(config.handle)
@@ -41,7 +41,7 @@ export default {
       return {
         kind: 'mention', at: new Date(t.created_at).toISOString(), until: inf.window?.end || null, dedupeKey: id,
         data: {
-          text: t.full_text, provider: 'twitter', url: `https://x.com/${user}/status/${id}`, handle: user,
+          text: t.full_text, provider: 'twitter', url: `https://twitter.com/${user}/status/${id}`, handle: user,
           inReplyTo: t.reply_to_username || null,
           inferredPlace: inf.place || null, inferredWindow: inf.window || null, inferredKind: inf.kind || null,
         },

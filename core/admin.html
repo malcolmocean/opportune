@@ -23,6 +23,8 @@ h2{font-size:1.1rem;margin:22px 0 4px}
 <h2>Token spend</h2>
 <div class="spend" id="spend"><span class="mute">loading…</span></div>
 <div id="people"></div>
+<h2>Waitlist <span class="mute" id="wlCount"></span></h2>
+<table id="waitlist"><thead><tr><th>when</th><th>name</th><th>email</th><th>city</th><th>note</th></tr></thead><tbody></tbody></table>
 <h2>Recent opportunities</h2>
 <table id="opps"><thead><tr><th>when</th><th>kind</th><th>summary</th><th>status</th></tr></thead><tbody></tbody></table>
 <script>
@@ -63,6 +65,9 @@ fetch('/api/admin/overview', { headers: { 'x-admin-token': token || '' } }).then
       <span><b>${p.nudges.c}</b> nudges (${p.nudges.answered || 0} answered)</span>
       <span><b>${p.decisions.c}</b> decisions (${p.decisions.quiet || 0} quiet, ${p.decisions.rated || 0} rated)</span></div>
   </div>`).join('') || '<div class="mute">nobody yet</div>'
+  const wl = d.waitlist || []
+  document.getElementById('wlCount').textContent = wl.length ? `(${wl.length})` : ''
+  document.querySelector('#waitlist tbody').innerHTML = wl.map(w => `<tr><td>${ago(w.created_at)}</td><td>${esc(w.name)}</td><td>${esc(w.email)}</td><td>${esc(w.city)}</td><td>${esc(w.note)}${w.invited_at ? ' <span class="tag ok">invited</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">nobody yet</td></tr>'
   document.querySelector('#opps tbody').innerHTML = d.recentOpportunities.map(o => `<tr><td>${ago(o.created_at)}</td><td>${esc(o.kind)}<br><span class="mute">${esc(o.trigger_id)}</span></td><td>${esc(o.summary)}</td><td>${esc(o.status)}</td></tr>`).join('')
 })
 </script></body></html>

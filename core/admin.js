@@ -57,6 +57,7 @@ export function mountAdmin(app, ctx) {
         opportunities: db.get('select count(*) c from opportunities').c, decisions: db.get('select count(*) c from decisions').c, nudges: db.get('select count(*) c from nudges').c, queries: db.get('select count(*) c from query_log').c },
       usage: ctx.llm.usageSummary(since30d),
       usagePersonDay7d: ctx.llm.usage({ since: since7d, groupBy: 'person-day' }),
+      waitlist: db.all('select email, name, city, note, invited_at, created_at, updated_at from waitlist order by created_at desc limit 500'),
       recentOpportunities: db.all('select kind, trigger_id, summary, status, created_at from opportunities order by created_at desc limit 15'),
     })
   })

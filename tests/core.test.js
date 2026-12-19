@@ -104,3 +104,17 @@ test('invite-only: a new account needs a live invite unless OPEN_SIGNUP=1', asyn
   const open = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '', OPEN_SIGNUP: '1' }, { dbPath: ':memory:' })
   assert.equal(open.people.joinBlocked(undefined), null)
 })
+
+test('waitlist: needs an email and a city; asking again updates the same row', async () => {
+  const { joinWaitlist } = await import('../core/waitlist.js')
+  const ctx = await buildContext({ ...process.env, ANTHROPIC_API_KEY: '' }, { dbPath: ':memory:' })
+  assert.match(joinWaitlist(ctx, { email: 'nope', city: 'Oakland' }).error, /email/)
+  assert.match(joinWaitlist(ctx, { email: 'rae@example.com', city: '  ' }).error, /city/)
+  assert.deepEqual(joinWaitlist(ctx, { name: 'Rae', email: 'Rae@Example.com', city: 'Oakland', note: 'I know Jess' }), { ok: true })
+  assert.deepEqual(joinWaitlist(ctx, { email: 'rae@example.com', city: 'Berkeley' }), { ok: true })
+  const rows = ctx.db.all('select * from waitlist')
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].city, 'Berkeley')
+  assert.equal(rows[0].name, 'Rae', 'an empty name keeps the old one')
+  assert.equal(rows[0].note, 'I know Jess')
+})

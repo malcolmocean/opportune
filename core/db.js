@@ -258,6 +258,16 @@ create table if not exists llm_traces (   -- the full trace of an LLM step (core
   rated_at text,
   at text not null
 );
+create table if not exists waitlist (   -- core/waitlist.js: people who asked for an invite while sign-up is invite-only
+  email text primary key,           -- lower-cased; asking again updates the row
+  name text,
+  city text not null,
+  note text,                        -- "who do you know who's in?" and the like
+  ip text,
+  invited_at text,                  -- set by hand (or a later tool) once someone sends them an invite
+  created_at text not null,
+  updated_at text not null
+);
 create index if not exists llm_traces_person on llm_traces(person_id, process, at desc);
 create index if not exists source_deliveries_sc on source_deliveries(source_config_id, at desc);
 `

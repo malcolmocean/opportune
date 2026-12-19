@@ -87,7 +87,7 @@ describe('sources/tweets poll (mocked Community Archive)', () => {
     assert.ok(obs.every(o => o.kind === 'mention' && o.data.provider === 'twitter'))
     assert.ok(new Date(obs[0].at) < new Date(obs[1].at), 'oldest first')
     const sf = obs.find(o => o.dedupeKey === '1001')
-    assert.equal(sf.data.url, 'https://x.com/alex/status/1001')
+    assert.equal(sf.data.url, 'https://twitter.com/alex/status/1001')
     assert.equal(sf.data.inferredPlace, 'San Francisco')
     assert.ok(sf.data.inferredWindow?.start)
     assert.equal(sf.until, sf.data.inferredWindow.end)

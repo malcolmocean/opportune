@@ -131,7 +131,8 @@ function renderOnboard(msg) {
 
   root.append(h('h1', {}, 'Hanging out ', h('em', {}, 'should be cheap.')),
     h('p', { class: 'lede' }, 'opportune notices when it is: a friend a block away with the porchlight on, the same party on Saturday, both free Thursday. Only people who opt in to each other. Nothing public.'))
-  const club = h('p', { class: 'club', 'data-pid': 'invite-only' }, h('b', {}, 'Invite-only.'), ' Get in with a link from a friend who\'s in. Then you can bring your own people.')
+  const club = h('p', { class: 'club', 'data-pid': 'invite-only' }, h('b', {}, 'Invite-only.'), ' Get in with a link from a friend who\'s in. Then you can bring your own people. ',
+    h('a', { href: FOLLOWS_SEARCH, target: '_blank', rel: 'noopener', 'data-pid': 'follows-search' }, 'See who you follow on Twitter talking about it'), '.')
   root.append(club)
   if (msg) root.append(h('div', { class: 'banner' }, msg))
   if (googleResult) { root.append(h('div', { class: 'banner' }, googleResult.text)); googleResult = null }
@@ -164,9 +165,22 @@ function renderOnboard(msg) {
     const form = h('form', {}, name, e, h('button', { type: 'submit', class: 'btn block' }, 'Start'))
     form.addEventListener('submit', submit(form, e, () => register({ displayName: name.value.trim() })))
     way('fresh', 'Start fresh', 'No code. Invite people once you\'re in.', form) }
+  // 2b. no invite: the waitlist (core/waitlist.js), with their city so invites can go out place by place
+  { const e = err(), inp = (name, placeholder, extra = {}) => h('input', { type: 'text', name, placeholder, ...extra })
+    const name = inp('name', 'Your name', { autocomplete: 'name' }), email = inp('email', 'you@example.com', { type: 'email', autocomplete: 'email', inputmode: 'email' })
+    const city = inp('city', 'Your city', { autocomplete: 'address-level2' }), note = inp('note', 'Who do you know who\'s in? (optional)')
+    const trap = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true', style: 'position:absolute;left:-9999px' })
+    const form = h('form', { 'data-pid': 'waitlist-form' }, name, email, city, note, trap, e, h('button', { type: 'submit', class: 'btn block' }, 'Request an invite'))
+    form.addEventListener('submit', submit(form, e, async () => {
+      if (!city.value.trim()) throw new Error('which city are you in?')
+      await req('/app/waitlist', { method: 'POST', body: { name: name.value, email: email.value, city: city.value, note: note.value, website: trap.value }, auth: false })
+      form.replaceWith(h('p', { class: 'small', style: 'margin:0', 'data-pid': 'waitlist-done' }, h('b', {}, 'You\'re on the list.'), ` We open opportune city by city, and friend by friend. We'll write to ${email.value.trim()} when there's room in ${city.value.trim()}.`))
+    }))
+    way('waitlist', 'Request an invite', 'No invite yet? Leave your city and we\'ll write when there\'s room.', form) }
   // invite-only nodes (the default) have no "Start fresh"; it shows only when the node says sign-up is open
   const fresh = ways.find(w => w.id === 'fresh'); fresh.btn.hidden = true
-  loadJoinCfg().then(c => { if (!c.inviteOnly) { fresh.btn.hidden = false; club.hidden = true } })
+  const wait = ways.find(w => w.id === 'waitlist')
+  loadJoinCfg().then(c => { if (!c.inviteOnly) { fresh.btn.hidden = false; club.hidden = true; wait.btn.hidden = true; wait.box.hidden = true } })
   // 3. email sign-in (an existing person on this node; the link lands back here as /app?claim=CODE)
   { const e = err(), email = h('input', { type: 'email', name: 'email', placeholder: 'you@example.com', autocomplete: 'email', inputmode: 'email' })
     const form = h('form', {}, h('p', { class: 'small muted', style: 'margin:0' }, 'Already on this node? A one-time sign-in link goes to the email on your account.'), email, e, h('button', { type: 'submit', class: 'btn block ghost' }, 'Send me a link'))
@@ -197,7 +211,7 @@ function renderOnboard(msg) {
     form.addEventListener('submit', submit(form, e, () => claim(code.value.trim(), { typed: true })))
     way('telegram', 'I already use the Telegram bot', 'Same person, now with a porchlight on your phone.', form) }
 
-  open(invite ? 'invite' : isIos() && isStandalone() && !isNative ? 'handoff' : 'invite')   // the Home Screen app: its person is almost always signed in in Safari
+  open(invite ? 'invite' : u.searchParams.get('join') === 'waitlist' ? 'waitlist' : isIos() && isStandalone() && !isNative ? 'handoff' : 'invite')   // the Home Screen app: its person is almost always signed in in Safari
   root.append(h('div', { class: 'nodeline' }, `node: ${nodeHost} · `, h('button', { class: 'link', onclick: () => {
     const v = prompt('Your node\'s address (your friends\' invites tell you theirs):', `https://${nodeHost}`)
     if (!v) return
@@ -206,6 +220,8 @@ function renderOnboard(msg) {
   show('onboard')
 }
 
+// people you follow on Twitter who mention opportune.club: the likeliest people to ask for an invite
+const FOLLOWS_SEARCH = 'https://twitter.com/search?q=' + encodeURIComponent('filter:follows opportune.club') + '&f=live'
 let joinCfg = null   // GET /app/config (public): { inviteOnly }
 const loadJoinCfg = async () => joinCfg ||= await req('/app/config', { auth: false }).catch(() => ({ inviteOnly: true }))
 async function register({ inviteCode, displayName }) {

@@ -359,6 +359,7 @@ input[type=number] { width: 88px; min-height: 40px; padding: 6px 12px; border-ra
 .onboard .lede { margin-bottom: 14px }
 .onboard .club { margin: 0 0 22px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--muted); font-size: 14px; text-wrap: pretty }
 .onboard .club b { font: 700 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; margin-right: 6px; background: var(--spectrum); -webkit-background-clip: text; background-clip: text; color: transparent }
+.onboard .club a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px }
 .way { display: block; width: 100%; text-align: left; min-height: 64px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--glass); color: var(--fg); margin-bottom: 10px; transition: border-color .15s }
 .way b { display: block; font: 600 17px var(--display) }
 .way span { color: var(--muted); font-size: 14px }

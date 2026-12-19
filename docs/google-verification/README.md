@@ -13,7 +13,11 @@ justification text for each scope, and what to put in the demo Google account.
 ## Decisions (December 2026)
 
 - **First submission: Calendar and Contacts only** (sensitive scopes: a video and a justification; no security assessment).
-  Scopes: `calendar.events`, `calendar.calendarlist.readonly`, `contacts`.
+  Scopes: `calendar.events.readonly`, `calendar.events.owned`, `calendar.calendarlist.readonly`, `contacts`.
+- **Calendar asks for the narrow set, not `calendar.events`** (Malcolm, 18 December 2026: less risk at review). Read on
+  every calendar the person shows: `calendar.events.readonly`. The one write, on the person's own primary calendar:
+  `calendar.events.owned`. Which calendars are shown: `calendar.calendarlist.readonly` (no events scope covers
+  `calendarList.list`). Grants from before hold `calendar.events` and keep working (`SERVICES.calendar.also`).
 - **Gmail** (`gmail.readonly`, restricted, needs a CASA assessment) has an OAuth client of its own in a second Google Cloud
   project (`GOOGLE_GMAIL_CLIENT_ID`/`_SECRET`, `core/google.js` `CLIENTS`). It stays unverified for now: its own consent,
   Google's warning screen, at most 100 users for the life of that project.

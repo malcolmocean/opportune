@@ -322,7 +322,9 @@ Incremental auth (`include_granted_scopes`): adding a service later keeps the ot
   service's state has `reconnect: true` and its row has "Connect … again". Nothing is deleted.
 - `GOOGLE_SERVICES` limits the services a node offers (the first verification video uses `calendar,contacts`).
   `docs/google-verification/` holds the verification kit; `deploy/deploy.sh --staging` the staging node.
-- `googleCalendar` (`calendar.events` + `calendar.calendarlist.readonly`): read events of the calendars shown in Google;
+- `googleCalendar` (`calendar.events.readonly` + `calendar.events.owned` + `calendar.calendarlist.readonly`, the narrowest
+  set that covers its three calls; a grant from before 18 Dec 2026 holds `calendar.events` and still counts, `SERVICES.calendar.also`;
+  Google cannot narrow a grant in place, so only "Disconnect all of Google" and a new connect narrows it): read events of the calendars shown in Google;
   write one event on a tap ("Add to Google Calendar" after a yes). No invitation mail and no guests: the route passes
   only title, time, place and description. Both writes leave a note on their card with a link to the thing in Google.
 - `googleContacts` (`contacts`): every contact with an email/phone → the owner's address book (`contacts`, so

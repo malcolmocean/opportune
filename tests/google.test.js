@@ -10,7 +10,7 @@ import { mountWeb, manageUrl } from '../web/routes.js'
 import { mountGoogle } from '../web/google.js'
 import { seal, open } from '../core/secrets.js'
 import { SERVICES } from '../core/google.js'
-import calendar from '../sources/googleCalendar/index.js'
+import calendar, { addEvent } from '../sources/googleCalendar/index.js'
 import contacts from '../sources/googleContacts/index.js'
 import gmail from '../sources/googleGmail/index.js'
 
@@ -86,6 +86,36 @@ test('secrets: sealed values open again, are not plain text, and need TOKEN_KEY'
 test('the three Google sources load as plugins, each its own source', () => {
   for (const id of ['googleCalendar', 'googleContacts', 'googleGmail']) assert.equal(ctx.plugins.sources[id]?.id, id)
   assert.deepEqual([calendar.google, contacts.google, gmail.google], ['calendar', 'contacts', 'gmail'])
+})
+
+test('Calendar asks for the narrow scopes (read events, write on calendars you own, the calendar list); a grant from before with calendar.events still works; half a grant does not', async () => {
+  const A = 'https://www.googleapis.com/auth/'
+  const narrow = [`${A}calendar.events.readonly`, `${A}calendar.events.owned`, `${A}calendar.calendarlist.readonly`]
+  assert.deepEqual(SERVICES.calendar.scopes, narrow)
+  const p = ctx.people.create({ displayName: 'Old Grant' })
+  const asked = new URL(ctx.google.authUrl({ mode: 'connect', personId: p.id, services: ['calendar'] })).searchParams.get('scope').split(' ')
+  assert.deepEqual(asked, ['openid', 'email', 'profile', ...narrow])
+  assert.ok(!asked.includes(`${A}calendar.events`), 'the wide scope is never asked for')
+  const G = ctx.google
+  assert.deepEqual(G.grantedServices(narrow), ['calendar'])
+  assert.deepEqual(G.grantedServices([`${A}calendar.events`, `${A}calendar.calendarlist.readonly`]), ['calendar'], 'the grant from before December 2026')
+  assert.deepEqual(G.grantedServices([`${A}calendar.events.readonly`, `${A}calendar.calendarlist.readonly`]), [], 'the write box left unticked: not connected')
+  assert.deepEqual(G.grantedServices([`${A}calendar.events.readonly`, `${A}calendar.events.owned`]), [], 'the calendar list left unticked: not connected')
+  assert.deepEqual(G.grantedServices([`${A}calendar.events`]), [])
+  // a person who connected before: the source stays on, nothing asks them to connect again, and both calls go out with their token
+  G.saveAccount(p.id, { access_token: 'old-a', refresh_token: 'old-r', expires_in: 3600, scope: `openid ${A}calendar.events ${A}calendar.calendarlist.readonly` }, { sub: 'g-old', email: 'old@example.com' })
+  ctx.sources.connect(p.id, 'googleCalendar', {})
+  assert.deepEqual(G.serviceGrant(p.id, 'calendar'), { granted: true, revoked: false })
+  google.api['GET https://www.googleapis.com/calendar/v3/users/me/calendarList'] = () => ({ items: [{ id: 'primary', primary: true, selected: true }] })
+  google.api['GET https://www.googleapis.com/calendar/v3/calendars/primary/events'] = () => ({ items: [{ id: 'e1', summary: 'Lunch', start: { dateTime: '2026-12-20T20:00:00Z' }, end: { dateTime: '2026-12-20T21:00:00Z' } }] })
+  google.api['POST https://www.googleapis.com/calendar/v3/calendars/primary/events'] = () => ({ id: 'n1', htmlLink: null })
+  assert.equal((await calendar.poll(ctx, ctx.people.get(p.id), {})).length, 1)
+  assert.equal((await addEvent(ctx, p.id, { title: 'Walk', start: '2026-12-21T18:00:00Z' })).id, 'n1')
+  assert.ok(calls.filter(c => c.url.hostname === 'www.googleapis.com').every(c => c.auth === 'Bearer old-a'))
+  // only the three calls the scopes cover: calendarList.list, events.list, events.insert on primary
+  assert.deepEqual(calls.filter(c => c.url.hostname === 'www.googleapis.com').map(c => `${c.method} ${c.url.pathname}`), ['GET /calendar/v3/users/me/calendarList', 'GET /calendar/v3/calendars/primary/events', 'POST /calendar/v3/calendars/primary/events'])
+  ctx.sources.disconnect(p.id, ctx.sources.forPerson(p.id)[0].id)
+  ctx.db.kvSet(`google:acct:${p.id}`, null)
 })
 
 test('config: public, lists the services; the generic setup form refuses a Google source that is not connected', async () => {

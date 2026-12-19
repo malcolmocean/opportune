@@ -39,12 +39,24 @@ export const CLIENTS = {
 }
 export const CLIENT_KEYS = Object.keys(CLIENTS)
 
-// The services, in the order the UI lists them. `scopes`: all must be granted for the source to connect.
+// The services, in the order the UI lists them. `scopes`: what the consent asks for; all must be granted for the source
+// to connect. `also`: other full sets that cover the same calls, for grants made before the scopes changed (they keep
+// working; nothing asks for them again).
+//
+// Calendar asks for the narrowest scopes that cover its calls (Google's reference lists the scopes each method accepts):
+//   events.list on every calendar the person shows (also a shared one)  → calendar.events.readonly
+//   events.insert on the person's own primary calendar                  → calendar.events.owned
+//   calendarList.list (which calendars are shown, and their time zones) → calendar.calendarlist.readonly
+//     (no events scope covers calendarList.list; without it the poll falls back to the primary calendar alone)
+// Until December 2026 it asked for calendar.events (read and edit events on every calendar). A grant from then holds
+// that scope and still works (`also`). Google has no way to narrow a grant in place, and with include_granted_scopes a
+// new consent keeps the old scope too: only "Disconnect all of Google" (which revokes) and a new connect narrows it.
 export const SERVICES = {
   calendar: {
     sourceId: 'googleCalendar', label: 'Calendar', access: 'read and write',
     why: 'Your events show when you\'re free or busy and which plans friends share. Writes only when you ask (adding a plan you said yes to).',
-    scopes: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'],
+    scopes: ['https://www.googleapis.com/auth/calendar.events.readonly', 'https://www.googleapis.com/auth/calendar.events.owned', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'],
+    also: [['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly']],
   },
   contacts: {
     sourceId: 'googleContacts', label: 'Contacts', access: 'read and write',
@@ -181,8 +193,12 @@ export function makeGoogle(ctx) {
       if (!all.length) return null
       return { ...all[0], granted: SERVICE_KEYS.filter(k => all.some(a => a.granted.includes(k))), revoked: all.some(a => a.revoked), offline: all.every(a => a.offline) }
     },
-    // The services these scopes cover. With a client: only the services that authorise with that client now.
-    grantedServices(scopes = [], client = null) { const s = new Set(scopes); return SERVICE_KEYS.filter(k => (!client || G.clientOf(k) === client) && SERVICES[k].scopes.every(x => s.has(x))) },
+    // The services these scopes cover (the scopes it asks for, or an older full set: `also`). With a client: only the
+    // services that authorise with that client now.
+    grantedServices(scopes = [], client = null) {
+      const s = new Set(scopes)
+      return SERVICE_KEYS.filter(k => (!client || G.clientOf(k) === client) && [SERVICES[k].scopes, ...(SERVICES[k].also || [])].some(set => set.every(x => s.has(x))))
+    },
     // Per service, for the UI: does its client hold a grant that works?
     serviceGrant(personId, service) {
       const a = G.account(personId, G.clientOf(service))

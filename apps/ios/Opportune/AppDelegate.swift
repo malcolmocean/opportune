@@ -1,12 +1,11 @@
 import BackgroundTasks
 import UIKit
 
-/// No scenes: one window, one WebViewController. iOS may launch us in the background (significant location
-/// change, visit, background refresh, notification button) with no UI shown; the trackers start either way.
+/// Process-level setup; the window lives in SceneDelegate. iOS may launch us in the background (significant
+/// location change, visit, background refresh, notification button) with no UI shown; the trackers start either way.
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     static let refreshTask = "club.opportune.app.refresh"
-    var window: UIWindow?
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions opts: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         NudgePoller.shared.install()
@@ -15,16 +14,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         }
         // Creating the tracker re-arms location delivery when we were relaunched for a location event.
         LocationTracker.shared.start()
-
-        let w = UIWindow(frame: UIScreen.main.bounds)
-        w.rootViewController = WebViewController()
-        w.backgroundColor = WebViewController.background
-        w.makeKeyAndVisible()
-        window = w
         return true
     }
-
-    func applicationDidEnterBackground(_ app: UIApplication) { scheduleRefresh() }
 
     /// Opportunistic: iOS decides when (often every hour or few while the phone is in use). Polls nudges and
     /// sends a heartbeat point.

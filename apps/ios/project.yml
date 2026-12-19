@@ -22,6 +22,12 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false   # only HTTPS: no export-compliance question on each TestFlight upload
+        UIApplicationSceneManifest:   # required by the iOS 27 SDK: an app without the scene life cycle does not launch
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
         UILaunchScreen:
           UIColorName: LaunchBg
         UIStatusBarStyle: UIStatusBarStyleLightContent

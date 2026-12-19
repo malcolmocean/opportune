@@ -35,8 +35,8 @@ Needs **Xcode** (App Store) and `xcodegen` (`brew install xcodegen`). Then, once
    Write `apps/ios/Config/Local.xcconfig` (gitignored):
    ```
    DEVELOPMENT_TEAM = ABCDE12345
-   // only if Xcode says the bundle id is taken:
-   // OPPORTUNE_BUNDLE_ID = com.yourname.opportune
+   // a bundle id of its own for the free team, so club.opportune.app stays free for the paid team:
+   OPPORTUNE_BUNDLE_ID = club.opportune.app.dev
    ```
 
 Each time:
@@ -61,7 +61,9 @@ this Mac to install. The friend doesn't need an Apple ID of their own.
 ## TestFlight (needs the paid Apple Developer Program)
 
 State on 2026-12-18: the project builds for the simulator and as an unsigned Release build for devices with Xcode 27
-(`xcodebuild … -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build`). What an
+(`xcodebuild … -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build`), and it
+opens `/app` in the iPhone 17 simulator (iOS 27). It has not run on a real phone yet. The window lives in
+`SceneDelegate`: an app built with the iOS 27 SDK does not launch without the scene life cycle. What an
 upload needs is in place: bundle id `club.opportune.app`, a 1024 px app icon with no alpha, `PrivacyInfo.xcprivacy`
 (location and contacts for app function, no tracking, UserDefaults reason CA92.1), and
 `ITSAppUsesNonExemptEncryption = false` (so no export question on each upload). What is left needs the account:
@@ -129,5 +131,5 @@ and the shell would lose `BGTaskScheduler` and the plist launch screen.
 - `getPermissions().backgroundLocation` means "Always"; `activity` means Core Motion is authorized (or unavailable).
 - No foreground-service notification: iOS shows its own location indicator instead.
 
-Files: `AppDelegate` (launch, background refresh), `WebViewController` (WebView, bridge, permission chain,
+Files: `AppDelegate` (launch, background refresh), `SceneDelegate` (the window), `WebViewController` (WebView, bridge, permission chain,
 fallback screen), `Prefs`, `Api`, `LocationTracker`, `NudgePoller`, `ContactsSync`, `Session`.

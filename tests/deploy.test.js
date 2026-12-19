@@ -73,5 +73,6 @@ test('production deploy is as before: /opt/opportune, the unit `opportune`, the 
   assert.match(remote, /systemctl restart opportune\n/)
   assert.match(remote, /OPPORTUNE_HOST=opportune\.club, 203\.0\.113\.9\.sslip\.io/)
   assert.ok(!remote.includes('staging'))
+  assert.match(remote, /OPPORTUNE_HOST='opportune\.club, 203\.0\.113\.9\.sslip\.io' caddy validate/, 'a Caddyfile that Caddy does not accept never replaces the one that works')
   assert.match(readFileSync(join(ROOT, 'deploy/Caddyfile'), 'utf8'), /^import \/etc\/caddy\/sites\/\*\.caddy$/m)
 })

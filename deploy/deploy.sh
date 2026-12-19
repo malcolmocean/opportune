@@ -78,7 +78,13 @@ sudo -u opportune pnpm install --frozen-lockfile --prod=false >/dev/null
 cp deploy/opportune.service /etc/systemd/system/opportune.service
 printf 'OPPORTUNE_HOST=$HOST\n' > /etc/caddy/env
 mkdir -p /etc/caddy/sites
+# the new Caddyfile goes in only when Caddy accepts it; else the old one stays and the site keeps running
+cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.prev 2>/dev/null || true
 cp deploy/Caddyfile /etc/caddy/Caddyfile
+if ! OPPORTUNE_HOST='$HOST' caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+  if [ -f /etc/caddy/Caddyfile.prev ]; then cp /etc/caddy/Caddyfile.prev /etc/caddy/Caddyfile; fi
+  echo "Caddy did not accept deploy/Caddyfile: kept the Caddyfile that was there. Run: caddy validate --adapter caddyfile --config /opt/opportune/deploy/Caddyfile" >&2
+fi
 mkdir -p /etc/systemd/system/caddy.service.d
 printf '[Service]\nEnvironmentFile=/etc/caddy/env\n' > /etc/systemd/system/caddy.service.d/env.conf
 systemctl daemon-reload

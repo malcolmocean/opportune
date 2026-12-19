@@ -107,6 +107,7 @@ export default {
           summary: elevationSummary(m, x),
           evidence: [{ chat: m.chat, sender: m.sender, text: m.text, at: m.at, network: m.network }],
           dedupeKey: `elev:${m.id}`, ...elevationTiming(person.tz, x),
+          origin: { sourceId: 'opjack', personId: person.id },   // Disconnect deletes it (core/erase.js derived)
         })
       }
       out.push({ kind: 'mention', at: m.at, until: data.inferredWindow?.end || null, dedupeKey: m.id, data })

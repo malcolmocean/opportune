@@ -293,7 +293,8 @@ const MIGRATIONS = [
   ['observations', 'source_config_id', 'text'],            // which of the person's source configs brought it in (a person can have several webhooks); null for rows from before
   ['opportunities', 'caps', 'json'],
   ['nudges', 'met', 'integer'],                            // "Did you meet?" after a yes: 1 met, 0 didn't, null not answered (core/feed.js)
-  ['nudges', 'met_at', 'text'],                       // { [personId]: 'nudge'|'feed-only'|'never' }: the other side's policy caps this person's verdict (a host's circles for a porchlight or call me)
+  ['nudges', 'met_at', 'text'],
+  ['opportunities', 'origin', 'json'],                     // { sourceId, personId, ownerId, configId }: the observation that set it off (core/observations.js fire), so Disconnect can delete what a source's data led to (core/erase.js derived); null for cron triggers and rows from before                       // { [personId]: 'nudge'|'feed-only'|'never' }: the other side's policy caps this person's verdict (a host's circles for a porchlight or call me)
 ]
 
 export function openDb(path = process.env.DB_PATH || './data/opportune.db') {

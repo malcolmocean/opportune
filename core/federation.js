@@ -59,6 +59,22 @@ export function makeFederation(db, ctx) {
       const me = sender && !sender.remote && sender.privkey ? sender : ctx.people.all().find(p => !p.remote)
       return F.post(me, remotePerson.node_url, '/nudge', { to: remotePerson.id, ...nudge })
     },
+    // "Delete my account" (core/erase.js): tell each node where this person has a friend that they are gone, so it
+    // erases its copy (POST /gone, signed by the person: call it before their key is deleted). One request per node.
+    // Best effort, 8 s each, no retry: a node that is down or older than /gone keeps its copy. → [{ node, ok, error? }]
+    async tellGone(person) {
+      const nodes = [...new Set(db.all(`select distinct p.node_url from people p join relationships r on (r.from_id = p.id and r.to_id = ?) or (r.to_id = p.id and r.from_id = ?) where p.remote = 1`, person.id, person.id).map(r => r.node_url))]
+      const out = []
+      for (const node of nodes) {
+        const body = JSON.stringify({ id: person.id })
+        try {
+          const r = await fetch(`${node}/gone`, { method: 'POST', headers: F.signHeaders(person, 'POST', '/gone', body), body, signal: AbortSignal.timeout(8000) })
+          if (!r.ok) throw new Error(`${r.status}`)
+          out.push({ node, ok: true })
+        } catch (e) { L.warn(`${node}/gone failed: ${e.message}`); out.push({ node, ok: false, error: e.message }) }
+      }
+      return out
+    },
     // Accepting an invite across nodes: joiner's node calls inviter's node.
     async acceptRemoteInvite(joiner, inviteUrl) {
       const u = new URL(inviteUrl), code = u.pathname.split('/').pop(), nodeUrl = u.origin

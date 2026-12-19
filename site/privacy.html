@@ -113,7 +113,7 @@
 
 <h2>Where it is kept, and for how long</h2>
 <p>On the server that runs this node (a server that we rent from DigitalOcean): in one database, and in the server's log, which has names, the first words of nudges, and an email address when a mail to it fails. Passwords and tokens for your sources are encrypted. Data goes over HTTPS.</p>
-<p>opportune keeps what a source brought in until you disconnect that source or delete your account. There is no other copy that opportune sends anywhere, except what "Google data in particular" lists.</p>
+<p>opportune keeps what a source brought in until you disconnect that source or delete your account (<a href="#delete">How to delete</a>). There is no other copy that opportune sends anywhere, except what "Google data in particular" lists.</p>
 
 <h2>Who sees what</h2>
 <ul>
@@ -126,12 +126,32 @@
   <li><b>People in your sources</b> (a contact, a guest on an event) can show up in your People list as "not on opportune". What your sources say about them is visible only to you, also after they join.</li>
 </ul>
 
-<h2>How to delete</h2>
+<h2 id="delete">How to delete</h2>
 <ul>
-  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect" (for a webhook: "Delete"). The app asks you to confirm. This stops the source and deletes what it brought in: its events, locations, messages and other data, the email addresses, phone numbers and ids it saw for people you know, the requests it logged, and any password or token you gave it. People that only this source added to your People list are deleted too. A person stays when something else also knows them: another source, a circle you put them in, or an invite you made for them. What opportune already made from the data stays until you delete your account: the nudges it sent you and the reasons for them, your chat with your agent, and the record of what it asked the AI model.</li>
+  <li><b>One source:</b> in the app, go to Settings, then Sources, and tap "Disconnect" (for a webhook: "Delete"). The app asks you to confirm. This stops the source and deletes what it brought in: its events, locations, messages and other data, the email addresses, phone numbers and ids it saw for people you know, the requests it logged, and any password or token you gave it. People that only this source added to your People list are deleted too. A person stays when something else also knows them: another source, a circle you put them in, or an invite you made for them.</li>
+  <li><b>What a source led to:</b> "Disconnect" also deletes the chances to meet that opportune found from that source's data, with the reason it recorded for each one and the nudges it sent about them, to you and to the friend in them. Some things stay until you delete your account, because opportune cannot tell which source they came from: a nudge that a friend's data or another of your sources set off (it can name an event from the source you disconnected), nudges from before 18 December 2026, your chat with your agent, and the record of what opportune asked the AI model for your home screen.</li>
   <li><b>Google:</b> "Disconnect all of Google" in Sources also takes back the token at Google. You can take back the access yourself too, at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-  <li><b>Your whole account:</b> email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a> from the address on your account. We delete your account and all its data within 30 days: what your sources brought in, the nudges, the chat, and the records of the AI model. The same address is for any question about this page.</li>
+  <li><b>Your whole account:</b> in the app, go to Settings, then You, and tap "Delete my account". The app asks you to type your name. Then opportune deletes all of this from this node, at once.</li>
 </ul>
+<h3>What "Delete my account" deletes</h3>
+<ul>
+  <li>Your account and your sign-in, and every source with its passwords and tokens. opportune gives its Google permission back to Google.</li>
+  <li>Everything your sources brought in, and the people that your sources added to your People list.</li>
+  <li>Your places, your schedule, your circles and your friends list.</li>
+  <li>You, from your friends' lists and circles. A household of two ends. Your friends are not told.</li>
+  <li>Every chance to meet that you were in, with the reason recorded for it and the nudges about it: yours, and your friends'.</li>
+  <li>Your chat with your agent, the questions between your agent and your friends' agents, and the records of what opportune asked the AI model for you.</li>
+  <li>The invites you made, the feedback reports you sent from the app, and your place on the invite list.</li>
+</ul>
+<h3>What stays, and why</h3>
+<ul>
+  <li><b>What your friends' own sources say.</b> A friend's address book or guest list can have you in it. That is your friend's data, from your friend's source. opportune deletes everything that tied it to your account. When that source is read again, your friend sees you as a person "not on opportune", with the name that their source has for you. It is the same as for a person who never joined, and nothing from your account comes back.</li>
+  <li><b>Words in a friend's own records.</b> A friend's chat with their agent, or a plain message to them such as "Dana said yes to sharing a porchlight", can have your name in it. opportune cannot find these by your account, so they stay with that friend.</li>
+  <li><b>Counts of AI model use.</b> How many tokens were used and what they cost. They have no content, and your account is taken off them.</li>
+  <li><b>The server's log.</b> Lines that name you stay until the log rolls over.</li>
+  <li><b>A friend's node that cannot be reached.</b> If you have a friend on another node, opportune tells that node to delete its copy of you (your name and your place on your friend's list). If that node does not answer at that moment, it keeps the copy. The app tells you which node, so you can ask your friend there to remove you.</li>
+</ul>
+<p>If you cannot sign in, email <a href="mailto:privacy@opportune.club">privacy@opportune.club</a> from the address on your account. We delete your account in the same way, within 30 days. The same address is for any question about this page.</p>
 
 <h2>Changes</h2>
 <p>The date at the top of this page shows the last change.</p>

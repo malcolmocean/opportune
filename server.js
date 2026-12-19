@@ -12,6 +12,7 @@ import { mountGoogle } from './web/google.js'
 import { mountLookComments } from './core/lookComments.js'
 import { mountGet } from './web/get.js'
 import { mountPrivacy } from './web/privacy.js'
+import { mountErase } from './web/erase.js'
 
 const L = log('server')
 const ctx = await buildContext()
@@ -124,6 +125,9 @@ mountWhatsApp(app, ctx)
 
 // ---- Google: sign-in and the Google sources (web/google.js, core/google.js): /app/google/*, /api/app/google/*, /auth/google/callback ----
 mountGoogle(app, ctx)
+
+// ---- delete a person (web/erase.js, core/erase.js): "Delete my account", the admin route, and /gone from a friend's node ----
+mountErase(app, ctx)
 
 // ---- dev / admin-only routes: open when NODE_ENV !== 'production', else need the admin token (?token= or x-admin-token) ----
 const dev = (req, res, next) => (devOk(ctx, req) ? next() : res.status(401).json({ error: 'admin token required' }))

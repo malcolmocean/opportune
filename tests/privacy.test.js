@@ -81,3 +81,19 @@ test('the page carries what Google\'s review looks for, and matches the scopes t
   assert.equal(SERVICES.gmail.access, 'read only'); assert.match(text, /never sends, deletes, labels or changes your mail/)
   assert.deepEqual(SERVICES.gmail.scopes, ['https://www.googleapis.com/auth/gmail.readonly'])
 })
+
+test('"How to delete" says what the code does: Delete my account in the app, the rule for a friend\'s own source, what Disconnect takes with it', () => {
+  assert.match(page, /<h2 id="delete">How to delete<\/h2>/)   // the app's confirm sheet links to /privacy#delete
+  assert.match(text, /go to Settings, then You, and tap "Delete my account"\. The app asks you to type your name/)
+  assert.match(text, /gives its Google permission back to Google/)
+  assert.match(text, /That is your friend's data, from your friend's source/)
+  assert.match(text, /a person "not on opportune", with the name that their source has for you/)
+  assert.match(text, /tells that node to delete its copy of you/)
+  assert.match(text, /"Disconnect" also deletes the chances to meet that opportune found from that source's data/)
+  assert.match(text, /If you cannot sign in, email privacy@opportune\.club/)
+  // the app and the routes that the page names exist
+  const app = readFileSync(`${ROOT}web/app.js`, 'utf8')
+  assert.match(app, /'Delete my account'/)
+  assert.match(app, /\/api\/app\/me\/delete/)
+  assert.match(readFileSync(`${ROOT}web/erase.js`, 'utf8'), /app\.post\('\/api\/app\/me\/delete'/)
+})

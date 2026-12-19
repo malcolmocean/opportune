@@ -91,12 +91,17 @@ export function makeSources(db, ctx) {
     // - observations: this config's rows, and (all) the rows of this source about me or that I own (owner scope)
     // - (all) identities this source recorded: my own, and the ones it saw for people in my world
     // - (all) address-book rows it added, and its kv state (`<sourceId>:<personId>:*`, the convention for a source's cursors)
+    // - the chances this source's data set off (opportunities.origin), with their decisions and nudges, and (all) the
+    //   LLM traces of the source's own reads (core/erase.js derived). Not: chances another source or person set off,
+    //   the chat, the home summary's traces, and rows from before `origin` existed.
     // - (all) shadows it alone made: still a shadow, made by this source for me, and with nothing else holding them (no
     //   identity or observation from another source, in none of my circles, no invite made from them, no per-person policy)
     // all: false → only this config's observations (a person with several webhooks deletes one of them).
     purge(personId, sourceId, { configId = null, all = true } = {}) {
       const out = { observations: 0, identities: 0, contacts: 0, shadows: 0 }
       if (configId) out.observations += db.run('delete from observations where source_config_id = ?', configId).changes
+      // what its data led to: the chances it set off, their decisions and nudges, the traces of its own LLM reads
+      if (ctx.erase) out.derived = ctx.erase.derived(personId, sourceId, { configId, all })
       if (!all) return out
       out.observations += db.run('delete from observations where source_id = ? and (person_id = ? and owner_id is null or owner_id = ?)', sourceId, personId, personId).changes
       out.identities += db.run('delete from identities where source_id = ? and (owner_id = ? or owner_id is null and person_id = ?)', sourceId, personId, personId).changes

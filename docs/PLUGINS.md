@@ -24,8 +24,9 @@ Every plugin function receives `ctx` first:
 | `ctx.llm` | `complete({system,messages})`, `json({...})`, `agent({system,messages,tools})`; `ctx.llm.enabled` |
 | `ctx.google` | the person's Google account (`core/google.js`): `api(personId, url, {method, query, body})` (JSON, refreshes the token, throws with `.status`), `account(personId)` (no tokens), `config()` → `{enabled, missing}`, `disconnect(personId, services)`. A Google source sets `google: '<service>'` in its manifest and `setup: []` (it connects through Connect Google, never the generic form); add its scopes to `SERVICES` |
 | `ctx.sources` | `forPerson(id)`, `connect(personId, sourceId, config)` (one per source), `add(...)` (a new one each time, for `multiple` sources), `setConfig(id, config)`, `rotate(id)` (new URL), `ingestUrl(sourceConfig)`, `deliveries(id)`, `updateDelivery(id, {trace, ...})`, `disconnect(personId, id, {keep})`, `purge(personId, sourceId, {configId, all})` (see Disconnect below) |
+| `ctx.erase` | `person(id, {by})` deletes a person from this node ("Delete my account", `core/erase.js`), `derived(personId, sourceId)` (Disconnect's part for opportunities), `register(name, fn(person))` for data outside the database, `scan(ids)` → every table and column that holds an id |
 | `ctx.geo` | `distanceM(a,b)`, `fmtDistance`, `minutesAgo` |
-| `ctx.events` | EventEmitter: `nudge:response`, `query:answered`, `federation:suggest`, `identity:bound` {personId, kind, value, channel, externalId} (own identities only), `person:merged` {shadowId, realId, by: 'invite'\|'match'\|'owner', owners}, `contacts:added` |
+| `ctx.events` | EventEmitter: `nudge:response`, `query:answered`, `federation:suggest`, `identity:bound` {personId, kind, value, channel, externalId} (own identities only), `person:merged` {shadowId, realId, by: 'invite'\|'match'\|'owner', owners}, `contacts:added`, `person:erased` {id, by, kind} (the rows are gone when it fires) |
 | `ctx.plugins` | all loaded manifests by kind and id |
 | `ctx.log(name)` | logger |
 
@@ -63,6 +64,7 @@ export default {
   async init?(ctx) {},                                        // once at boot
   async poll?(ctx, person, config, lastPollIso, { sc }) → Observation[],
   async ingest?(ctx, person, config, body, req, meta) → Observation[],   // POST /ingest/:id/:token
+  async erase?(ctx, person) {},                               // "Delete my account": end what lives outside this database (any plugin kind may have it)
 }
 ```
 `meta` = `{ sc, delivery, after }`. Every POST is logged as a delivery (`source_deliveries`, the last 20 per config) that
@@ -74,6 +76,15 @@ records its own trace with `ctx.sources.updateDelivery(delivery.id, { trace })` 
 (by config, and by source id about the person or owned by them), identities and `contacts` rows recorded with your
 source id, kv keys named `<sourceId>:<personId>:*` (name your cursors that way), and the shadows your source alone made
 (`onboarding.via` = your source id, with nothing else holding them). Record everything with your source id and it all goes.
+The opportunities your observations set off go too, with their decisions and nudges: core marks each one with
+`origin: { sourceId, personId, ownerId, configId }` when a trigger fires on your observation. A source that calls
+`ctx.opportunities.add` itself sets `origin: { sourceId: '<your id>', personId }` (see `sources/opjack`).
+
+**Delete my account.** `ctx.erase.person` (`core/erase.js`) deletes everything in the database that carries the person's
+id, in any table, and every kv row whose key or value holds it. Any plugin (source, channel, trigger, query) may add
+`async erase(ctx, person)`: it runs before the rows go, while the config and tokens still exist. Use it only for what
+lives outside this database: a session at a remote service to end, a file. Keep person ids in your kv keys or values
+(`<sourceId>:<personId>:…`) and you need no hook.
 ### People from your sources (shadows)
 
 Many sources see people who are not the owner: Maps contacts, Google contacts, Partiful guests, tweeters. Do not

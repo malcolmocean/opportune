@@ -1650,7 +1650,8 @@ async function renderSettings() {
     row('Sign in on another device', isIos() && !isStandalone() && !isNative ? 'such as opportune on your Home Screen: it has its own sign-in' : 'a one-time code for a phone, a laptop or the Home Screen app', h('button', { class: 'btn small ghost', onclick: openHandoffSheet }, 'Show a code')),
     row('Timezone', 'from this device; quiet hours and digests follow it', h('span', { class: 'small muted' }, me.tz)),
     storyRow(),
-    row('Node', null, h('code', {}, new URL(me.nodeUrl || location.origin).host))))
+    row('Node', null, h('code', {}, new URL(me.nodeUrl || location.origin).host)),
+    row('Delete my account', 'everything about you on this node, for good', h('button', { class: 'btn small ghost', 'data-pid': 'delete-account', onclick: openDeleteSheet }, 'Delete…'))))
 
   // permissions
   const permCard = h('div', { class: 'card' })
@@ -1866,6 +1867,33 @@ function openHandoffSheet() {
     h('p', { class: 'small muted', style: 'margin:0' }, 'On the other device, open opportune and tap ', h('b', {}, 'I\'m signed in somewhere else'), '. Then type or paste this code. Anyone with the code can sign in as you, so do not send it to anyone.'),
     handoffBox(),
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Done')))
+}
+
+// Settings → You → Delete my account: POST /api/app/me/delete { confirm: my name } (web/erase.js, core/erase.js).
+// The confirm step: the button stays off until the person types their name (no name on the account: the word "delete").
+function openDeleteSheet() {
+  const word = (session.me.displayName || '').trim() || 'delete'
+  const flat = s => s.trim().replace(/\s+/g, ' ').toLowerCase()
+  const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: word, 'aria-label': `type ${word} to confirm`, 'data-pid': 'delete-confirm' })
+  const btn = h('button', { class: 'btn block', disabled: true, 'data-pid': 'delete-go', onclick: async () => {
+    btn.disabled = true; btn.textContent = 'Deleting…'
+    try {
+      const r = await req('/api/app/me/delete', { method: 'POST', body: { confirm: input.value } })
+      try { await (await currentPushSub())?.unsubscribe() } catch {}   // this browser stops being a place for nudges
+      closeSheet()
+      ss.set(OPJACK_KEY, null)
+      const missed = (r.nodes || []).filter(n => !n.ok).map(n => { try { return new URL(n.node).host } catch { return n.node } })
+      signOut(`Your account is deleted.${missed.length ? ` One thing is left: ${missed.join(', ')} could not be reached, so ${missed.length > 1 ? 'those nodes still have' : 'that node still has'} your name on a friend's list. Ask your friend there to remove you.` : ''}`)
+    } catch (e) { fail(e); btn.disabled = !same(); btn.textContent = 'Delete my account for good' }
+  } }, 'Delete my account for good')
+  const same = () => flat(input.value) === flat(word)
+  input.addEventListener('input', () => { btn.disabled = !same() })
+  openSheet(h('h3', {}, 'Delete my account'),
+    h('p', { class: 'small', style: 'margin:0' }, 'This deletes everything about you on this node: your sources and what they brought in, their passwords and tokens, your friends list and circles, your place on your friends\' lists, your nudges, your chat with your agent, and the records of the AI model. opportune also gives its Google permission back to Google. It can\'t be undone.'),
+    h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Your friends are not told. If a friend\'s own contacts or guest lists have you in them, that friend can still see you as "not on opportune", as they would see anyone. ', h('a', { href: '/privacy#delete', target: '_blank', rel: 'noopener' }, 'What is deleted, and what is not')),
+    h('label', { class: 'small', style: 'display:block;margin:12px 0 4px' }, 'To confirm, type ', h('b', {}, word)),
+    input, btn,
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost small', onclick: closeSheet }, 'Keep my account')))
 }
 
 // Settings → You → "What you're generally up for": state.me.story, plain text friends and agents read. ingest({ story }); '' clears.

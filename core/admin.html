@@ -38,6 +38,7 @@ th{color:var(--mute);font-weight:700;font-size:12.5px}
 .spend .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:6px}@media(max-width:760px){.spend .grid{grid-template-columns:1fr}}
 .spend table{margin-top:8px}.spend td.n,.spend th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.spend td.zero{color:var(--mute);opacity:.5}
 #meta{font-size:14px}
+.del{font:600 12.5px var(--body);background:transparent;border:0;padding:0;color:var(--bad);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 </style></head><body>
 <div class="brand"><img src="/web/icon.png" alt=""><h1>opportune <span>admin</span></h1></div><div class="mute" id="meta">loading…</div>
 <div class="totals" id="totals"></div>
@@ -80,7 +81,7 @@ fetch('/api/admin/overview', { headers: { 'x-admin-token': token || '' } }).then
       ${p.remote ? '<span class="tag dim">remote</span>' : p.shadow ? '<span class="tag dim">shadow</span>' : `<span class="tag ${p.onboarding === 'done' ? 'ok' : ''}">${esc(p.onboarding || '?')}${p.via ? ' via ' + esc(p.via) : ''}</span>`}
       ${p.channels.map(c => `<span class="tag">${esc(c)}</span>`).join('')}
       ${p.home ? '<span class="tag ok">home</span>' : '<span class="tag dim">no home</span>'}
-      <span class="mute" style="margin-left:auto;font-size:.8rem">${p.usage7d ? `<span class="tag${p.usage7d.calls ? '' : ' dim'}" title="${p.usage7d.calls} LLM call(s), ${num(p.usage7d.tokens)} tokens, last 7 days">7d: ${usd(p.usage7d.costUsd)}</span> · ` : ''}joined ${ago(p.createdAt)}</span></div>
+      <span class="mute" style="margin-left:auto;font-size:.8rem">${p.usage7d ? `<span class="tag${p.usage7d.calls ? '' : ' dim'}" title="${p.usage7d.calls} LLM call(s), ${num(p.usage7d.tokens)} tokens, last 7 days">7d: ${usd(p.usage7d.costUsd)}</span> · ` : ''}joined ${ago(p.createdAt)}${p.onboarding === 'merged' ? '' : ` · <button class="del" data-pid="delete-person" data-id="${esc(p.id)}" data-name="${esc(p.name)}">Delete…</button>`}</span></div>
     <div class="src">${p.sources.length ? p.sources.map(s => `<span class="tag ${s.error ? 'bad' : s.enabled ? 'ok' : 'dim'}" title="${esc(s.error || '')}">${esc(s.id)}${s.lastPoll ? ' · ' + ago(s.lastPoll) : ''}${s.error ? ' ⚠' : ''}</span>`).join('') : '<span class="mute">no connectors</span>'}</div>
     <div class="row"><span><b>${p.friendsOut}</b> friends out · <b>${p.friendsIn}</b> in · <b>${p.circles}</b> circles · <b>${p.invitesOpen}</b> open invites</span>
       <span><b>${p.observations.c}</b> observations, last ${ago(p.observations.last)}</span>
@@ -91,5 +92,17 @@ fetch('/api/admin/overview', { headers: { 'x-admin-token': token || '' } }).then
   document.getElementById('wlCount').textContent = wl.length ? `(${wl.length})` : ''
   document.querySelector('#waitlist tbody').innerHTML = wl.map(w => `<tr><td>${ago(w.created_at)}</td><td>${esc(w.name)}</td><td>${esc(w.email)}</td><td>${esc(w.city)}</td><td>${esc(w.note)}${w.invited_at ? ' <span class="tag ok">invited</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">nobody yet</td></tr>'
   document.querySelector('#opps tbody').innerHTML = d.recentOpportunities.map(o => `<tr><td>${ago(o.created_at)}</td><td>${esc(o.kind)}<br><span class="mute">${esc(o.trigger_id)}</span></td><td>${esc(o.summary)}</td><td>${esc(o.status)}</td></tr>`).join('')
+})
+// Delete a person and everything about them on this node (POST /api/admin/people/:id/delete, core/erase.js). The name is the confirm step.
+document.getElementById('people').addEventListener('click', async e => {
+  const b = e.target.closest('.del'); if (!b) return
+  const name = b.dataset.name || b.dataset.id
+  const typed = prompt(`Delete ${name} and everything about them on this node: sources, tokens (Google's are revoked), observations, nudges, chat, edges on both sides. This can't be undone.\n\nType the name to confirm:`)
+  if (typed == null) return
+  const r = await fetch(`/api/admin/people/${encodeURIComponent(b.dataset.id)}/delete`, { method: 'POST', headers: { 'x-admin-token': token || '', 'content-type': 'application/json' }, body: JSON.stringify({ confirm: typed }) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) return alert(j.error || `failed (${r.status})`)
+  alert(`Deleted. ${Object.entries(j.deleted || {}).map(([t, n]) => `${t}: ${n}`).join(', ')}${(j.federation || []).length ? `\nOther nodes told: ${j.federation.map(f => `${f.node} ${f.ok ? 'ok' : 'FAILED'}`).join(', ')}` : ''}`)
+  location.reload()
 })
 </script></body></html>

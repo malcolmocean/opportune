@@ -350,10 +350,47 @@ what it brought in:
 - its kv state, by the convention `<sourceId>:<personId>:*`;
 - the shadows it alone made: still a shadow, made by this source for me, and held by nothing else (no identity or
   observation from another source, in none of my circles, no invite made from them, no per-person policy). The rest stay.
+- what its data led to (`ctx.erase.derived`): the opportunities this source's data set off, with their decisions and
+  nudges (also the friend's nudge), and the LLM traces of the source's own reads (`llm_traces.process = source:<id>`).
+  An opportunity knows where it came from by `opportunities.origin` = `{ sourceId, personId, ownerId, configId }`, set
+  when a trigger fires on an observation (`core/observations.js` fire) and by sources that add opportunities themselves
+  (opjack, matrix). What stays until the account is deleted, because it cannot be tied to one source: opportunities
+  that another person's or another source's observation set off (cron triggers too: no origin), rows from before
+  `origin` (18 Dec 2026), the chat, and the home summary's traces. `/privacy` says so.
 
 A source a person has several of (webhooks) deletes only that config's observations while others of it remain.
 The app's own source (`opportuneApp`) is the sign-in, so it has no Disconnect. The Google sources go through
 `core/google.js`, which also revokes the token when the last one goes.
+
+### Delete my account (Dec 2026)
+`core/erase.js` (`ctx.erase.person(id, { by })`), reached three ways: Settings → You → "Delete my account" in the app
+(`POST /api/app/me/delete { confirm }`; the confirm step is the person's name, typed), the admin page's Delete button
+(`POST /api/admin/people/:id/delete`, `ADMIN_TOKEN`), and `/gone` from a friend's node. After it, no table holds the
+person's id: `tests/erase.test.js` fills every table and scans every table and column.
+- **Who.** The person's row, the alias rows of merged shadows that point at them or were their shadows, and their own
+  shadows. A shadow of theirs that someone else also has an edge to stays, under that owner.
+- **Before the rows go** (a member only): other nodes are told (below), Google's tokens are revoked on every OAuth
+  client, each plugin's `erase(ctx, person)` and each `ctx.erase.register(name, fn)` runs (feedback reports are files),
+  and the person leaves their household (one member left: it ends).
+- **The rows**, in one transaction: sources and tokens, identities, observations, address book, places, blocks, circles,
+  links, invites they made, chat, query log, deliveries, LLM traces and the system prompts only their traces used, the
+  waitlist row with their email, and every kv row whose key or value holds one of their ids or the id of one of their
+  rows (a list shared by several people loses only their items). Both directions of every edge. Every opportunity they
+  are in (participants, primary, evidence or caps), with the decisions and nudges it led to for anyone. `llm_usage`
+  keeps its counts with `person_id` null.
+- **A friend's record of them.** Rule: none of it is kept (owned identities, owner-scoped observations, the merged
+  shadow's alias). If the friend's own source still has them (an address book, a guest list), its next read makes a new
+  shadow for that friend from the friend's data alone, as for anyone who never joined. The friend's `contacts` rows (a
+  name with an email or phone) are the friend's data and stay.
+- **The last step is a scan** of every table and column for the ids of the person and their aliases. What it finds (a
+  table with no rule yet, an id inside someone else's JSON) has the id replaced by `deleted`, and the report lists it
+  under `scrubbed`. A new table whose rows carry a person id therefore needs no code here, only a rule if its rows
+  should go rather than be scrubbed.
+- **What stays**: text in a friend's own rows that names them (no id to find it by), the server log, and a copy on a
+  node that could not be reached. `/privacy` ("How to delete") says all of this in plain words.
+- **Remote people.** `/gone` erases this node's copy of a remote person. A remote person left with no edge to anyone
+  here is erased too (`by: 'orphan'`).
+- The log line has the id and counts, never the name. Event: `person:erased` `{ id, by, kind }`.
 
 ### Webhooks (Dec 2026)
 `sources/webhook`, manifest `multiple: true`: a person makes any number of endpoints (`ctx.sources.add`), one per upstream
@@ -499,7 +536,15 @@ Spirit: run your own node, or sign up on Malcolm's. Same protocol either way.
   triggers, query kinds it runs, each with a repo/ref pointer), `/friend/accept`,
   `/q` (query), `/nudge` (deliver a nudge to a person on this node, e.g. "A asked, I
   said likely, veto?"), `/observe` (optional push of granted observations, e.g.
-  trusted-tier live location, instead of making them poll), `/suggest` (see below).
+  trusted-tier live location, instead of making them poll), `/suggest` (see below),
+  `/gone` (below).
+- **`/gone`: a person deleted their account** (Dec 2026). Their node POSTs `{ id }` to each node where they have a
+  friend, signed with their key (so before the key is deleted). The receiving node erases its copy of them: the remote
+  person row, both edges, their place in circles, what they pushed, the opportunities they are in. Only a remote person,
+  and only about themself. **The gap:** one try, 8 s, no retry (the key is gone afterwards). A node that is down, or
+  that runs code from before `/gone` (404), keeps its copy: the name, the public key and the edge. The app tells the
+  person which node did not answer. A later fix would be a signed, dated "gone" note that the old node keeps and
+  replays, or that other nodes fetch.
 - **Self-transcendence.** A node that gets a `/q` it can't answer returns
   `unsupported` + `suggest: { plugin, repo, setup }`. The receiving node promotes it to
   the person as a nudge: "Jess's agent wanted your evening plans. Paste an ICS URL and

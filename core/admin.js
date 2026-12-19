@@ -1,5 +1,6 @@
 // Admin overview: who's signed up, which connectors, how many friends, and LLM token spend.
 // Guarded by ADMIN_TOKEN (query ?token= or x-admin-token header). Mounted by server.js.
+// Each person has a Delete button: POST /api/admin/people/:id/delete (web/erase.js, core/erase.js).
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))

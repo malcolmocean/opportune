@@ -20,10 +20,11 @@ import { makeSources } from './sources.js'
 import { makeDigest, settingsHint } from './cron.js'
 import { makeLlm } from './llm.js'
 import { makeGoogle } from './google.js'
+import { makeErase } from './erase.js'
 import { log } from './log.js'
 import * as geo from './geo.js'
 
-// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.blocks, ctx.links, ctx.traces, ctx.google, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.channels, ctx.geo, ctx.log(...)
+// Everything a plugin gets: ctx.db, ctx.people, ctx.identities, ctx.circles, ctx.households, ctx.blocks, ctx.links, ctx.traces, ctx.google, ctx.erase, ctx.observations, ctx.query, ctx.llm, ctx.nudges, ctx.channels, ctx.geo, ctx.log(...)
 export async function buildContext(env = process.env, { dbPath } = {}) {
   const db = openDb(dbPath)
   const ctx = { db, env, events: new EventEmitter(), log, geo }
@@ -51,6 +52,7 @@ export async function buildContext(env = process.env, { dbPath } = {}) {
   ctx.sources = makeSources(db, ctx)
   ctx.digest = makeDigest(db, ctx)
   ctx.google = makeGoogle(ctx)   // OAuth + tokens for the Google sources and Google sign-in
+  ctx.erase = makeErase(db, ctx)   // delete a person from this node; the derived rows of a source on Disconnect
   ctx.events.on('federation:suggest', async ({ from, to, suggest, kind, why }) => {
     if (!to || to.remote || to.onboarding?.step !== 'done' || !suggest) return
     const key = `suggested:${to.id}:${suggest.plugin || kind}`

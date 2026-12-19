@@ -70,7 +70,8 @@ export function makeObservations(db, ctx) {
           const opps = await t.run(ctx, { observation: row, person })
           for (const o of opps || []) {
             if (row.owner_id && !onlyFor(o, row.owner_id, row.person_id)) continue   // scoped data: only its owner hears of it
-            await ctx.opportunities.add(t.id, o)
+            // origin: the source and person whose data set this off, so a Disconnect of that source can delete it (core/erase.js derived)
+            await ctx.opportunities.add(t.id, { ...o, origin: o.origin || { sourceId: row.source_id, personId: row.person_id, ownerId: row.owner_id || null, configId: row.source_config_id || null } })
           }
         } catch (e) { L.error(`trigger ${t.id} failed:`, e) }
       }

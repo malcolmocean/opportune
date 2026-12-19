@@ -252,3 +252,17 @@ test('fanout from Alice ranks the remote answer like a local one', async () => {
   assert.equal(res[0].name, 'Bob')
   assert.equal(res[0].answer, 'unlikely')
 })
+
+// Last: it deletes Alice.
+test('Alice deletes her account on A: A tells B with a signed /gone, and B erases its copy of her (person, both edges, what she pushed)', async () => {
+  assert.ok(ctxB.people.get(alice.id)?.remote, 'B holds Alice as a remote person')
+  assert.ok(ctxB.db.get('select 1 from observations where person_id = ?', alice.id), 'and what she pushed over /observe')
+  const report = await ctxA.erase.person(alice.id)
+  assert.deepEqual(report.federation, [{ node: nodes.B.url, ok: true }])
+  assert.equal(ctxA.people.get(alice.id), undefined)
+  assert.equal(ctxA.people.get(bob.id), undefined, 'A has nobody left who knows Bob, so its copy of him goes too')
+  assert.equal(ctxB.people.get(alice.id), undefined)
+  assert.equal(ctxB.people.friendsOf(bob.id).length, 0)
+  for (const ctx of [ctxA, ctxB]) assert.deepEqual(ctx.erase.scan([alice.id]), [])
+  assert.ok(ctxB.people.get(bob.id), 'Bob is untouched on his own node')
+})

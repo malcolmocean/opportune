@@ -101,6 +101,7 @@ export default {
           summary: `${m.sender} just messaged: "${short}" — this looks like a right-now coordination ask.${x.summary ? ` ${x.summary}` : ''}`,
           evidence: [{ room: m.room, sender: m.sender, text: m.text, at: m.at }],
           dedupeKey: `elev:${m.eventId}`, expiresAt: new Date(Date.now() + ELEVATION_TTL_MS).toISOString(),
+          origin: { sourceId: 'matrix', personId: person.id },   // Disconnect deletes it (core/erase.js derived)
         })
       }
       out.push({ kind: 'mention', at: m.at, until: data.inferredWindow?.end || null, dedupeKey: m.eventId, data })

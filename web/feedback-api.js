@@ -1,5 +1,5 @@
 import express from 'express'
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 import { personForToken } from './routes.js'
@@ -50,6 +50,7 @@ export function fileStore(dir) {
       return names.map(n => get(n.slice(0, -5))).filter(Boolean)
     },
     shot(id) { try { return readFileSync(join(dir, `${id}.jpg`)) } catch { return null } },
+    remove(id) { for (const ext of ['json', 'jpg']) rmSync(join(dir, `${id}.${ext}`), { force: true }) },
   }
 }
 
@@ -71,6 +72,8 @@ export function mountFeedback(app, ctx, { env = process.env, store } = {}) {
   const L = ctx.log('feedback')
   store ||= fileStore(env.FEEDBACK_DIR || join(dirname(env.DB_PATH || './data/opportune.db'), 'feedback'))
   const key = env.FEEDBACK_KEY || ''
+  // "Delete my account" (core/erase.js): the reports this person sent go, with their screenshots. → how many
+  ctx.erase?.register('feedback', person => { let n = 0; for (const r of store.all()) if (r.who?.id === person.id && ID.test(String(r.id))) { store.remove(r.id); n++ } return n })
   const owners = String(env.FEEDBACK_OWNER || '').split(',').map(x => x.trim()).filter(Boolean)
   const isOwners = r => !!r.who && owners.includes(r.who.id)
   const hits = new Map()   // ip → [timestamps]

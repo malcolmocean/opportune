@@ -14,6 +14,7 @@ export function makeOpportunities(db, ctx) {
         expires_at: o.expiresAt || new Date(Date.now() + 3 * 3600e3).toISOString(), status: 'pending', created_at: now(),
         not_before: o.notBefore || null,
         effort: EFFORTS.includes(o.effort) ? o.effort : effortOf(o.kind),   // what it costs the people in it; circle policy reads it
+        origin: o.origin && typeof o.origin === 'object' && o.origin.sourceId ? o.origin : null,   // whose source's data set it off (core/erase.js derived)
         caps: o.caps && typeof o.caps === 'object' ? o.caps : null,   // { [personId]: verdict }: the other side's policy caps that person's verdict (core/judge.js policy)
       }
       if (row.dedupe_key && db.get('select 1 from opportunities where dedupe_key = ?', row.dedupe_key)) return null
@@ -24,7 +25,7 @@ export function makeOpportunities(db, ctx) {
       Op.drain()
       return row
     },
-    get(id) { return parseRow(db.get('select * from opportunities where id = ?', id), ['participants', 'evidence', 'caps']) },
+    get(id) { return parseRow(db.get('select * from opportunities where id = ?', id), ['participants', 'evidence', 'caps', 'origin']) },
     async drain() {
       if (draining) return
       draining = true

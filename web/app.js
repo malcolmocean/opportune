@@ -851,9 +851,9 @@ function nudgeCard(n) {
     card.append(h('div', { class: `you${n.response === 'bad' ? ' bad' : ''}` }, `you: ${a?.label || n.response}`))
     if (n.response === 'yes' && googleOn('googleCalendar')) {
       const slot = h('div', { 'data-pid': 'nudge-calendar' })
-      const show = () => slot.replaceChildren(googleWrites.has(`cal:${n.id}`) ? googleDone('Added to your Google Calendar.', googleWrites.get(`cal:${n.id}`), 'Open it in Google Calendar')
-        : h('button', { class: 'link small', onclick: () => openCalendarSheet(n.text, r => { googleWrites.set(`cal:${n.id}`, r.htmlLink || null); show() }) }, 'Add to Google Calendar'))
-      show(); card.append(slot)
+      const paint = () => slot.replaceChildren(googleWrites.has(`cal:${n.id}`) ? googleDone('Added to your Google Calendar.', googleWrites.get(`cal:${n.id}`), 'Open it in Google Calendar')
+        : h('button', { class: 'link small', onclick: () => openCalendarSheet(n.text, r => { googleWrites.set(`cal:${n.id}`, r.htmlLink || null); paint() }) }, 'Add to Google Calendar'))
+      paint(); card.append(slot)
     }
   } else if (!gone && actions.length) {
     card.append(h('div', { class: 'acts' }, actions.map((a, i) => h('button', { class: `btn small${i === 0 && !a.quiet ? '' : ' ghost'}`, onclick: async e => {
@@ -971,7 +971,7 @@ function renderPeople() {
   if (!fs.length) root.append(h('div', { class: 'card empty' }, 'No one yet. An invite is a one-time link; when they accept, you two are connected.', h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: openInviteSheet }, 'Invite a friend'))))
   for (const f of on) root.append(personCard(f))
   if (shadow.length) {
-    root.append(h('h2', {}, 'Not on opportune yet'), h('p', { class: 'small muted', style: 'margin:-4px 0 10px' }, 'They share their location with you in Google Maps. An invite brings them in.'))
+    root.append(h('h2', {}, 'Not on opportune yet'), h('p', { class: 'small muted', style: 'margin:-4px 0 10px' }, 'People from your sources (your Google contacts, Google Maps location sharing, guest lists) who are not on opportune. An invite brings them in.'))
     for (const f of shadow) root.append(personCard(f))
   }
 }
@@ -1004,7 +1004,7 @@ function personCard(f, openState = []) {
 
   if (!f.remote && googleOn('googleContacts')) {
     const slot = h('div', { style: 'margin-top:6px', 'data-pid': 'friend-save-contact' })
-    const show = () => {
+    const paint = () => {
       const done = googleWrites.get(`contact:${f.id}`)
       slot.replaceChildren(done ? googleDone(done.text, done.url, 'Open it in Google Contacts') : h('button', { class: 'link small', onclick: async e => {
         e.target.disabled = true
@@ -1012,11 +1012,11 @@ function personCard(f, openState = []) {
           const r = await req('/api/app/google/contacts/save', { method: 'POST', body: { friendId: f.id } })
           const n = r.added.emails + r.added.phones
           googleWrites.set(`contact:${f.id}`, { url: r.url || null, text: r.created ? 'Saved to your Google contacts.' : n ? `Added ${n} detail${n === 1 ? '' : 's'} to their Google contact.` : 'Already in your Google contacts.' })
-          show()
+          paint()
         } catch (err) { fail(err); e.target.disabled = false }
       } }, 'Save to my Google contacts'))
     }
-    show(); card.append(slot)
+    paint(); card.append(slot)
   }
 
   // circles: mine only. Tap to put them in or take them out; several at once is fine.

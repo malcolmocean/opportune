@@ -1,0 +1,30 @@
+{
+  "about": "What the demo for Google's OAuth verification uses. The seed script (scripts/seed-google-demo.js), its test (tests/googleDemoSeed.test.js) and DEMO-ACCOUNT.md all read this file: change a name here and all three follow.",
+  "demoAccount": { "name": "Dana Demo", "firstName": "Dana" },
+  "friend": {
+    "name": "Eileen Park",
+    "phone": "+14155550134",
+    "story": "Up for board games and walks most evenings.",
+    "callMeNote": "walking home, call me"
+  },
+  "contacts": [
+    { "name": "Sam Rivera", "email": "sam.rivera@example.com", "phone": "+1 415 555 0142", "starred": true, "joins": true, "why": "starred: shows in People as not on opportune, then joins on cue" },
+    { "name": "Priya Nair", "email": "priya.nair@example.com", "starred": true, "why": "starred: stays not on opportune" },
+    { "name": "Jo Alvarez", "email": "jo.alvarez@example.com", "label": "Climbing", "why": "has a label: shows in People too" },
+    { "name": "Lee Dental Office", "phone": "+1 415 555 0177", "why": "no star, no label: does NOT show in People (only the address book knows it)" }
+  ],
+  "calendar": [
+    { "key": "now", "title": "Deep work", "inDays": 0, "start": "the hour before you record", "end": "two hours after", "why": "you are busy now: Home says \"at Deep work until …\"" },
+    { "key": "porchlight", "title": "porchlight: tea on the porch", "inDays": 1, "start": "16:00", "end": "18:00", "why": "a title that starts with porchlight is a porchlight block: it shows in Schedule as \"from your calendar\"" },
+    { "key": "shared", "title": "Board games night", "inDays": 2, "start": "19:00", "end": "22:00", "location": "Mission Dolores, San Francisco", "why": "the seed gives Eileen the same event: \"you are both going\"" },
+    { "key": "busy", "title": "Dentist", "inDays": 3, "start": "10:00", "end": "11:00", "why": "one more busy time" }
+  ],
+  "planNudge": {
+    "text": "Walk with Eileen at Dolores Park. She is free on Saturday afternoon too. Want to put it on your calendar?",
+    "actions": [{ "key": "yes", "label": "I'm in" }, { "key": "no", "label": "Not now" }]
+  },
+  "gmailLater": {
+    "about": "For the second video (Gmail, its own Google Cloud project). An invitation email that opportune reads.",
+    "how": "From another Google account, make a Google Calendar event \"Rooftop dumplings\" three days ahead and invite the demo account. Google sends the demo account a mail \"Invitation: Rooftop dumplings @ …\". Do not answer it in Calendar before the video."
+  }
+}

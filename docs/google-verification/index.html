@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>opportune · Google OAuth verification kit</title>
+<!-- The kit for a person. Names, contacts and events are the ones in demo-data.json (tests/googleDemoSeed.test.js
+     checks that this page names each of them). Ticks are kept in this browser (localStorage). -->
+<style>
+  :root { color-scheme: light dark; --bg: #f6efe0; --ink: #2a2118; --muted: #6d5f4e; --line: #dccfb5; --card: #fffaf0; --accent: #b4532a; --ok: #2f6b4f; --okbg: #dcebdd; --warn: #8a5a00; --warnbg: #fff0c9; --todo: #e9dfc8 }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1814; --ink: #efe6d6; --muted: #b3a690; --line: #3a332a; --card: #24201b; --accent: #e39a6b; --ok: #8fd0a8; --okbg: #1f3a2b; --warn: #f0c060; --warnbg: #3a2f14; --todo: #2e2922 } }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif }
+  main { max-width: 1000px; margin: 0 auto; padding: 0 20px 80px }
+  h1 { font-size: 1.7rem; margin: 22px 0 4px }
+  h2 { font-size: 1.3rem; margin: 40px 0 10px; padding-top: 10px; border-top: 1px solid var(--line) }
+  h3 { font-size: 1.05rem; margin: 22px 0 6px }
+  p, li { max-width: 78ch }
+  a { color: var(--accent) }
+  code, pre { font: 13.5px/1.5 ui-monospace, Menlo, monospace }
+  code { background: var(--todo); padding: 1px 5px; border-radius: 5px }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; white-space: pre-wrap }
+  .muted { color: var(--muted) }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 10px 0 }
+  .warn { background: var(--warnbg); border-color: var(--warn) }
+  .warn b:first-child { color: var(--warn) }
+  /* flow pane */
+  #flow { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0 8px }
+  .lanes { display: grid; gap: 6px }
+  .lane { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px }
+  .lane > b { width: 86px; color: var(--muted); font-weight: 600 }
+  .node { background: var(--todo); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; white-space: nowrap; transition: background .2s }
+  .node.part { background: var(--warnbg); border-color: var(--warn) }
+  .node.done { background: var(--okbg); border-color: var(--ok); color: var(--ok); font-weight: 600 }
+  .node.done::before { content: "✓ " }
+  .arrow { color: var(--muted) }
+  #count { font-size: 13px; color: var(--muted); margin-top: 4px }
+  /* checklist */
+  .step { display: grid; grid-template-columns: 26px 1fr; gap: 4px 8px; padding: 10px 0; border-bottom: 1px dashed var(--line) }
+  .step input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--ok) }
+  .step label { font-weight: 600 }
+  .step .body { grid-column: 2 }
+  .step.checked label { color: var(--ok) }
+  .copy { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 7px; padding: 2px 9px; cursor: pointer; margin-left: 6px }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; margin: 8px 0 }
+  th, td { text-align: left; vertical-align: top; padding: 8px 9px; border-bottom: 1px solid var(--line) }
+  th { font-size: 12.5px; color: var(--muted) }
+  td img { width: 150px; border-radius: 8px; border: 1px solid var(--line); display: block }
+  .say { font-style: italic }
+  .just { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0 }
+  @media (max-width: 700px) { td img { width: 96px } .lane > b { width: 100% } }
+</style>
+</head>
+<body>
+<main>
+<h1>Google OAuth verification kit</h1>
+<p class="muted">For the first submission: Calendar and Contacts on the OAuth client of the project <code>opportune-club</code>. Gmail comes later, on a client of its own. Written 18 December 2026.</p>
+
+<div id="flow" data-pid="flow">
+  <div class="lanes">
+    <div class="lane"><b>Node</b>
+      <span class="node done" data-pre>code is committed</span><span class="arrow">→</span>
+      <span class="node" data-steps="dns">DNS record</span><span class="arrow">→</span>
+      <span class="node" data-steps="deploy check">staging node</span><span class="arrow">→</span>
+      <span class="node" data-steps="mail mailenv">privacy address</span></div>
+    <div class="lane"><b>Google</b>
+      <span class="node done" data-pre>OAuth client in .env</span><span class="arrow">→</span>
+      <span class="node" data-steps="search branding scopes">console: branding and scopes</span><span class="arrow">→</span>
+      <span class="node" data-steps="gmailproject gmailenv">Gmail project and client</span></div>
+    <div class="lane"><b>Video</b>
+      <span class="node" data-steps="account calendar contacts">demo account</span><span class="arrow">→</span>
+      <span class="node" data-steps="seedstart">seed: the friend</span><span class="arrow">→</span>
+      <span class="node" data-steps="record">record</span><span class="arrow">→</span>
+      <span class="node" data-steps="upload submit access">submit</span></div>
+  </div>
+  <div id="count"></div>
+</div>
+
+<h2>Three decisions before you start</h2>
+<div class="card warn"><b>1. Keep <code>calendar.events</code>, or ask for less?</b> Google can ask why a narrower scope does not work. The app needs to read events on every calendar that you show (also a shared one) and to create one event. The pair <code>calendar.events.readonly</code> + <code>calendar.events.owned</code> does that with less: no edit rights on calendars that you do not own. The justification below argues for <code>calendar.events</code> (one scope, one line on the consent screen). If you prefer the pair, tell an agent before you record: it is a small change in <code>core/google.js</code> <code>SERVICES</code>, and the consent screen in the video must show the scopes that you submit.</div>
+<div class="card warn"><b>2. The staging redirect URI on the production client.</b> Google's OAuth policy asks for a separate project for each deployment tier, and says that a production client must not hold test redirect URIs. The client now has <code>https://staging.opportune.club/…</code> and <code>http://localhost:3400/…</code>. The video must show the client id of the project that is verified, so record on staging with this client, then take the two test redirect URIs out of the client before you submit (the last step below). Later, make a client in a dev project for localhost and staging.</div>
+<div class="card warn"><b>3. A second project for Gmail is a grey area.</b> Google's pages do not forbid it, and do not clearly allow it. The risk: a reviewer sees that the same app asks for Gmail from an unverified project. It is honest to say so if they ask: Gmail is in testing with friends, under the 100-user limit, until its own review. If you prefer no risk, set <code>GOOGLE_SERVICES=calendar,contacts</code> on production during the review, and Gmail stays off there (the app-password way still works).</div>
+
+<h2>Checklist: Malcolm must</h2>
+<div id="steps">
+
+<h3>The staging node</h3>
+<div class="step" data-id="dns"><input type="checkbox" id="c-dns"><label for="c-dns">Add the DNS record on Cloudflare</label>
+  <div class="body">Zone <code>opportune.club</code> → DNS → Add record: type <code>A</code>, name <code>staging</code>, IPv4 <code>157.230.169.110</code>, proxy status <b>DNS only</b> (grey cloud, as the apex record is), TTL Auto. Caddy gets its certificate straight from Let's Encrypt, and that fails behind the orange cloud.</div></div>
+<div class="step" data-id="deploy"><input type="checkbox" id="c-deploy"><label for="c-deploy">Deploy staging</label>
+  <div class="body">From the repository, after the DNS record resolves (<code>dig +short staging.opportune.club</code>):
+  <pre>deploy/deploy.sh --staging 157.230.169.110</pre>
+  It ships git HEAD to <code>/opt/opportune-staging</code>, starts the unit <code>opportune-staging</code> on port 3401, and adds a Caddy site. It does not touch production. It ends with the health line of the staging node. Not tested on the real box yet: read the output.</div></div>
+<div class="step" data-id="check"><input type="checkbox" id="c-check"><label for="c-check">Look at staging</label>
+  <div class="body"><a href="https://staging.opportune.club/">staging.opportune.club</a> shows the home page, <a href="https://staging.opportune.club/privacy">/privacy</a> shows the new Google section, and <a href="https://opportune.club/">opportune.club</a> still works. Logs: <code>ssh root@157.230.169.110 journalctl -u opportune-staging -f</code>.</div></div>
+
+<h3>The privacy address</h3>
+<div class="step" data-id="mail"><input type="checkbox" id="c-mail"><label for="c-mail">Cloudflare Email Routing for privacy@opportune.club</label>
+  <div class="body">Zone <code>opportune.club</code> → Email → Email Routing → enable (Cloudflare adds the MX and SPF records; the zone has no MX records now, and <code>mail.opportune.club</code> for Resend is a different name and stays as it is). Add the custom address <code>privacy@opportune.club</code> → your inbox, and confirm the destination address. Send a test mail.</div></div>
+<div class="step" data-id="mailenv"><input type="checkbox" id="c-mailenv"><label for="c-mailenv">Only if you want another address: set PRIVACY_EMAIL</label>
+  <div class="body"><code>/privacy</code> names <code>privacy@opportune.club</code>. Another address: add <code>PRIVACY_EMAIL=…</code> to <code>.env</code> and deploy. Tick this when the address on the page gets mail.</div></div>
+
+<h3>Google Cloud console, project opportune-club</h3>
+<div class="step" data-id="search"><input type="checkbox" id="c-search"><label for="c-search">Verify opportune.club in Google Search Console</label>
+  <div class="body"><a href="https://search.google.com/search-console">Search Console</a> → add the domain property <code>opportune.club</code> → put the TXT record it gives you on Cloudflare. Use the Google account that owns the Cloud project.</div></div>
+<div class="step" data-id="branding"><input type="checkbox" id="c-branding"><label for="c-branding">Branding</label>
+  <div class="body">Google Auth Platform → Branding: app name <code>opportune</code>, your support email, the logo (<code>web/icon-512.png</code>), home page <code>https://opportune.club</code>, privacy policy <code>https://opportune.club/privacy</code>, authorised domain <code>opportune.club</code>. Audience: External, In production. Publish the branding first: Google wants a published branding before the data access request.</div></div>
+<div class="step" data-id="scopes"><input type="checkbox" id="c-scopes"><label for="c-scopes">Data access: exactly these scopes</label>
+  <div class="body"><code>openid</code>, <code>userinfo.email</code>, <code>userinfo.profile</code>, <code>…/auth/calendar.events</code>, <code>…/auth/calendar.calendarlist.readonly</code>, <code>…/auth/contacts</code>. <b>Not</b> <code>gmail.readonly</code>: take it out if it is there. The Calendar API and the People API stay enabled.</div></div>
+
+<h3>Gmail on a client of its own</h3>
+<div class="step" data-id="gmailproject"><input type="checkbox" id="c-gmailproject"><label for="c-gmailproject">Make the second Google Cloud project and its OAuth client</label>
+  <div class="body">A new project (for example <code>opportune-gmail</code>). Enable the Gmail API. Google Auth Platform: app name <code>opportune</code>, External, publishing status <b>In production</b> (not Testing: in Testing every permission ends after 7 days). Data access: <code>gmail.readonly</code>. Do not send it for verification now. Clients → Web application, redirect URIs <code>https://opportune.club/auth/google/callback</code> and, for the later Gmail video, <code>https://staging.opportune.club/auth/google/callback</code>.</div></div>
+<div class="step" data-id="gmailenv"><input type="checkbox" id="c-gmailenv"><label for="c-gmailenv">Put the Gmail client in .env and deploy production</label>
+  <div class="body">Add <code>GOOGLE_GMAIL_CLIENT_ID=…</code> and <code>GOOGLE_GMAIL_CLIENT_SECRET=…</code> to <code>.env</code>, then <code>deploy/deploy.sh 157.230.169.110 opportune.club</code> (then commit and push, as always). From then on the main client never asks for Gmail. People who connected Gmail before see "Connect Gmail again" in Sources, once. Do this before you submit: a reviewer who tries production must not see Gmail on the main consent screen.</div></div>
+
+<h3>The demo Google account</h3>
+<div class="step" data-id="account"><input type="checkbox" id="c-account"><label for="c-account">Make the account "Dana Demo"</label>
+  <div class="body">A new Google account, name <b>Dana Demo</b>, language English (United States). No 2-step verification (Google asks for that if a reviewer gets the account). Use a fresh Chrome profile signed in to only this account.</div></div>
+<div class="step" data-id="calendar"><input type="checkbox" id="c-calendar"><label for="c-calendar">Put four events in its Google Calendar</label>
+  <div class="body">On the main calendar, on the day you record (day 0). Titles exactly as written:
+  <table><thead><tr><th>Title</th><th>When</th><th>Where</th><th>Why</th></tr></thead><tbody>
+    <tr><td><b>Deep work</b></td><td>day 0, from the hour before you record to two hours after</td><td></td><td>You are busy now: Home says "At Deep work until …".</td></tr>
+    <tr><td><b>porchlight: tea on the porch</b></td><td>day 1, 16:00 to 18:00</td><td></td><td>A title that starts with "porchlight" is a porchlight block: Schedule shows it "from your calendar".</td></tr>
+    <tr><td><b>Board games night</b></td><td>day 2, 19:00 to 22:00</td><td>Mission Dolores, San Francisco</td><td>The seed gives Eileen the same event: "both going".</td></tr>
+    <tr><td><b>Dentist</b></td><td>day 3, 10:00 to 11:00</td><td></td><td>One more busy time.</td></tr>
+  </tbody></table></div></div>
+<div class="step" data-id="contacts"><input type="checkbox" id="c-contacts"><label for="c-contacts">Put four contacts in its Google Contacts</label>
+  <div class="body"><table><thead><tr><th>Name</th><th>Email / phone</th><th>Star or label</th><th>Why</th></tr></thead><tbody>
+    <tr><td><b>Sam Rivera</b></td><td>sam.rivera@example.com, +1 415 555 0142</td><td>★ starred</td><td>Shows as "not on opportune", then joins on cue. The email address must be exactly this.</td></tr>
+    <tr><td><b>Priya Nair</b></td><td>priya.nair@example.com</td><td>★ starred</td><td>Stays "not on opportune".</td></tr>
+    <tr><td><b>Jo Alvarez</b></td><td>jo.alvarez@example.com</td><td>label <b>Climbing</b></td><td>A label counts too.</td></tr>
+    <tr><td><b>Lee Dental Office</b></td><td>+1 415 555 0177</td><td>none</td><td>No star and no label: it does not show in People.</td></tr>
+  </tbody></table>
+  Do not add Eileen Park: the video saves her to the contacts.</div></div>
+
+<h3>Seed, record, submit</h3>
+<div class="step" data-id="seedstart"><input type="checkbox" id="c-seedstart"><label for="c-seedstart">Seed the friend on staging</label>
+  <div class="body"><pre>docs/google-verification/seed.sh start</pre>
+  It makes <b>Eileen Park</b> on the staging node (on opportune, "call me" on for 8 hours) and prints the invite link for the demo account. Run it again on the day you record if more than 8 hours passed: it keeps the same friend and link.</div></div>
+<div class="step" data-id="record"><input type="checkbox" id="c-record"><label for="c-record">Record the video</label>
+  <div class="body">Follow the shot list below. Record between 08:00 and 23:00 (nudges wait during quiet hours). Two commands run during the recording, off screen: <code>docs/google-verification/seed.sh plans</code> and <code>docs/google-verification/seed.sh join</code>. Rehearse once first: <code>seed.sh status</code> says what the node has read.</div></div>
+<div class="step" data-id="upload"><input type="checkbox" id="c-upload"><label for="c-upload">Upload to YouTube as Unlisted</label>
+  <div class="body">YouTube Studio → Visibility: Unlisted. Check the link in a private window.</div></div>
+<div class="step" data-id="submit"><input type="checkbox" id="c-submit"><label for="c-submit">Take out the test redirect URIs, then submit</label>
+  <div class="body">Clients → the web client: remove <code>https://staging.opportune.club/auth/google/callback</code> and <code>http://localhost:3400/auth/google/callback</code> (decision 2; staging sign-in stops until you add a dev client). Data access → paste the justifications below and the YouTube link → Submit for verification.</div></div>
+<div class="step" data-id="access"><input type="checkbox" id="c-access"><label for="c-access">When Google writes: give the reviewers a way in</label>
+  <div class="body">opportune is invite-only, so answer Google's email with the text under "Reviewer access" below and a fresh invite link from production (the app → People → + Invite). Sensitive scopes: Google says up to 10 days.</div></div>
+</div>
+
+<h2>The video: shot list and narration</h2>
+<p>One take if you can, 4 to 6 minutes. Chrome, English, the demo account's profile, the address bar in view, the window wide enough to read the address. Speak the lines or put them on screen as text. Pictures are from a rehearsal on a local node with a stand-in Google (Gmail was on there; on staging the Google card shows Calendar and Contacts only).</p>
+<table data-pid="shots">
+<thead><tr><th>#</th><th>On screen</th><th>Say</th><th></th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Open <code>https://opportune.club</code>. Scroll the home page. Click <b>Privacy</b> at the bottom. Scroll to "Google data in particular".</td><td class="say">This is opportune. It helps friends notice easy chances to meet. The home page says what it does and links to the privacy policy, which says how Google data is used.</td><td></td></tr>
+<tr><td>2</td><td>Open the invite link from <code>seed.sh start</code> (on staging.opportune.club). Click <b>Continue with Google</b>. Pick Dana Demo. Back in the app.</td><td class="say">This demo runs on our staging server. It is the same app and the same OAuth client. opportune is invite-only, so I open an invite from a friend and sign in with Google. Sign-in asks only for my name, email address and picture.</td><td></td></tr>
+<tr><td>3</td><td><b>Settings → Sources</b>. The Google card. Click <b>Connect Google</b>.</td><td class="say">Calendar and Contacts are separate sources. I connect them here. The app says what each one reads and writes.</td><td></td></tr>
+<tr><td>4</td><td>Google's page "Google hasn't verified this app" → <b>Advanced</b> → <b>Go to opportune (unsafe)</b>. Then the consent screen. Stop here. Show the language at the bottom left: <b>English</b>. Click in the address bar and move to <code>client_id=</code> so the client id is in view. Show the app name and the three permissions. Tick all boxes. <b>Continue</b>.</td><td class="say">The app is not verified yet, so Google shows this warning first. This is the consent screen, in English. The address bar shows our OAuth client id. The app is named opportune. It asks for three things: see and edit calendar events, see the list of my calendars, and see and edit my contacts. I can untick each one.</td><td></td></tr>
+<tr><td>5</td><td>Back in the app: the banner "Google Calendar, Contacts connected". Wait up to a minute, reload: "last checked just now".</td><td class="say">The first read takes up to a minute.</td><td><img src="img/2-sources.png" alt="Sources: the Google card"></td></tr>
+<tr><td>6</td><td><b>Home</b>: "At Deep work until …", and under Scheduled: "Porchlight, tomorrow 4–6pm, from your calendar". Open <b>what it's based on</b>. Then Google Calendar in a second tab: the same events. Then <b>Schedule</b> (Home → All).</td><td class="say">Calendar, read. opportune reads my events to know when I am busy: now it says I am at Deep work. An event whose title starts with "porchlight" becomes a porchlight time that my friends can see. It reads the list of my calendars to read only the calendars that I show in Google Calendar.</td><td><img src="img/9-home-joined.png" alt="Home"><br><img src="img/10-schedule.png" alt="Schedule"></td></tr>
+<tr><td>7</td><td>Off screen: <code>seed.sh plans</code>. Reload. <b>Nudges</b>: "Eileen Park and Dana Demo are both going to Board games night".</td><td class="say">My friend Eileen has the same event on her calendar. opportune tells us both that we go to the same thing. That is the main use of the calendar: plans that friends share.</td><td></td></tr>
+<tr><td>8</td><td>Nudges: "Walk with Eileen at Dolores Park…" → <b>I'm in</b> → <b>Add to Google Calendar</b> → the sheet → <b>Add</b>. The note "✓ Added to your Google Calendar" → <b>Open it in Google Calendar</b>: the event, with "Added by opportune."</td><td class="say">Calendar, write. When I say yes to a plan, I can put it on my calendar. opportune creates one event, only on this tap. It adds no guests and sends no invitations. It never changes or deletes my events.</td><td><img src="img/5-calendar-added.png" alt="Added to Google Calendar"></td></tr>
+<tr><td>9</td><td><b>People</b>: "Not on opportune yet": Sam Rivera, Priya Nair, Jo Alvarez. Then contacts.google.com in a second tab: the two stars and the label; Lee Dental Office has none and is not in People.</td><td class="say">Contacts, read. My starred and labelled contacts show as friends who are not on opportune yet. I can invite them. Contacts with no star and no label do not show.</td><td></td></tr>
+<tr><td>10</td><td>Off screen: <code>seed.sh join</code>. Reload. <b>Home</b>: "Sam Rivera joined opportune. Link your accounts?". <b>People</b>: Sam is no longer "not on opportune".</td><td class="say">Sam signs up with the email address that is in my contacts. opportune knows that it is the same person, and asks us both before it links us. That is why it reads the email addresses of my contacts.</td><td><img src="img/9-home-joined.png" alt="Sam Rivera joined"></td></tr>
+<tr><td>11</td><td><b>People</b> → Eileen Park → <b>Save to my Google contacts</b>. The note "✓ Saved to your Google contacts" → <b>Open it in Google Contacts</b>: Eileen Park with her phone number.</td><td class="say">Contacts, write. Eileen is a friend I met through opportune. I save her to my Google contacts with one tap. opportune creates one contact, only on this tap. It never deletes a contact.</td><td><img src="img/7-contact-saved.png" alt="Saved to Google contacts"></td></tr>
+<tr><td>12</td><td><b>Settings → Sources</b> → <b>Disconnect all of Google</b> → confirm. People: the contacts are gone. Then <code>myaccount.google.com/permissions</code>: opportune has no access.</td><td class="say">I can disconnect at any time. opportune deletes what it read, and gives the permission back to Google.</td><td></td></tr>
+</tbody></table>
+<p class="muted">The nudge texts in shots 7 and 10 are plain ("Eileen Park and Dana Demo are both going…") because the seed uses no AI model. Reload the page after each seed command: the app refreshes by itself only once a minute.</p>
+
+<h2>Justification text for the console</h2>
+<p>One box for each scope. Each says what the scope is for and why a narrower scope does not work.</p>
+
+<h3>…/auth/calendar.events <button class="copy" data-copy="j-events">Copy</button></h3>
+<div class="just" id="j-events">opportune helps friends notice easy chances to meet. It needs to read the user's calendar events and to create one event when the user asks.
+
+Read: opportune reads the events (title, time, place, description, guests, the user's own answer) on the calendars that the user shows in Google Calendar, from 30 days back to 60 days ahead. It uses them for three features that the user sees in the app: (1) Home shows whether the user is busy or free now ("At Deep work until 3 PM"), and friends that the user allows can ask "are you free?". (2) When the user and a friend have the same event, both are told ("you are both going to Board games night"). (3) An event whose title starts with "porchlight" or "call me" becomes a time when friends are welcome, shown on the Schedule screen.
+
+Write: when the user says yes to a plan and taps "Add to Google Calendar", opportune creates one event on the user's primary calendar. It adds no guests and sends no notifications. It never edits or deletes an event.
+
+Why a narrower scope does not work: calendar.events.readonly cannot create the event. calendar.events.owned cannot read events on calendars that other people share with the user (a partner's or a group's calendar), and shared plans are the core of the app. calendar.freebusy and calendar.events.freebusy give no titles and no guests, so "you both go to the same event" and the "porchlight" titles cannot work. calendar.app.created would put the user's plans on a separate calendar that they do not look at.</div>
+
+<h3>…/auth/calendar.calendarlist.readonly <button class="copy" data-copy="j-list">Copy</button></h3>
+<div class="just" id="j-list">opportune reads the list of the user's calendars to learn which calendars the user shows (selected) in Google Calendar, and each calendar's time zone. It then reads events only from those calendars, so a calendar that the user hides in Google Calendar is not read. The time zone is needed to place all-day events. It is read only: opportune never adds or removes a calendar. No narrower scope gives the list of calendars; without it the app could read only the primary calendar and would miss shared calendars that the user shows.</div>
+
+<h3>…/auth/contacts <button class="copy" data-copy="j-contacts">Copy</button></h3>
+<div class="just" id="j-contacts">opportune needs to read the user's contacts and to save one contact when the user asks.
+
+Read: opportune reads the user's contacts (names, nicknames, email addresses, phone numbers, photos, starred state and labels) for three features that the user sees in the app: (1) Starred and labelled contacts show in the People list as friends who are "not on opportune yet", and the user can invite them. (2) When someone signs up with an email address or phone number that is in the user's contacts, the app tells the user that their contact joined and asks both people before it links them. (3) When a contact is on the guest list of one of the user's events, the user is told.
+
+Write: when the user taps "Save to my Google contacts" on a friend in the app, opportune creates one contact with that friend's name, email addresses and phone number, or adds the missing details to the contact that the user already has for them. It never deletes a contact and changes nothing without that tap.
+
+Why a narrower scope does not work: contacts.readonly cannot create or update a contact, and there is no create-only scope for contacts. contacts.other.readonly covers only the automatically saved "Other contacts", not the user's own contact list, stars or labels.</div>
+
+<h3>Reviewer access (your answer to Google's email) <button class="copy" data-copy="j-access">Copy</button></h3>
+<div class="just" id="j-access">opportune is invite-only, so a new account needs an invite link. Please use this one: [PASTE A FRESH INVITE LINK FROM https://opportune.club]
+
+1. Open the link and choose "Continue with Google".
+2. In the app, open Settings, then Sources, and choose "Connect Google".
+3. Calendar: Home shows your current event; an event titled "porchlight: tea" shows on the Schedule screen (Home → All).
+4. Contacts: starred contacts show under People as "Not on opportune yet".
+5. "Disconnect all of Google" on the Sources screen removes the data and the permission.
+
+The home page is https://opportune.club and the privacy policy is https://opportune.club/privacy.</div>
+
+<h2>The second video, later: Gmail</h2>
+<p class="muted">An outline only. Finish it when you plan the Gmail submission: <code>gmail.readonly</code> is a restricted scope, so Google also wants a security assessment (CASA) each year.</p>
+<ul>
+  <li>Staging: take <code>GOOGLE_SERVICES</code> out of <code>deploy/staging.env</code>, put the Gmail client in <code>.env.staging</code>, deploy staging.</li>
+  <li>Demo account: from another Google account, make a Calendar event "Rooftop dumplings" three days ahead and invite Dana Demo. Google sends her the mail "Invitation: Rooftop dumplings @ …". Do not answer it.</li>
+  <li>Shots: home page and privacy link; sign in; Connect Google; the first consent (Calendar, Contacts); the page "One more step: Gmail"; Google's warning; the Gmail consent in English with the Gmail project's client id in the address bar; the event from the invitation mail in the app with its guest; the Sources card says "Never sends or changes mail"; Disconnect Gmail.</li>
+</ul>
+<p><img src="img/1-next.png" alt="One more step: Gmail" style="width:220px;border-radius:10px;border:1px solid var(--line)"></p>
+</main>
+<script>
+  const KEY = 'opportune-google-verification-v1'
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}')
+  const steps = [...document.querySelectorAll('.step')]
+  const paint = () => {
+    for (const s of steps) s.classList.toggle('checked', s.querySelector('input').checked)
+    for (const n of document.querySelectorAll('.node[data-steps]')) {
+      const ids = n.dataset.steps.split(' '), done = ids.filter(id => saved[id]).length
+      n.classList.toggle('done', done === ids.length)
+      n.classList.toggle('part', done > 0 && done < ids.length)
+    }
+    const n = steps.filter(s => saved[s.dataset.id]).length
+    document.getElementById('count').textContent = `${n} of ${steps.length} steps done. Ticks are kept in this browser.`
+  }
+  for (const s of steps) {
+    const box = s.querySelector('input')
+    box.checked = !!saved[s.dataset.id]
+    box.onchange = () => { saved[s.dataset.id] = box.checked; localStorage.setItem(KEY, JSON.stringify(saved)); paint() }
+  }
+  for (const b of document.querySelectorAll('.copy')) b.onclick = async () => { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy' }, 1500) }
+  paint()
+</script>
+</body>
+</html>

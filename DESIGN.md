@@ -447,7 +447,8 @@ Deterministic. Runs on observation insert (`on: ['location']`) or cron.
 Emits `Opportunity { kind, participants, evidence: Observation[], expiresAt, effort?, score? }`.
 Triggers prefilter friends with the told person's circle policy (`ctx.circles.friendsFor`), dropping only `never`.
 No LLM calls in triggers. v1 triggers: `nearby`, `coAttendance`, `porchlightProximity` (per household, see Households), `callMe`,
-`eventInterest` (emits candidates; the Judge does the taste reasoning).
+`eventInterest` (one candidate for each event the person said yes to and is not away for; the Judge decides and writes, and may not
+invent a reason: see the header of `triggers/eventInterest/index.js`, `core/away.js`, `core/events.js`).
 
 **Drive-by isn't drop-in, but cars exist.** A fix is "in a vehicle" when its speed is >= 5 m/s or the
 phone's motion state in force (within 10 min) is driving/transit (`core/motion.js`). `nearby` never fires

@@ -111,6 +111,7 @@ export function makeLlm(env, db = null) {
 
   return {
     enabled: !!client,
+    models: { judge: judgeModel, agent: agentModel },
     // Plain completion. Returns text.
     async complete({ system, messages, model, maxTokens = 1024 }, meta) {
       if (!client) { L.warn('no ANTHROPIC_API_KEY; returning stub'); return '' }

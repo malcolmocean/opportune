@@ -4,7 +4,8 @@ import { uid, now } from './db.js'
 // Full traces of LLM steps, so a decision can be audited later: was it the prompt or the data? Could a smaller model
 // do it? One llm_traces row per call: the process, the prompt version, the system prompt's sha (the text itself is kept
 // once in kv prompt:<sha>), the model, the full input and output, any error, and the person's rating of the result.
-// (The Judge keeps its calls as decisions and the webhook source on its delivery rows; new LLM steps use this.)
+// (The Judge's calls are here too, process 'judge', with decisions.trace_id pointing at them. The webhook source keeps
+// its own on its delivery rows.)
 export const sha = text => createHash('sha256').update(text).digest('hex').slice(0, 16)
 
 export function makeTraces(db) {

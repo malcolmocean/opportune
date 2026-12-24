@@ -7,6 +7,7 @@
 // people (e.g. Maps-sharing contacts). Matches 2-4 are emitted as single-participant
 // opportunities addressed to the owner only, so the Judge's relationship gate passes.
 import { normName } from '../../core/people.js'
+import { myStatus, isHoliday } from '../../core/events.js'
 
 const MAX_OFFSYSTEM_PER_EVENT = 5
 const ABSENT = new Set(['declined', 'cancelled'])
@@ -18,6 +19,8 @@ export default {
   run(ctx, { observation: o, person }) {
     const ev = o.data
     if (!ev || new Date(o.at) < new Date()) return []
+    // a public holiday is on every subscriber's calendar, and an event I said no to is not one I go to
+    if (isHoliday(o) || myStatus(o) === 'declined') return []
     const out = []
     // shadow people aren't on the system; they're handled as guest-list matches below
     const friends = ctx.people.friendsOf(person.id).filter(f => !isShadow(f))

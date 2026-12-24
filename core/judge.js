@@ -5,6 +5,7 @@ import { llmClock, localizeDates, nextLocalHour } from './time.js'
 import { log } from './log.js'
 import { withoutContactDetails } from './llm.js'
 import { VERDICTS, effortOf } from './circles.js'
+import { awayAt } from './away.js'
 const L = log('judge')
 
 // One LLM call per opportunity. Deterministic gates first (quiet hours, daily cap, the
@@ -12,6 +13,10 @@ const L = log('judge')
 // including suppress, is a Decision row so it can be reviewed and rated.
 // Circle policy (core/circles.js) gives 'never' (a gate), 'feed-only' (logged without an LLM
 // call: it can show in the home feed, it never nudges) or 'nudge' (the model decides).
+// Each model call is kept whole in llm_traces (core/traces.js; decisions.trace_id points at it): what went in, what came
+// out. A wrong nudge is then traceable to the prompt or to the data, and a smaller model can be tried on the same input.
+// Bump PROMPT_VERSION when the system prompt changes in meaning.
+export const PROMPT_VERSION = 'judge-2'
 export function makeJudge(db, ctx) {
   const J = {
     async consider(opp) {
@@ -37,14 +42,14 @@ export function makeJudge(db, ctx) {
           verdict.actions = verdict.actions?.length ? verdict.actions : defaultActions(opp)
           verdict.reasoning = `${verdict.reasoning || ''} (nobody to ask; nudged instead)`.trim()
         }
-        const d = J.record(personId, opp, verdict.verdict, verdict.reasoning)
+        const d = J.record(personId, opp, verdict.verdict, verdict.reasoning, verdict.traceId)
         if (verdict.verdict === 'nudge') {
           await ctx.nudges.send(personId, { text: verdict.text, actions: verdict.actions || [], decisionId: d.id, expiresAt: opp.expires_at, urgent: isUrgent(opp) }, { from: other })
         } else if (verdict.verdict === 'ask' && verdict.ask) {
           // ask the other participant's agent first, then nudge with the answer
           const ans = await ctx.query.ask({ from: personId, to: other, kind: verdict.ask.kind || 'availability', text: verdict.ask.text, context: opp.summary })
           const follow = await J.decide(person, opp, { circlePolicy: policy, askedKind: verdict.ask.kind, answer: ans })
-          const d2 = J.record(personId, opp, follow.verdict, `after asking ${J.nameOf(other)} (${ans.answer}): ${follow.reasoning}`)
+          const d2 = J.record(personId, opp, follow.verdict, `after asking ${J.nameOf(other)} (${ans.reason === 'not permitted' ? 'may not say' : ans.answer}): ${follow.reasoning}`, follow.traceId)
           if (follow.verdict === 'nudge') await ctx.nudges.send(personId, { text: follow.text, actions: follow.actions || [], decisionId: d2.id, expiresAt: opp.expires_at, urgent: isUrgent(opp) }, { from: other })
         }
       }
@@ -99,18 +104,26 @@ export function makeJudge(db, ctx) {
       const others = opp.participants.filter(p => p !== person.id).map(id => {
         const p = ctx.people.get(id), r = ctx.people.rel(person.id, id)
         // myCircles: the person's own private circles for this friend (never the friend's circles for the person)
-        return { id, name: p?.display_name, tier: r?.tier, myCircles: ctx.circles.of(person.id, id).map(c => c.name), note: r?.note, story: p?.story || null }
+        const linkedDaysAgo = r?.created_at ? Math.max(0, Math.floor((Date.now() - new Date(r.created_at)) / 864e5)) : null
+        return { id, name: p?.display_name, tier: r?.tier, myCircles: ctx.circles.of(person.id, id).map(c => c.name), note: r?.note, story: p?.story || null, linkedDaysAgo }
       })
       const recent = db.all(`select n.text, n.response, n.created_at from nudges n where n.person_id = ? order by created_at desc limit 8`, person.id)
       const ratings = db.all(`select d.verdict, d.reasoning, d.rating, d.rating_note, o.summary from decisions d left join opportunities o on o.id = d.opportunity_id where d.person_id = ? and d.rating is not null order by d.rated_at desc limit 12`, person.id)
       const myNow = ctx.observations.recent(person.id, { limit: 6 })
+      const eventAt = eventTime(opp)
+      const away = eventAt ? awayAt(ctx, person, eventAt) : null
       const system = `You are the judgement layer of "opportune", a system that helps friends spend time together at low marginal cost.
 You decide, for ONE person, whether a detected opportunity is worth a nudge right now.
 The person's time and attention are precious: a bad nudge costs trust, a missed great one costs a hangout. Err toward quiet for low-value or ambiguous, but do not be timid about genuinely good, time-sensitive ones.
 Never reveal one participant's private settings (travel willingness, notes) to another. The nudge text goes to the person named below only.
-Write nudge text in a warm, brief, slightly playful voice. One or two sentences. Include the concrete fact (who/where/when). Suggest the cheapest action.
+Write nudge text in a plain, brief voice. Dry humour is fine; enthusiasm is not. One or two sentences. Include the concrete fact (who/where/when). Offer the cheapest action as something to consider, never as something they should do.
+Say only what the evidence shows. Do not say or hint that a friend would love something, suits it, or is "perfect" or "a natural fit" for it, and do not guess what a friend is like. The one exception is a specific fact in the evidence (the friend's own words, a clearly similar event they went to): then name that fact, and no more. Words that two calendars share are how the opportunity was found; they are not a fact about anyone's taste. Do not quote a friend's calendar entries. Do not sell ("takes ten seconds", "don't miss").
+When something that matters is not known (may guests bring others? is the friend free?), say so in a few words or stay quiet. Never fill the gap with a guess.
+"trackRecord" counts the nudges of this kind you have sent this person and how they answered. While saidYes is 0 you have earned no confidence with this kind: write a tentative first try that knows it may be off, and say what you see, not what you conclude. For example: "Testing, is this thing on? 🎤 You have 3 friends linked (Ana, Ben, Cy) and a Partiful coming up: Spring potluck on Sat. Consider inviting one of them?" Drop the tentative register only when a specific fact makes the case obvious. Vary the wording; do not reuse the example's opening line when recentNudgesSent already has it.
+"personAwayThen" is where the person will be at the time of the event, from the flights on their calendar; "calendarAroundThen" has the long entries on their calendar around that time (a trip name, "OOO"). If they will be away then, an opportunity that needs them at the event is moot: suppress, unless the event is online or clearly where they will be. An event whose place is hidden or missing is taken to be near their home.
+For kind eventInterest (ask a friend along to an event): evidence.myStatus is the person's own answer to the event. evidence.guestsMayInvite says if they host it, or what the description says about bringing others. When it is "not known" the person may not be free to invite anyone: for a private gathering at someone's home lean to suppress; otherwise say plainly that it depends on the host. evidence.alsoLinked names the person's other linked friends who are not on the event; name them as options when you have no fact that picks one friend. overlappingTokens and fMatchedEventCount are weak signals.
 All times you see are on the person's local clock; "clock" says what time it is now for them.
-Verdicts: "suppress" (log only), "nudge" (send text now), "ask" (first ask the other participant's agent a question of kind availability|dropin|plans, then decide). When otherParticipants is empty there is nobody to ask: choose suppress or nudge.
+Verdicts: "suppress" (log only), "nudge" (send text now), "ask" (first ask the other participant's agent a question of kind availability|dropin|plans, then decide). When otherParticipants is empty there is nobody to ask: choose suppress or nudge. An answer whose reason is "not permitted" means the friend's agent may not say: it is neither a yes nor a no.
 Each participant's "story" is plain text they wrote about what they are generally up for and when (free weeknights, hates calls, Saturday mornings are family). It is not private; weigh it for both the person and the others.
 "circlePolicy" is what the person set for this kind of opportunity with these friends: the effort it asks of them (very-cheap | cheap | some) and their circles. You only see opportunities it allows a nudge for; it allows, it does not require. Circle names are the person's own words for how they group friends ("Seek out", "Happy to see", "neighbours"); read them as a hint of how much they want to see this friend. They are private: never mention a circle name in the nudge text.
 Evidence may carry arrivedBy: "car" on a location: that person is in or just out of a car near the place, so say so and expect a shorter, more deliberate visit than a passer-by on foot.
@@ -122,18 +135,36 @@ Past ratings from this person on your earlier calls are the strongest signal of 
         personsRecentObservations: myNow.map(o => ({ kind: o.kind, at: o.at, data: o.data })),
         recentNudgesSent: recent,
         pastRatings: ratings,
+        trackRecord: J.trackRecord(person.id, opp.kind),
+        ...(eventAt ? { personAwayThen: away ? { place: away.place, since: away.since, until: away.until, basis: away.basis } : null, calendarAroundThen: calendarAround(ctx, person.id, eventAt) } : {}),
         ...extra,
         clock: llmClock(person.tz),
         output: { verdict: 'suppress|nudge|ask', reasoning: 'one sentence', text: 'nudge text if nudge', actions: [{ key: 'yes', label: 'On it' }, { key: 'no', label: 'Not now' }], ask: { kind: 'availability', text: 'question for the other agent' } },
       }
       // no email addresses or phone numbers go to the model (guests of calendar events, contacts): core/llm.js
-      const out = await ctx.llm.json({ system, messages: [{ role: 'user', content: JSON.stringify(withoutContactDetails(localizeDates(user, person.tz)), null, 1) }] }, { personId: person.id, process: 'judge' })
-      if (!out?.verdict) return { verdict: 'suppress', reasoning: 'model returned nothing parseable' }
+      const input = JSON.stringify(withoutContactDetails(localizeDates(user, person.tz)), null, 1)
+      const t0 = Date.now()
+      let out = null, error = null
+      try { out = await ctx.llm.json({ system, messages: [{ role: 'user', content: input }] }, { personId: person.id, process: 'judge' }) } catch (e) { error = e }
+      let traceId = null
+      try {
+        traceId = ctx.traces?.save({ personId: person.id, process: 'judge', promptVersion: PROMPT_VERSION, system, model: ctx.llm.models?.judge || null, input, output: out,
+          error: error ? (error.message || String(error)) : out?.verdict ? null : 'nothing parseable', durationMs: Date.now() - t0 })?.id || null
+      } catch (e) { L.warn('could not save the trace:', e.message) }
+      if (error) throw error
+      if (!out?.verdict) return { verdict: 'suppress', reasoning: 'model returned nothing parseable', traceId }
       if (out.verdict === 'nudge' && !out.actions?.length) out.actions = defaultActions(opp)
-      return out
+      return { ...out, traceId }
     },
-    record(personId, opp, verdict, reasoning) {
+    // Nudges of this kind that this person got from the Judge, and how they answered. saidYes 0: nothing earned yet.
+    trackRecord(personId, kind) {
+      const rows = db.all(`select n.response from nudges n join decisions d on d.id = n.decision_id join opportunities o on o.id = d.opportunity_id where n.person_id = ? and o.kind = ?`, personId, kind)
+      const count = k => rows.filter(r => r.response === k).length
+      return { kind, nudgesOfThisKind: rows.length, saidYes: count('yes'), saidNotNow: count('no'), saidShouldNotHaveNudged: count('bad'), unanswered: rows.filter(r => !r.response).length }
+    },
+    record(personId, opp, verdict, reasoning, traceId = null) {
       const row = { id: uid(), person_id: personId, opportunity_id: opp.id, verdict, reasoning, created_at: now() }
+      if (traceId) row.trace_id = traceId
       db.insert('decisions', row)
       L.info(`${verdict} for ${personId}: ${reasoning?.slice(0, 100)}`)
       return row
@@ -154,6 +185,29 @@ Past ratings from this person on your earlier calls are the strongest signal of 
     suppressedSince(personId, sinceIso) { return J.reviewable(personId, sinceIso, { verdict: 'suppress', limit: 10 }) },
   }
   return J
+}
+
+// When the opportunity is about an event: the event's start. eventInterest keeps one object ({ event }), the others a list.
+const eventTime = opp => {
+  const ev = Array.isArray(opp.evidence) ? opp.evidence.find(e => e?.kind === 'event') : opp.evidence?.event
+  return ev?.at && !isNaN(new Date(ev.at)) ? new Date(ev.at).toISOString() : null
+}
+// The long entries on the person's calendar around a time (whole days, or 8 hours and more, within 2 days of it):
+// a trip name or "OOO" shows here. Titles and times only.
+const AROUND_MS = 2 * 864e5, LONG_MS = 8 * 3600e3
+function calendarAround(ctx, personId, atIso) {
+  const t = new Date(atIso).getTime()
+  const seen = new Set(), out = []
+  for (const e of ctx.observations.eventsIn(personId, new Date(t - AROUND_MS).toISOString(), new Date(t + AROUND_MS).toISOString())) {
+    const d = e.data || {}
+    if (!d.title || !e.until || (new Date(e.until) - new Date(e.at)) < LONG_MS || /holiday/i.test(d.calendar || '')) continue
+    const k = `${d.title}|${e.at}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push({ title: d.title, at: e.at, until: e.until })
+    if (out.length >= 8) break
+  }
+  return out
 }
 
 const defaultActions = () => [{ key: 'yes', label: 'On it' }, { key: 'no', label: 'Not now' }, { key: 'bad', label: "Shouldn't have bugged me" }]

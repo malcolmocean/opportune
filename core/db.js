@@ -275,6 +275,7 @@ create index if not exists source_deliveries_sc on source_deliveries(source_conf
 // Columns added after a table first shipped. `create table if not exists` leaves an existing table alone,
 // so each is checked against pragma table_info and added when missing. [table, column, definition]
 const MIGRATIONS = [
+  ['decisions', 'trace_id', 'text'],                        // the llm_traces row of the Judge's call (core/judge.js); null for a gate or the stub
   ['people', 'dropin_note', `text not null default ''`],
   ['people', 'story', `text not null default ''`],
   ['invites', 'max_uses', `integer not null default 1`],   // >1: a party link (one QR, many people)

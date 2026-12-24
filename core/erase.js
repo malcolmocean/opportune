@@ -140,6 +140,8 @@ export function makeErase(db, ctx) {
         const shas = sel('select distinct system_sha from llm_traces where system_sha is not null and person_id in (#)', list).map(r => r.system_sha)
 
         add('nudges', run('delete from nudges where id in (#)', nudges))
+        // the Judge's calls for those decisions: a friend's trace names this person too
+        add('llm_traces', run('delete from llm_traces where id in (select trace_id from decisions where trace_id is not null and id in (#))', decisions))
         add('decisions', run('delete from decisions where id in (#)', decisions))
         add('opportunities', run('delete from opportunities where id in (#)', opps))
         add('llm_traces', run('delete from llm_traces where person_id in (#)', list))
@@ -236,6 +238,7 @@ export function makeErase(db, ctx) {
           const decisions = sel('select id from decisions where opportunity_id in (#)', opps).map(r => r.id)
           const nudges = sel('select id from nudges where decision_id in (#)', decisions).map(r => r.id)
           out.nudges = run('delete from nudges where id in (#)', nudges)
+          run('delete from llm_traces where id in (select trace_id from decisions where trace_id is not null and id in (#))', decisions)
           out.decisions = run('delete from decisions where id in (#)', decisions)
           out.opportunities = run('delete from opportunities where id in (#)', opps)
           E.kv([], new Set([...opps, ...decisions, ...nudges]))

@@ -10,7 +10,11 @@
 // - A get-together (party site, or a title that names one) needs no match. Any other event needs F's event titles or a
 //   stated intent to share a word with its title. Titles only: descriptions are full of invite boilerplate, and a match
 //   on "open, help, location" says nothing.
+// - Any other event that has a guest list is a meeting somebody set up for those people (a coaching call, a 1:1): never
+//   a candidate. Nor is a whole-day marker ("Office"). What is left is a thing on my own calendar with no guests: a
+//   concert, a class, a climb.
 // - F is not on it already: not on the guest list (in any state, so also "asked by the host"), not on F's own calendar.
+// - F is not away then by F's own flights (the same rule as for P). F is skipped in silence.
 // The evidence says what is not known (may guests bring others?), so that the Judge does not make it up.
 import { normName } from '../../core/people.js'
 import { awayAt, reachableWhileAway } from '../../core/away.js'
@@ -26,7 +30,7 @@ const GOING = new Set(['going', 'maybe', 'hosting'])
 // generic words + calendar/address boilerplate that would otherwise match everything
 const STOP = new Set(`the and for with from that this you your our are was were will have has had not but all any can into out about after before over under than then them they their its who what when where how via per each also just some more most very new old
 http https www com org net event events ticket tickets rsvp doors show live night evening day time free join hosted presents featuring feat party meet meetup online zoom google calendar invite invitation reminder
-partiful luma weekly monthly annual edition
+partiful luma weekly monthly annual edition session sessions call chat checkin catchup intro office work home hours ooo busy focus hold block
 street blvd boulevard ave avenue road suite floor usa united states`.split(/\s+/))
 
 export default {
@@ -54,6 +58,7 @@ export default {
         const away = awayAt(ctx, p, e.at)
         if (away && !reachableWhileAway(e, away)) continue
         const social = isSocial(e)
+        if (!social && ((e.data.attendees || []).length || e.data.allDay || isAllDay(e, p.tz))) continue   // a meeting with its own guest list, or a whole-day marker ("Office")
         const eTokens = tokens(cleanTitle(e.data.title))
         const onIt = whoIsOnIt(ctx, p, e)
         const cands = []
@@ -61,6 +66,8 @@ export default {
           if (onIt(f)) continue   // coAttendance's job, or the host asked them already
           const s = score(eTokens, profiles.get(f.id))
           if (s.score < 1 && (!social || isShadow(f))) continue   // no match: only a get-together, and only someone who is on opportune
+          const fAway = awayAt(ctx, f, e.at)   // the friend's own flights: silence tells P nothing about where F is
+          if (fAway && !reachableWhileAway(e, fAway)) continue
           cands.push({ f, ...s })
         }
         if (!cands.length) continue

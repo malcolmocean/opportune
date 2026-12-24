@@ -272,3 +272,35 @@ test('someone who is not on opportune (a shadow) is no candidate without a match
   assert.deepEqual(opps[0].evidence.alsoLinked, [])
   assert.equal(opps[0].evidence.linkedNotOnIt, 1)
 })
+
+test('a meeting with its own guest list is no candidate, and "session" is no match', async () => {
+  const { ctx, jess, eileen, trigger } = await setup()
+  await ctx.observations.ingest(jess.id, 'test', [
+    ev('Jess / Yash coaching session', d(5), 1, { location: 'Zoom', rsvpStatus: 'going', attendees: [{ name: 'Jess' }, { name: 'Yash' }] }),
+    ev('Pottery wheel time', d(6), 2, { rsvpStatus: 'going', attendees: [{ name: 'Jess' }, { name: 'Studio' }] }),
+    ev('Drawing session', d(7), 2),
+  ])
+  await ctx.observations.ingest(eileen.id, 'test', [ev('Breathwork session', d(-10)), ev('Pottery wheel basics', d(-20))])
+  assert.deepEqual(trigger.runCron(ctx), [])
+})
+
+test('a whole-day marker and work words make nothing', async () => {
+  const { ctx, jess, eileen, trigger } = await setup()
+  const midnight = new Date(d(5)); midnight.setUTCHours(0, 0, 0, 0)
+  await ctx.observations.ingest(jess.id, 'test', [ev('Climbing trip', midnight, 24, { allDay: true }), ev('MJ office hours', d(6), 1)])
+  await ctx.observations.ingest(eileen.id, 'test', [ev('Climbing', d(-10)), ev('Office hours with Sam', d(-20))])
+  assert.deepEqual(trigger.runCron(ctx), [])
+})
+
+test('a friend who is away then by their own flights is skipped in silence', async () => {
+  const { ctx, jess, eileen, trigger } = await setup()
+  const flight = (title, from, start) => ev(title, start, 14, { location: from, rsvpStatus: 'going', attendees: [{ name: 'Eileen' }] })
+  await ctx.observations.ingest(eileen.id, 'test', [flight('Flight to Sydney (UA 829)', 'San Francisco SFO', d(2, 4)), flight('Flight to San Francisco (UA 830)', 'Sydney SYD', d(10, 2))])
+  await ctx.observations.ingest(jess.id, 'partiful', [
+    ev('Spring potluck', d(5), 4, { provider: 'partiful', url: 'https://partiful.com/e/pot', rsvpStatus: 'going' }),
+    ev('Welcome back dinner', d(12), 3, { provider: 'partiful', url: 'https://partiful.com/e/back', rsvpStatus: 'going' }),
+  ])
+  const opps = trigger.runCron(ctx).filter(o => o.primary === jess.id)
+  assert.deepEqual(opps.map(o => o.evidence.event.title), ['Welcome back dinner'])
+  assert.ok(!/Sydney|away|flight/i.test(JSON.stringify(opps)), 'nothing about where Eileen is')
+})

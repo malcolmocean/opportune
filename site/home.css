@@ -48,7 +48,6 @@
 .way li { padding: 8px 0 8px 22px; border-top: 1px solid var(--line); font-weight: 600; position: relative }
 .way li::before { content: ""; position: absolute; left: 0; top: 13px; width: 12px; height: 12px; background: var(--brick); clip-path: polygon(10% 0, 100% 12%, 88% 100%, 0 86%) }
 .way li:nth-child(2)::before { background: var(--leaf) } .way li:nth-child(3)::before { background: var(--plum) } .way li:nth-child(4)::before { background: var(--window) }
-.way li i { display: block; font-weight: 400; font-size: 14.5px; color: var(--muted) }
 .hm-agent { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; margin-top: 58px }
 .hm-agent h3 { font-size: 28px; margin-bottom: 10px }
 .hm-agent p { color: var(--muted); margin-top: 10px; font-size: 17px } .hm-agent p i { color: var(--ink); font-style: normal; font-weight: 600; white-space: nowrap }

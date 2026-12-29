@@ -1,4 +1,5 @@
 import ical from 'node-ical'
+import { eventUrlIn } from '../../core/events.js'
 
 // Calendar via ICS URL(s). No OAuth. Google: Settings → your calendar → "Secret address in iCal format".
 export default {
@@ -25,7 +26,7 @@ export default {
             dedupeKey: `${ev.uid}@${start.toISOString()}`,
             data: {
               title: ev.summary || '(untitled)', location: ev.location || null, description: (ev.description || '').slice(0, 500),
-              url: ev.url || firstUrl(ev.description) || null, provider: 'ics',
+              url: ev.url || eventUrlIn(ev.description) || null, provider: 'ics',
               attendees: attendees(ev), status: ev.status || null, busy: ev.transparency !== 'TRANSPARENT',
             },
           })
@@ -55,4 +56,3 @@ const attendees = ev => {
   const a = ev.attendee ? (Array.isArray(ev.attendee) ? ev.attendee : [ev.attendee]) : []
   return a.map(x => ({ name: x.params?.CN || null, email: (x.val || '').replace(/^mailto:/i, '') || null })).filter(x => x.name || x.email)
 }
-const firstUrl = s => (s || '').match(/https?:\/\/\S+/)?.[0] || null

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildContext } from '../core/context.js'
+import { toObservation } from '../sources/googleCalendar/index.js'
 
 const TZ = 'America/Los_Angeles'
 const mk = async () => {
@@ -151,4 +152,49 @@ test('past events and events with no attendees produce nothing', async () => {
   await ctx.observations.ingest(me.id, 'gmailRsvp', [{ ...event([{ name: 'Eileen', email: 'eileen@example.com' }]), at: new Date(Date.now() - 864e5).toISOString() }])
   await ctx.observations.ingest(me.id, 'gmailRsvp', [{ ...event([]), dedupeKey: 'empty' }])
   assert.equal(opps(ctx).length, 0)
+})
+
+// The Dune bug (Dec 2026): Google writes the same g.co/calendar link in every event it makes from an email.
+const GMAIL_NOTE = 'To see detailed information for automatically created events like this one, use the official Google Calendar app. https://g.co/calendar\n\nThis event was created from an email you received in Gmail. https://mail.google.com/mail?extsrc=cal&plid=abc\n'
+const pair = async () => {
+  const { ctx, me } = await mk()
+  const zev = ctx.people.create({ displayName: 'Zev', tz: TZ })
+  ctx.people.setRel(me.id, zev.id, { circles: ['seek'] }); ctx.people.setRel(zev.id, me.id, { circles: ['seek'] })
+  return { ctx, me, zev }
+}
+const cal = (title, at, url, extra = {}) => ({ kind: 'event', at, dedupeKey: title + at, data: { title, url, attendees: [], ...extra } })
+
+test('two events that only share Google\'s boilerplate link are not the same event, on another day or at the same time', async () => {
+  const { ctx, me, zev } = await pair()
+  const at = future()
+  await ctx.observations.ingest(me.id, 'googleCalendar', [cal('Flight to Sydney', future(9), 'https://g.co/calendar'), cal('Table for two', at, 'https://g.co/calendar')])
+  await ctx.observations.ingest(zev.id, 'googleCalendar', [cal('Dune: Part Three', at, 'https://g.co/calendar')])
+  assert.equal(opps(ctx).length, 0)
+  // the same film on both calendars is still a match
+  await ctx.observations.ingest(me.id, 'googleCalendar', [cal('Dune: Part Three', at, 'https://g.co/calendar')])
+  assert.equal(opps(ctx).length, 1)
+})
+
+test('a call link is a room: the same event only at the same start; a party page all day', async () => {
+  const { ctx, me, zev } = await pair()
+  const at = `${future(4).slice(0, 10)}T12:00:00.000Z`, later = at.replace('T12', 'T17'), room = 'https://us06web.zoom.us/j/123', party = 'https://partiful.com/e/abc'
+  await ctx.observations.ingest(me.id, 'googleCalendar', [cal('Morning sit', at, room), cal('Party', at, party)])
+  await ctx.observations.ingest(zev.id, 'googleCalendar', [cal('Evening sit', later, room)])
+  assert.equal(opps(ctx).length, 0)
+  await ctx.observations.ingest(zev.id, 'googleCalendar', [cal('Sit with Koren', at, room), cal('Party | Partiful', later, party)])
+  assert.equal(opps(ctx).length, 2)
+})
+
+test('a friend who said no to the event is not "going"', async () => {
+  const { ctx, me, zev } = await pair()
+  const at = future()
+  await ctx.observations.ingest(zev.id, 'googleCalendar', [cal('Salon', at, null, { rsvpStatus: 'declined' })])
+  await ctx.observations.ingest(me.id, 'googleCalendar', [cal('Salon', at, null)])
+  assert.equal(opps(ctx).length, 0)
+})
+
+test('Google Calendar: an event made from an email links to itself, not to the boilerplate or the owner\'s mail', () => {
+  const ev = { id: 'x', summary: 'Dune', start: { dateTime: future() }, htmlLink: 'https://www.google.com/calendar/event?eid=abc' }
+  assert.equal(toObservation({ ...ev, description: GMAIL_NOTE }).data.url, ev.htmlLink)
+  assert.equal(toObservation({ ...ev, description: `${GMAIL_NOTE} https://partiful.com/e/abc` }).data.url, 'https://partiful.com/e/abc')
 })

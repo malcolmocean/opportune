@@ -23,6 +23,26 @@ export const placeHidden = e => PLACE_HIDDEN.test(e?.data?.location || '')
 // A public-holidays calendar ("Holidays in United States"), which every subscriber "has"
 export const isHoliday = e => HOLIDAY_CAL.test(e?.data?.calendar || '')
 
+// Links that say nothing about which event it is. Google puts g.co/calendar (and a link to the owner's own mail) in the
+// description of every event it makes from an email: film tickets, restaurant reservations, flights.
+const BOILERPLATE_URL = /^https?:\/\/(?:(?:www\.)?g\.co\/calendar|(?:support|mail)\.google\.com)(?:[/?#]|$)/i
+const BARE_SITE = /^https?:\/\/[^/?#]+\/?$/i
+export const isEventUrl = url => !!url && !BOILERPLATE_URL.test(url) && !BARE_SITE.test(url)
+
+// The first link in a description that can stand for the event, or null
+export const eventUrlIn = text => (String(text || '').replace(/<[^>]+>/g, ' ').match(/https?:\/\/[^\s"<>]+/g) || []).find(isEventUrl) || null
+
+// Do two event rows (maybe of two people) stand for the same event? Always the same day. Then the same title, or the
+// same link: a party page is one event, but a call link is a room that many events use, so there the start must agree too.
+const SAME_START_MS = 15 * 60e3
+export function sameEvent(a, b) {
+  if (!a?.at || !b?.at || a.at.slice(0, 10) !== b.at.slice(0, 10)) return false
+  const x = a.data || {}, y = b.data || {}
+  if (x.title && x.title !== '(untitled)' && x.title === y.title) return true
+  if (x.url !== y.url || !isEventUrl(x.url)) return false
+  return PARTY_SITE.test(x.url) || Math.abs(new Date(a.at) - new Date(b.at)) <= SAME_START_MS
+}
+
 // A get-together that a friend could come to: it is on a party site, or its title names one
 export function isSocial(e) {
   const d = e?.data || {}

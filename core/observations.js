@@ -1,5 +1,6 @@
 import { uid, now, parseRow } from './db.js'
 import { log } from './log.js'
+import { sameEvent } from './events.js'
 
 const L = log('obs')
 export const FUTURE_SKEW_MS = 2 * 60e3   // a row up to this far ahead counts as now (clock skew between phone and node)
@@ -128,9 +129,12 @@ export function makeObservations(db, ctx) {
       const sc = scope(viewer, p)
       return hideMailCopies(db.all(`select * from observations where person_id = ? and ${sc} and kind = 'event' and at < ? and coalesce(until, at) > ? order by at`, ...p, endIso, startIso).map(r => parseRow(r, ['data', 'raw'])))
     },
-    // all events across people with an attendee name/email match, for co-attendance
-    eventsMatching({ title, start, url }) {
-      return hideMailCopies(db.all(`select * from observations where owner_id is null and kind = 'event' and (json_extract(data,'$.url') = ? or (json_extract(data,'$.title') = ? and substr(at,1,10) = ?))`, url || '', title || '', (start || '').slice(0, 10)).map(r => parseRow(r, ['data', 'raw'])))
+    // Everybody's own rows for the same event as `e` (an event row), for co-attendance. core/events.js sameEvent decides.
+    // ownerId: instead, the rows that this owner's sources saw about other people.
+    eventsMatching(e, { ownerId } = {}) {
+      const rows = db.all(`select * from observations where ${ownerId ? 'owner_id = ?' : 'owner_id is null'} and kind = 'event' and substr(at,1,10) = ?
+          and (json_extract(data,'$.url') = ? or json_extract(data,'$.title') = ?)`, ...(ownerId ? [ownerId] : []), e.at.slice(0, 10), e.data.url || '', e.data.title || '')
+      return hideMailCopies(rows.map(r => parseRow(r, ['data', 'raw'])).filter(r => sameEvent(e, r)))
     },
   }
   return O

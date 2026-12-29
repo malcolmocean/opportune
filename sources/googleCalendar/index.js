@@ -1,4 +1,5 @@
 import { zonedTime } from '../../core/time.js'
+import { eventUrlIn } from '../../core/events.js'
 
 // Google Calendar through the person's Google account (core/google.js): the connect is read only.
 // Read: events from the calendars they have ticked in Google, 30 days back to 60 days ahead → `event` observations
@@ -65,7 +66,7 @@ export function toObservation(ev, cal = { id: 'primary' }, tz = 'UTC') {
     data: {
       title: ev.summary || '(untitled)', start: at, end: until, allDay, location: ev.location || null,
       description: (ev.description || '').slice(0, 500),
-      url: firstUrl(ev.description) || ev.hangoutLink || ev.htmlLink || null, provider: 'google',
+      url: eventUrlIn(ev.description) || ev.hangoutLink || ev.htmlLink || null, provider: 'google',
       attendees: (ev.attendees || []).filter(a => !a.resource).map(a => ({ name: a.displayName || null, email: a.email || null, rsvp: a.responseStatus || null })).filter(a => a.name || a.email),
       status: ev.status || null, rsvpStatus: declined ? 'declined' : me ? ({ accepted: 'going', tentative: 'maybe', needsAction: 'invited' }[me.responseStatus] || null) : null,
       busy: ev.transparency !== 'transparent' && !declined, calendar: cal.name || cal.id,
@@ -90,4 +91,3 @@ export async function addEvent(ctx, personId, { title, start, end, location, des
 }
 
 const dayStart = (date, tz) => { const [year, month, day] = date.split('-').map(Number); return zonedTime(tz || 'UTC', { year, month, day }).toISOString() }
-const firstUrl = s => (s || '').replace(/<[^>]+>/g, ' ').match(/https?:\/\/[^\s"<>]+/)?.[0] || null

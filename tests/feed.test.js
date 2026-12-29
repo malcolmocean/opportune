@@ -229,7 +229,7 @@ test('a Partiful event that also came by mail shows once (the Partiful copy)', a
   const evs = ctx.observations.eventsIn(me.id, iso(0), iso(3 * 864e5))
   assert.deepEqual(evs.map(e => e.source_id), ['partiful'])
   assert.deepEqual(ctx.observations.recent(me.id, { kinds: ['event'] }).map(e => e.source_id), ['partiful'])
-  assert.deepEqual(ctx.observations.eventsMatching({ url: 'https://partiful.com/e/abc123' }).map(e => e.source_id), ['partiful'])
+  assert.deepEqual(ctx.observations.eventsMatching(ctx.observations.recent(me.id, { kinds: ['event'] }).find(e => e.data.url === 'https://partiful.com/e/abc123')).map(e => e.source_id), ['partiful'])
   await ctx.observations.ingest(me.id, 'googleGmail', [{ kind: 'event', at, until, dedupeKey: 'g1', data: { title: 'Other', url: 'https://partiful.com/e/zzz999' } }])
   assert.equal(ctx.observations.eventsIn(me.id, iso(0), iso(3 * 864e5)).length, 2, 'a different event by mail still shows')
 })

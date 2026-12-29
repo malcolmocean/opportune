@@ -27,6 +27,11 @@
   - "driving alone" is hard to detect, so it is a prompt to the person, not a signal to friends
   - often that's much easier to coordinate than LETS GO FOR A WALK RN - gives people chance to notice and shift gears
 
+- "you and Malcolm both have Dune tonight" when only Zev had it (Zev's report, Dec 28)
+  - the match took an equal link as the same event, with no look at the date. Google puts https://g.co/calendar in every
+    event it makes from an email (tickets, reservations), so any two of those matched; a shared Zoom room did too
+  - fix written (Dec 2026): `sameEvent` in `core/events.js`
+
 - make sure that the system is ready to allow someone to migrate between nodes
 
 # Design

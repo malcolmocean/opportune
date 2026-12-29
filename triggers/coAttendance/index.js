@@ -1,4 +1,4 @@
-// A new/changed event for me matches an event a friend has (same URL, or same title+day),
+// A new/changed event for me matches an event a friend has (core/events.js sameEvent),
 // or someone I know appears in my event's attendee list.
 //
 // N=1 promise (DESIGN.md pattern 1): guest-list matches must work for people who are NOT on
@@ -25,8 +25,8 @@ export default {
     // shadow people aren't on the system; they're handled as guest-list matches below
     const friends = ctx.people.friendsOf(person.id).filter(f => !isShadow(f))
     // 1. friend has the same event → both are on the system: tell both, direction-free key
-    for (const m of ctx.observations.eventsMatching({ title: ev.title, start: o.at, url: ev.url })) {
-      if (m.person_id === person.id) continue
+    for (const m of ctx.observations.eventsMatching(o)) {
+      if (m.person_id === person.id || myStatus(m) === 'declined') continue
       const f = friends.find(f => f.id === m.person_id)
       if (!f || out.some(x => x.participants.includes(f.id))) continue
       out.push(pairOpp(person, f, ev, o, { primary: null, why: 'both have it on their calendar' }))

@@ -95,10 +95,9 @@ const interesting = e => {
 function whoIsOnIt(ctx, p, e) {
   const d = e.data
   const names = new Set((d.attendees || []).map(a => normName(a?.name)).filter(Boolean))
-  const own = new Set(ctx.observations.eventsMatching({ title: d.title, start: e.at, url: d.url }).map(m => m.person_id))
+  const own = new Set(ctx.observations.eventsMatching(e).map(m => m.person_id))
   // one query for each event, not one for each friend: a people list can be thousands long
-  const seenByMe = new Set(ctx.db.all(`select person_id from observations where owner_id = ? and kind = 'event' and (json_extract(data,'$.url') = ? or (json_extract(data,'$.title') = ? and at = ?))`,
-    p.id, d.url || '', d.title || '', e.at).map(r => r.person_id))
+  const seenByMe = new Set(ctx.observations.eventsMatching(e, { ownerId: p.id }).map(r => r.person_id))
   return f => names.has(normName(f.display_name)) || own.has(f.id) || seenByMe.has(f.id)
 }
 

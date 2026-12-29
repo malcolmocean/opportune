@@ -16,7 +16,20 @@ const L = log('judge')
 // Each model call is kept whole in llm_traces (core/traces.js; decisions.trace_id points at it): what went in, what came
 // out. A wrong nudge is then traceable to the prompt or to the data, and a smaller model can be tried on the same input.
 // Bump PROMPT_VERSION when the system prompt changes in meaning.
-export const PROMPT_VERSION = 'judge-2'
+export const PROMPT_VERSION = 'judge-3'
+// A decision with this reasoning prefix is one where the Judge did not believe the opportunity itself. Nobody is shown
+// it (not the digest, the feed or the review list): the summary is likely false, and can name an event that only the friend has.
+export const NOT_SUPPORTED = 'gate: claim not supported: '
+// Malcolm's own words, from aichatbutgoodtho prompts/roleFragments.js (mapTerritory). Keep them as they are.
+const MAP_TERRITORY = `<MAP_AND_TERRITORY>
+  you understand the difference between the MAP and the TERRITORY,
+  so if you are provided with context/information that seems to imply something false/absurd:
+  - you don't claim that the false/absurd thing is true
+  - you instead suggest that you were given misleading or incomplete information
+  the context you are given will always in some sense be incomplete, since it's impossible to have full context.
+  but it might or might not be complete-enough for your purposes, vs misleading. so reason with that in mind,
+  and where there's any tension, present things in terms of "it seems to me" or "it says here", not "it is"
+</MAP_AND_TERRITORY>`
 export function makeJudge(db, ctx) {
   const J = {
     async consider(opp) {
@@ -109,13 +122,19 @@ export function makeJudge(db, ctx) {
       })
       const recent = db.all(`select n.text, n.response, n.created_at from nudges n where n.person_id = ? order by created_at desc limit 8`, person.id)
       const ratings = db.all(`select d.verdict, d.reasoning, d.rating, d.rating_note, o.summary from decisions d left join opportunities o on o.id = d.opportunity_id where d.person_id = ? and d.rating is not null order by d.rated_at desc limit 12`, person.id)
-      const myNow = ctx.observations.recent(person.id, { limit: 6 })
+      // until: without it the six "recent" rows are the calendar's furthest future (a class in two months)
+      const myNow = ctx.observations.recent(person.id, { until: new Date(Date.now() + 864e5).toISOString(), limit: 6 })
       const eventAt = eventTime(opp)
+      const othersAwayThen = eventAt ? opp.participants.filter(id => id !== person.id).map(id => ({ name: J.nameOf(id), away: awayAt(ctx, ctx.people.get(id), eventAt) })).filter(x => x.away).map(x => ({ name: x.name, place: x.away.place })) : []
       const away = eventAt ? awayAt(ctx, person, eventAt) : null
       const system = `You are the judgement layer of "opportune", a system that helps friends spend time together at low marginal cost.
 You decide, for ONE person, whether a detected opportunity is worth a nudge right now.
+${MAP_TERRITORY}
+"opportunity.summary" is a claim that simple matching code wrote. It is a map, and the code has been wrong before: it once said two friends were "both going" to a film because both calendars held the same generic link, when only one of them had the film. So check the claim before you judge its value. "records" has the raw calendar entries that the claim rests on, each with whose calendar it is from. For a claim that two people go to one event, there must be an entry from each of them, and the entries must plausibly be one event in the territory: the day and time agree, and the title, place or event page agree. Not enough: the same generic link, the same call room at another time, or the same everyday title ("Weekly review", "Dentist") on two private entries. A match by guest list has one entry, with the friend among its guests. An empty "records" means that you were not shown them.
+Look for what does not fit, too: an entry can be stale, a copy of somebody else's plan, or something the person said no to; "personAwayThen" and "othersAwayThen" can put one of them in another city at that time.
+Write "claimCheck" first (what the records show, and what does not fit), then "claimHolds": "yes", "unclear" or "no". With "no", the verdict is "suppress". With "unclear", suppress, or if it is still worth it, nudge in terms of "it looks like" and name the doubt. Never pass on the claim as a fact.
 The person's time and attention are precious: a bad nudge costs trust, a missed great one costs a hangout. Err toward quiet for low-value or ambiguous, but do not be timid about genuinely good, time-sensitive ones.
-Never reveal one participant's private settings (travel willingness, notes) to another. The nudge text goes to the person named below only.
+Never reveal one participant's private settings (travel willingness, notes) to another, nor an entry in "records" that is not on this person's own calendar, nor where a friend is or will be ("othersAwayThen"). This holds for "reasoning" too: the person can read it. Only "claimCheck" is private. The nudge text goes to the person named below only.
 Write nudge text in a plain, brief voice. Dry humour is fine; enthusiasm is not. One or two sentences. Include the concrete fact (who/where/when). Offer the cheapest action as something to consider, never as something they should do.
 Say only what the evidence shows. Do not say or hint that a friend would love something, suits it, or is "perfect" or "a natural fit" for it, and do not guess what a friend is like. The one exception is a specific fact in the evidence (the friend's own words, a clearly similar event they went to): then name that fact, and no more. Words that two calendars share are how the opportunity was found; they are not a fact about anyone's taste. Do not quote a friend's calendar entries. Do not sell ("takes ten seconds", "don't miss").
 When something that matters is not known (may guests bring others? is the friend free?), say so in a few words or stay quiet. Never fill the gap with a guess.
@@ -130,22 +149,23 @@ Evidence may carry arrivedBy: "car" on a location: that person is in or just out
 Past ratings from this person on your earlier calls are the strongest signal of what they want. A rating is about the verdict, not the event: "bad" on a suppress means "I should have been nudged"; "bad" on a nudge means "you should have stayed quiet"; "good" means the call was right.`
       const user = {
         person: { id: person.id, name: person.display_name, tz: person.tz, policy: ctx.people.policy(person.id), story: person.story || null },
-        opportunity: { kind: opp.kind, summary: opp.summary, evidence: opp.evidence, expiresAt: opp.expires_at, trigger: opp.trigger_id },
+        opportunity: { kind: opp.kind, summary: opp.summary, evidence: withoutRecordIds(opp.evidence), expiresAt: opp.expires_at, trigger: opp.trigger_id },
+        records: recordsOf(ctx, opp),
         otherParticipants: others,
         personsRecentObservations: myNow.map(o => ({ kind: o.kind, at: o.at, data: o.data })),
         recentNudgesSent: recent,
         pastRatings: ratings,
         trackRecord: J.trackRecord(person.id, opp.kind),
-        ...(eventAt ? { personAwayThen: away ? { place: away.place, since: away.since, until: away.until, basis: away.basis } : null, calendarAroundThen: calendarAround(ctx, person.id, eventAt) } : {}),
+        ...(eventAt ? { personAwayThen: away ? { place: away.place, since: away.since, until: away.until, basis: away.basis } : null, othersAwayThen, calendarAroundThen: calendarAround(ctx, person.id, eventAt) } : {}),
         ...extra,
         clock: llmClock(person.tz),
-        output: { verdict: 'suppress|nudge|ask', reasoning: 'one sentence', text: 'nudge text if nudge', actions: [{ key: 'yes', label: 'On it' }, { key: 'no', label: 'Not now' }], ask: { kind: 'availability', text: 'question for the other agent' } },
+        output: { claimCheck: 'one or two sentences', claimHolds: 'yes|unclear|no', verdict: 'suppress|nudge|ask', reasoning: 'one sentence', text: 'nudge text if nudge', actions: [{ key: 'yes', label: 'On it' }, { key: 'no', label: 'Not now' }], ask: { kind: 'availability', text: 'question for the other agent' } },
       }
       // no email addresses or phone numbers go to the model (guests of calendar events, contacts): core/llm.js
       const input = JSON.stringify(withoutContactDetails(localizeDates(user, person.tz)), null, 1)
       const t0 = Date.now()
       let out = null, error = null
-      try { out = await ctx.llm.json({ system, messages: [{ role: 'user', content: input }] }, { personId: person.id, process: 'judge' }) } catch (e) { error = e }
+      try { out = await ctx.llm.json({ system, messages: [{ role: 'user', content: input }], maxTokens: 4096 }, { personId: person.id, process: 'judge' }) } catch (e) { error = e }
       let traceId = null
       try {
         traceId = ctx.traces?.save({ personId: person.id, process: 'judge', promptVersion: PROMPT_VERSION, system, model: ctx.llm.models?.judge || null, input, output: out,
@@ -153,6 +173,10 @@ Past ratings from this person on your earlier calls are the strongest signal of 
       } catch (e) { L.warn('could not save the trace:', e.message) }
       if (error) throw error
       if (!out?.verdict) return { verdict: 'suppress', reasoning: 'model returned nothing parseable', traceId }
+      if (out.claimHolds === 'no' || (out.claimHolds === 'unclear' && out.verdict === 'suppress')) {
+        L.warn(`${opp.trigger_id} made a claim the records do not support (opportunity ${opp.id}, trace ${traceId}): ${String(out.claimCheck || '').slice(0, 200)}`)
+        return { verdict: 'suppress', reasoning: `${NOT_SUPPORTED}${out.claimCheck || out.reasoning || out.claimHolds}`, traceId }
+      }
       if (out.verdict === 'nudge' && !out.actions?.length) out.actions = defaultActions(opp)
       return { ...out, traceId }
     },
@@ -176,7 +200,7 @@ Past ratings from this person on your earlier calls are the strongest signal of 
     // would reveal a friend's presence/place to someone that friend never opted in to sharing with.
     reviewable(personId, sinceIso = null, { limit = 50, verdict = null } = {}) {
       // 'gate: never' is the person's own "never for this kind" setting: their choice, and noise in a review list
-      const conds = ['d.person_id = ?', `d.reasoning not like 'gate: no relationship%'`, `d.reasoning not like 'gate: neither side%'`, `d.reasoning not like 'gate: never%'`], p = [personId]
+      const conds = ['d.person_id = ?', `d.reasoning not like 'gate: no relationship%'`, `d.reasoning not like 'gate: neither side%'`, `d.reasoning not like 'gate: never%'`, `d.reasoning not like '${NOT_SUPPORTED}%'`], p = [personId]
       if (sinceIso) { conds.push('d.created_at > ?'); p.push(sinceIso) }
       if (verdict) { conds.push('d.verdict = ?'); p.push(verdict) }
       return db.all(`select d.*, o.summary, o.kind, o.trigger_id, o.expires_at from decisions d left join opportunities o on o.id = d.opportunity_id where ${conds.join(' and ')} order by d.created_at desc limit ?`, ...p, limit)
@@ -192,6 +216,21 @@ const eventTime = opp => {
   const ev = Array.isArray(opp.evidence) ? opp.evidence.find(e => e?.kind === 'event') : opp.evidence?.event
   return ev?.at && !isNaN(new Date(ev.at)) ? new Date(ev.at).toISOString() : null
 }
+// The calendar rows a claim rests on, as they are now, so that the model can check the claim against them. A trigger names
+// them by id (`recordIds` on the event in its evidence); their content is read here and not copied into the opportunity,
+// whose evidence belongs to all its participants. Never rows that somebody's source saw about another person (owner_id).
+const eventItems = ev => (Array.isArray(ev) ? ev.filter(e => e?.kind === 'event') : [ev?.event].filter(Boolean))
+function recordsOf(ctx, opp) {
+  const ids = [...new Set(eventItems(opp.evidence).flatMap(e => e.recordIds || []))]
+  return ids.map(id => ctx.observations.get(id)).filter(r => r && !r.owner_id && opp.participants.includes(r.person_id)).map(r => {
+    const d = r.data || {}
+    return { onCalendarOf: ctx.people.get(r.person_id)?.display_name, calendar: d.calendar || null, title: d.title, at: r.at, until: r.until, allDay: !!d.allDay, location: d.location || null, url: d.url || null,
+      description: String(d.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || null,
+      theirAnswer: d.rsvpStatus || null, status: d.status || null, guests: (d.attendees || []).map(a => a?.name).filter(Boolean).slice(0, 20), source: r.source_id }
+  })
+}
+const withoutRecordIds = ev => JSON.parse(JSON.stringify(ev ?? null, (k, v) => (k === 'recordIds' ? undefined : v)))
+
 // The long entries on the person's calendar around a time (whole days, or 8 hours and more, within 2 days of it):
 // a trip name or "OOO" shows here. Titles and times only.
 const AROUND_MS = 2 * 864e5, LONG_MS = 8 * 3600e3

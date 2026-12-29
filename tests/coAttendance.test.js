@@ -198,3 +198,39 @@ test('Google Calendar: an event made from an email links to itself, not to the b
   assert.equal(toObservation({ ...ev, description: GMAIL_NOTE }).data.url, ev.htmlLink)
   assert.equal(toObservation({ ...ev, description: `${GMAIL_NOTE} https://partiful.com/e/abc` }).data.url, 'https://partiful.com/e/abc')
 })
+
+const judged = async (reply, { wrongMatch = false } = {}) => {
+  const { ctx, me, zev } = await pair()
+  const at = future(), sent = []
+  ctx.llm = { ...ctx.llm, enabled: true, models: { judge: 'test-model' }, async json(req) { sent.push(req); return reply } }
+  if (wrongMatch) { const all = ctx.observations.recent; ctx.observations.eventsMatching = e => all(e.person_id === zev.id ? me.id : zev.id, { kinds: ['event'] }) }
+  await ctx.observations.ingest(me.id, 'googleCalendar', [cal(wrongMatch ? 'Flight to Sydney' : 'Dune: Part Three', wrongMatch ? future(9) : at, 'https://g.co/calendar', { rsvpStatus: 'going' })])
+  await ctx.observations.ingest(zev.id, 'googleCalendar', [cal('Dune: Part Three', at, 'https://g.co/calendar')])
+  await settle()
+  return { ctx, me, zev, sent, inputs: sent.map(r => JSON.parse(r.messages[0].content)) }
+}
+
+test('the Judge sees the raw entry from each calendar next to the claim, also when the matcher is wrong', async () => {
+  const { sent, inputs, ctx } = await judged({ claimCheck: 'x', claimHolds: 'no', verdict: 'nudge', reasoning: 'r', text: 'You both have Dune' }, { wrongMatch: true })
+  const input = inputs.at(-1)
+  assert.match(input.opportunity.summary, /both going to "Dune/)
+  assert.deepEqual(input.records.map(r => [r.onCalendarOf, r.title]).sort(), [['Malcolm', 'Flight to Sydney'], ['Zev', 'Dune: Part Three']])
+  assert.ok(!sent.at(-1).messages[0].content.includes('recordIds'))
+  assert.match(sent[0].system, /difference between the MAP and the TERRITORY/)
+  assert.equal(ctx.db.get('select count(*) n from nudges').n, 0, 'a claim that does not hold never nudges, whatever the verdict says')
+})
+
+test('a claim the Judge does not believe is shown to nobody: not in the digest, the review list or the feed', async () => {
+  const { feed } = await import('../core/feed.js')
+  for (const claimHolds of ['no', 'unclear']) {
+    const { ctx, me, zev } = await judged({ claimCheck: 'only Zev has it', claimHolds, verdict: 'suppress', reasoning: 'r' })
+    assert.equal(ctx.db.get('select count(*) n from decisions').n, 2)
+    for (const p of [me, zev]) {
+      assert.equal(ctx.judge.reviewable(p.id).length, 0)
+      assert.equal(ctx.judge.suppressedSince(p.id, new Date(0).toISOString()).length, 0)
+      assert.equal(feed(ctx, ctx.people.get(p.id)).items.filter(i => i.type === 'opportunity').length, 0)
+    }
+  }
+  const { ctx, me } = await judged({ claimCheck: 'both have it', claimHolds: 'yes', verdict: 'suppress', reasoning: 'they planned it together' })
+  assert.equal(ctx.judge.reviewable(me.id).length, 1, 'a true claim that is not worth a nudge stays open to review')
+})

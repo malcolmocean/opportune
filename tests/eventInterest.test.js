@@ -232,7 +232,7 @@ test('the Judge gets the track record, where I will be then, and long calendar e
   const trace = ctx.traces.get(dec.trace_id)
   assert.equal(trace.process, 'judge')
   assert.equal(trace.model, 'test-model')
-  assert.equal(trace.prompt_version, 'judge-2')
+  assert.equal(trace.prompt_version, 'judge-3')
   assert.equal(trace.input, sent[0].messages[0].content)
   assert.deepEqual(JSON.parse(trace.output), { verdict: 'suppress', reasoning: 'away then' })
   assert.equal(ctx.traces.system(trace.system_sha), sent[0].system)

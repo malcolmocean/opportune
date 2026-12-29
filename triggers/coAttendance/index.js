@@ -29,7 +29,7 @@ export default {
       if (m.person_id === person.id || myStatus(m) === 'declined') continue
       const f = friends.find(f => f.id === m.person_id)
       if (!f || out.some(x => x.participants.includes(f.id))) continue
-      out.push(pairOpp(person, f, ev, o, { primary: null, why: 'both have it on their calendar' }))
+      out.push(pairOpp(person, f, ev, o, { primary: null, why: 'both have it on their calendar', match: m }))
     }
     // 2. someone on my attendee list
     const myEmails = new Set(ctx.people.identities(person.id).filter(i => i.channel === 'email').map(i => i.external_id.toLowerCase()))
@@ -76,13 +76,14 @@ const isShadow = p => p?.onboarding?.step === 'shadow'
 const sameName = (a, b) => !!a && !!b && normName(a) === normName(b)
 const when = (iso, tz) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', ...(tz ? { timeZone: tz } : {}) })
 const eventKey = (ev, o) => `${ev.url || ev.title}:${o.at.slice(0, 10)}`
-const eventEvidence = (ev, o, why) => ({ kind: 'event', title: ev.title, at: o.at, location: ev.location, url: ev.url, ...(why ? { why } : {}) })
+// recordIds: the calendar rows this rests on; the Judge reads them to check the claim (core/judge.js recordsOf)
+const eventEvidence = (ev, o, why, match) => ({ kind: 'event', recordIds: [o.id, match?.id].filter(Boolean), title: ev.title, at: o.at, location: ev.location, url: ev.url, ...(why ? { why } : {}) })
 
 // both on the system. primary null = tell both (the Judge decides each); primary = person when the match came from that person's guest list only.
-const pairOpp = (person, f, ev, o, { primary, why }) => ({
+const pairOpp = (person, f, ev, o, { primary, why, match }) => ({
   kind: 'coAttendance', participants: [person.id, f.id], primary,
   summary: `${person.display_name} and ${f.display_name} are both going to "${ev.title}" on ${when(o.at, person.tz)} (${why}).${ev.location ? ` It's at ${ev.location}.` : ''}`,
-  evidence: [eventEvidence(ev, o, why)],
+  evidence: [eventEvidence(ev, o, why, match)],
   dedupeKey: `coatt:${[person.id, f.id].sort().join(':')}:${eventKey(ev, o)}${primary ? `:guest:${primary}` : ''}`,
   expiresAt: o.at,
 })

@@ -129,6 +129,7 @@ export function makeObservations(db, ctx) {
       const sc = scope(viewer, p)
       return hideMailCopies(db.all(`select * from observations where person_id = ? and ${sc} and kind = 'event' and at < ? and coalesce(until, at) > ? order by at`, ...p, endIso, startIso).map(r => parseRow(r, ['data', 'raw'])))
     },
+    get(id) { return parseRow(db.get('select * from observations where id = ?', id), ['data', 'raw']) },
     // Everybody's own rows for the same event as `e` (an event row), for co-attendance. core/events.js sameEvent decides.
     // ownerId: instead, the rows that this owner's sources saw about other people.
     eventsMatching(e, { ownerId } = {}) {

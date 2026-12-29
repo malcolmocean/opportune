@@ -13,6 +13,7 @@
 // shows, and opportunity text is the nudge text or the summary written for this person.
 import { EFFORTS, KIND_LABELS, effortOf } from './circles.js'
 import { isShadow } from './identities.js'
+import { NOT_SUPPORTED } from './judge.js'
 
 export const EFFORT_STEP_MIN = 90        // one step of effort weighs as much as 90 minutes of waiting
 const LOOKBACK_MS = 3 * 864e5            // opportunities made in the last 3 days
@@ -20,7 +21,7 @@ const HORIZON_MIN = 7 * 24 * 60
 const MET_AFTER_MS = 60 * 60e3           // ask "did you meet?" an hour after the yes (or after the event starts)
 const MET_WINDOW_MS = 4 * 864e5          // and only for yeses in the last 4 days
 const MAX_OPPS = 40
-const HIDDEN_GATES = ['gate: never', 'gate: no relationship', 'gate: neither side']
+const HIDDEN_GATES = ['gate: never', 'gate: no relationship', 'gate: neither side', NOT_SUPPORTED]
 const NO_MEET_KINDS = ['contactJoined', 'messageElevation']
 const DISTANCE_EFFORT = { 'a block away': 'very-cheap', nearby: 'very-cheap', 'across town': 'cheap', far: 'some' }
 

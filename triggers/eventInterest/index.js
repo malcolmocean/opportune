@@ -159,7 +159,7 @@ function opp(ctx, p, { e, social, best, also }) {
     primary: p.id,
     summary: `${p.display_name} is ${status === 'hosting' ? 'hosting' : status === 'maybe' ? 'a maybe for' : 'going to'} "${d.title}" ${whenStr}${d.location ? ` (${d.location})` : ''}; ${parts.join(' ')}${alsoNames.length ? ` (also linked and not on it: ${alsoNames.join(', ')})` : ''}.${may.basis === 'not known' ? ' Not known if guests may bring others.' : ''} Worth inviting ${f.display_name}?`,
     evidence: {
-      event: { title: d.title, at: e.at, until: e.until, location: d.location || null, url: d.url || null, description: plain(d.description).slice(0, 500) || null, allDay },
+      event: { recordIds: [e.id], title: d.title, at: e.at, until: e.until, location: d.location || null, url: d.url || null, description: plain(d.description).slice(0, 500) || null, allDay },
       myStatus: status,
       host: d.host || null,
       guestsMayInvite: mayStr,

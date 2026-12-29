@@ -602,8 +602,11 @@ it asks instead; after N yeses for that friend it offers `autoYesDropin`.
   only when `TOOLS_ORG` is set; webhooks are always there (they are in the app). The visitor's own phone goes first.
 - **Android releases are not in git or the deploy.** `scripts/release-android.sh [host]` builds the APK and puts it
   with a `release.json` in `<DOWNLOADS_DIR>/android/` (default `data/downloads`, which the deploy keeps). The node
-  serves the newest at the stable URL `/download/android/opportune.apk` (the QR code points there).
-- **Update check**: inside the Android shell, the web app reads `GET /app/android/latest` and compares its
+  serves the newest at `/download/android/opportune.apk`, to signed-in people only: `/get` and the update check send
+  the person's token and get that URL with a ticket (`?t=`, an HMAC of its expiry, 30 minutes). The QR code and the
+  update banner carry the ticket, because the phone's browser that opens them often has no session. No ticket and no
+  token → a redirect to `/get`, which says to sign in.
+- **Update check**: inside the Android shell, the web app reads `GET /app/android/latest` (with its token) and compares its
   `versionCode` with `getDeviceInfo().versionCode`. A newer one → a banner on Home until it is installed or closed
   for that version. No native change was needed. An update installs only over an APK with the same signing key.
 - **Sign-in hand-off**: a signed-in device makes a one-time code (`POST /api/app/handoff`, 10 minutes, the same

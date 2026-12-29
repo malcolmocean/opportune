@@ -318,7 +318,7 @@ function renderHome() {
   if (hello) root.append(h('div', { class: 'banner' }, hello, h('button', { class: 'x', 'aria-label': 'dismiss', onclick: e => { ls.set('opportune.hello', null); e.target.closest('.banner').remove() } }, '×')))
   if (appUpdate && ls.get('opportune.updateSkip') !== String(appUpdate.versionCode)) root.append(h('div', { class: 'banner', 'data-pid': 'app-update' },
     h('span', {}, `A new version of the app is out (${appUpdate.versionName}). `, appUpdate.notes ? h('span', { class: 'small muted' }, appUpdate.notes, ' ') : null,
-      h('button', { class: 'link', onclick: () => bridge.openExternal(appUpdate.url) }, 'Download it'), ', then open the file to install.'),
+      h('button', { class: 'link', onclick: openAppUpdate }, 'Download it'), ', then open the file to install.'),
     h('button', { class: 'x', 'aria-label': 'not now', onclick: e => { ls.set('opportune.updateSkip', String(appUpdate.versionCode)); e.target.closest('.banner').remove() } }, '×')))
   root.append(...[controlsRow(), scheduleCard(), householdCard(), summaryCard()].filter(Boolean))
 
@@ -2083,11 +2083,20 @@ async function checkAppUpdate() {
   if (!have) return
   appUpdateAt = Date.now()
   try {
-    const r = await fetch('/app/android/latest', { cache: 'no-store' })
-    if (r.status !== 200) return
-    const latest = await r.json()
-    if (Number(latest.versionCode) > have) { appUpdate = latest; if (current === 'home') renderHome() }
+    const latest = await latestApk()
+    if (latest && Number(latest.versionCode) > have) { appUpdate = latest; if (current === 'home') renderHome() }
   } catch {}
+}
+// The APK is for signed-in people: the node answers with a download link that works for half an hour (web/get.js).
+async function latestApk() {
+  const r = await fetch('/app/android/latest', { cache: 'no-store', headers: token ? { 'x-manage-token': token } : {} })
+  return r.status === 200 ? r.json() : null
+}
+// The tap on "Download it" can come hours after the check, so it asks for a fresh link, then opens it in the browser.
+async function openAppUpdate() {
+  let url = appUpdate?.url
+  try { url = (await latestApk())?.url || url } catch {}
+  if (url) bridge.openExternal(url)
 }
 
 // Signed in and opened someone's invite (a party QR, a link a friend sent): connect us instead of showing onboarding.

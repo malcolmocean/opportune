@@ -14,7 +14,7 @@ buttons, contacts, and keeping the token.
 | `POST /app/register {inviteCode?, displayName?, device?}` | none | new person; returns `{ personId, ingestUrl, manageUrl, telegramLink, inviter }` (`manageUrl` is now an `/app?token=` link) |
 | `POST /app/claim {code}` | none | existing person typed the 6-char code from `/sources` in Telegram, or arrived via `/app?claim=`; same return shape |
 | `POST /api/app/handoff` | token | a one-time sign-in code for another device (10 min): `{ code, expiresAt }`. The other device's onboarding ("I'm signed in somewhere else") claims it with `POST /app/claim` |
-| `GET /app/android/latest` | none | the newest Android APK on this node `{ versionCode, versionName, url, size, notes, publishedAt }`, or 204. The web app inside the Android shell offers it when its `versionCode` is higher (web/get.js) |
+| `GET /app/android/latest` | `x-manage-token` | the newest Android APK on this node `{ versionCode, versionName, url, size, notes, publishedAt }`, or 204. `url` has a download ticket that works for 30 minutes, so the web app asks again at the tap. The web app inside the Android shell offers it when its `versionCode` is higher (web/get.js) |
 | `POST /app/email/request {email}` | none | onboarding "Sign in with email": emails a one-time `/app?claim=` link (server routes in server.js / channels/email) |
 | `GET /api/app/state?token=` | token | me + my porchlight (with `remainingMin`, `strength`) + friends' porchlights + recent nudges |
 | `POST /api/app/session {device?, tz?}` | token | ingest URL, `manageUrl`, Telegram/push state, `declinedSources`, `me.email` |

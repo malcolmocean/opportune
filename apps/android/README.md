@@ -128,8 +128,9 @@ NOTES="what changed" scripts/release-android.sh 157.230.169.110  # the box: /opt
 ```
 
 It builds the APK, writes `release.json` (versionCode, versionName, sha256, size, notes) and copies both where the
-node serves them: `/get` shows a download button and a QR code, and `/download/android/opportune.apk` is always the
-newest. Raise `versionCode` and `versionName` in `app/build.gradle.kts` before each release: the app inside the
+node serves them: `/get` shows a download button and a QR code to people who are signed in, and
+`/download/android/opportune.apk` is always the newest (it needs the ticket that `/get` puts in the link, or a
+person's token; see web/get.js). Raise `versionCode` and `versionName` in `app/build.gradle.kts` before each release: the app inside the
 shell checks `GET /app/android/latest` on each start and shows "A new version of the app is out" when the number is
 higher. The person taps it, the browser downloads the APK, and Android installs it over the old one.
 

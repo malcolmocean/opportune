@@ -16,7 +16,9 @@
 <script src="/web/looks/looks.js"></script>
 <!-- "Get opportune", served at /get (web/get.js). Always the cut paper look. Everything that changes (the APK, its
      version, the QR codes, the tool links under TOOLS_ORG) comes from GET /api/get; with no APK published the Android
-     card says so, and with TOOLS_ORG unset the tool cards have no links. The card for the visitor's phone goes first. -->
+     card says so, and with TOOLS_ORG unset the tool cards have no links. The card for the visitor's phone goes first.
+     The APK is for signed-in people: the page sends the app's token (localStorage, the same origin as /app) and gets a
+     download link that works for linkMinutes. Not signed in → the card says to sign in, and has no link and no QR code. -->
 <style>
   .gt-head { padding-top: 40px }
   .gt-head .lp-lede { max-width: 54ch }
@@ -113,20 +115,28 @@ $('#appUrl').textContent = `${location.host}/app`
 const mb = n => n ? `${(n / 1048576).toFixed(1)} MB` : ''
 const when = iso => iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 let info = null
-try { const r = await fetch('/api/get'); if (r.ok) info = await r.json() } catch {}
+let token = null
+try { token = localStorage.getItem('opportune.token') } catch {}
+try { const r = await fetch('/api/get', { cache: 'no-store', headers: token ? { 'x-manage-token': token } : {} }); if (r.ok) info = await r.json() } catch {}
 
 const a = info?.android
-$('#androidBody').innerHTML = a ? `
-  <div class="lp-cta"><a class="lp-btn" href="${esc(a.url)}" download>Download the app</a></div>
-  <p class="gt-meta">Version ${esc(a.versionName)}${a.size ? ` · ${mb(a.size)}` : ''}${a.publishedAt ? ` · ${when(a.publishedAt)}` : ''}${a.notes ? `<br>${esc(a.notes)}` : ''}</p>
+const meta = a ? `<p class="gt-meta">Version ${esc(a.versionName)}${a.size ? ` · ${mb(a.size)}` : ''}${a.publishedAt ? ` · ${when(a.publishedAt)}` : ''}${a.notes ? `<br>${esc(a.notes)}` : ''}</p>` : ''
+$('#androidBody').innerHTML = !a ? '<p class="gt-meta">The Android app is not published on this node yet. Use the browser for now.</p>'
+  : !a.url ? `
+  <div class="lp-cta"><a class="lp-btn" href="/app" data-pid="get-android-signin">Sign in to download</a></div>
+  ${meta}
+  <p>The download is for people who are signed in. Sign in on this ${isAndroid ? 'phone' : 'device'}, then come back to this page.</p>
+  <p class="gt-soon">opportune is invite-only. No invite yet? <a href="/app?join=waitlist">Request an invite</a>.</p>`
+  : `
+  <div class="lp-cta"><a class="lp-btn" href="${esc(a.url)}" download data-pid="get-android-download">Download the app</a></div>
+  ${meta}
   <ol>
     <li>Tap <b>Download the app</b>, then open the file.</li>
     <li>If Android asks, let your browser <b>install unknown apps</b>, then tap <b>Install</b>.</li>
     <li>Open opportune and sign in. Pick <b>Allow all the time</b> for location.</li>
   </ol>
-  ${isAndroid ? '' : `<div class="gt-qr"><div class="code">${info.androidQrSvg}</div><p>Scan with your Android phone's camera to download it there.</p></div>`}
+  ${isAndroid ? '' : `<div class="gt-qr"><div class="code">${info.androidQrSvg}</div><p>Scan with your Android phone's camera to download it there. The code works for ${Number(info.linkMinutes) || 30} minutes; load this page again for a new one.</p></div>`}
   <p class="gt-soon">The app checks for a new version each time it opens, and offers it to you.</p>`
-  : '<p class="gt-meta">The Android app is not published on this node yet. Use the browser for now.</p>'
 
 if (!isAndroid && !isIos && info?.pageQrSvg) { $('#pageQrCode').innerHTML = info.pageQrSvg; $('#pageQr').hidden = false }
 

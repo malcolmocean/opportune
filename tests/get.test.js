@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildContext } from '../core/context.js'
 import { mountWeb, manageToken } from '../web/routes.js'
-import { mountGet, androidRelease, toolLinks } from '../web/get.js'
+import { mountGet, androidRelease, toolLinks, downloadTicket, ticketOk } from '../web/get.js'
 
 let ctx, server, base, me, dir
 before(async () => {
@@ -29,11 +29,13 @@ test('no Android release: the page says so, the update check is quiet, the APK i
   assert.equal(g.android, null)
   assert.equal(g.androidQrSvg, null)
   assert.match(g.pageQrSvg, /^<svg/)
-  assert.equal((await fetch(`${base}/app/android/latest`)).status, 204)
-  assert.equal((await fetch(`${base}/download/android/opportune.apk`)).status, 404)
+  const mine = { headers: { 'x-manage-token': manageToken(ctx, me.id) } }
+  assert.equal((await fetch(`${base}/app/android/latest`, mine)).status, 204)
+  assert.equal((await fetch(`${base}/download/android/opportune.apk`, mine)).status, 404)
 })
 
-test('a published release: version, QR code to the stable APK URL, update check, download', async () => {
+test('a published release, signed in: version, a link with a ticket, its QR code, update check, download', async () => {
+  const mine = { headers: { 'x-manage-token': manageToken(ctx, me.id) } }
   mkdirSync(join(dir, 'android'), { recursive: true })
   writeFileSync(join(dir, 'android', 'release.json'), JSON.stringify({ versionCode: 3, versionName: '0.3', file: 'opportune-0.3.apk' }))
   assert.equal(androidRelease(ctx), null, 'release.json without its file is no release')
@@ -42,19 +44,58 @@ test('a published release: version, QR code to the stable APK URL, update check,
   assert.equal(a.versionCode, 3)
   assert.equal(a.url, 'http://node.test/download/android/opportune.apk')
   assert.equal(a.size, 11)
-  const g = await (await fetch(`${base}/api/get`)).json()
+  const g = await (await fetch(`${base}/api/get`, mine)).json()
+  assert.equal(g.signedIn, true)
   assert.equal(g.android.versionName, '0.3')
+  assert.match(g.android.url, /^http:\/\/node\.test\/download\/android\/opportune\.apk\?t=[0-9a-z]+\.[\w-]+$/)
   assert.match(g.androidQrSvg, /^<svg/)
-  const latest = await fetch(`${base}/app/android/latest`)
+  const latest = await fetch(`${base}/app/android/latest`, mine)
   assert.equal(latest.status, 200)
-  assert.equal((await latest.json()).versionCode, 3)
-  const apk = await fetch(`${base}/download/android/opportune.apk`)
-  assert.equal(apk.status, 200)
-  assert.equal(apk.headers.get('content-type'), 'application/vnd.android.package-archive')
-  assert.match(apk.headers.get('content-disposition'), /opportune-0\.3\.apk/)
+  const l = await latest.json()
+  assert.equal(l.versionCode, 3)
+  // the link works with no header: the phone that scans the QR code, the browser the update banner opens
+  for (const url of [g.android.url, l.url]) {
+    const apk = await fetch(url.replace('http://node.test', base))
+    assert.equal(apk.status, 200)
+    assert.equal(apk.headers.get('content-type'), 'application/vnd.android.package-archive')
+    assert.match(apk.headers.get('content-disposition'), /opportune-0\.3\.apk/)
+    assert.equal(await apk.text(), 'PK fake apk')
+  }
+  assert.equal((await fetch(`${base}/download/android/opportune.apk`, mine)).status, 200, "a person's token works too")
   // a path in "file" can't reach outside the folder
   writeFileSync(join(dir, 'android', 'release.json'), JSON.stringify({ versionCode: 4, file: '../../etc/passwd.apk' }))
   assert.equal(androidRelease(ctx), null)
+})
+
+test('not signed in: the page gets the version but no link and no QR code; the update check and the APK are closed', async () => {
+  writeFileSync(join(dir, 'android', 'release.json'), JSON.stringify({ versionCode: 3, versionName: '0.3', file: 'opportune-0.3.apk', sha256: 'abc' }))
+  for (const opts of [{}, { headers: { 'x-manage-token': 'not-a-token' } }]) {
+    const g = await (await fetch(`${base}/api/get`, opts)).json()
+    assert.equal(g.signedIn, false)
+    assert.equal(g.android.versionName, '0.3')
+    assert.equal(g.android.url, undefined)
+    assert.equal(g.android.sha256, undefined)
+    assert.equal(g.androidQrSvg, null)
+    assert.equal((await fetch(`${base}/app/android/latest`, opts)).status, 401)
+    const apk = await fetch(`${base}/download/android/opportune.apk`, { ...opts, redirect: 'manual' })
+    assert.equal(apk.status, 302)
+    assert.equal(apk.headers.get('location'), '/get?signin=1#android')
+  }
+})
+
+test('a download ticket: good until it expires, and not with a changed time or signature', async () => {
+  const closed = async t => (await fetch(`${base}/download/android/opportune.apk?t=${encodeURIComponent(t)}`, { redirect: 'manual' })).status === 302
+  const t = downloadTicket(ctx)
+  assert.equal(ticketOk(ctx, t), true)
+  assert.equal(await closed(t), false)
+  const [exp, sig] = t.split('.')
+  const later = (parseInt(exp, 36) + 86400e3).toString(36)
+  for (const bad of [downloadTicket(ctx, -1000), `${later}.${sig}`, `${exp}.${sig.slice(0, -1)}${sig.at(-1) === 'A' ? 'B' : 'A'}`, exp, `${exp}.`, `${exp}.${sig}.x`, '', 'x'.repeat(500)]) {
+    assert.equal(ticketOk(ctx, bad), false, bad.slice(0, 40))
+    assert.equal(await closed(bad), true, bad.slice(0, 40))
+  }
+  assert.equal(ticketOk(ctx, undefined), false)
+  assert.equal(ticketOk(ctx, ['a', 'b']), false)
 })
 
 test('tool links only with TOOLS_ORG set', () => {
